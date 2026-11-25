@@ -5,7 +5,7 @@ import { Clapperboard } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Submission } from '@/lib/types';
 import { SubmissionCard } from './submission-card';
-import { Empty, Spinner } from './ui/misc';
+import { Empty, FeedSkeleton, Spinner } from './ui/misc';
 
 /** Infinite, auto-refreshing list of deliveries. */
 export function FeedList({ params, emptyAction }: { params: Record<string, string | undefined>; emptyAction?: React.ReactNode }) {
@@ -15,7 +15,7 @@ export function FeedList({ params, emptyAction }: { params: Record<string, strin
     queryFn: ({ pageParam }) => api<{ items: Submission[]; nextCursor: string | null }>(`/submissions?take=10${qs ? `&${qs}` : ''}${pageParam ? `&cursor=${pageParam}` : ''}`),
     initialPageParam: '' as string,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    refetchInterval: 30_000, // live feed
+    refetchInterval: 120_000, // safety net — live updates arrive over Server-Sent Events
   });
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -26,7 +26,7 @@ export function FeedList({ params, emptyAction }: { params: Record<string, strin
     return () => io.disconnect();
   }, [q]);
 
-  if (q.isLoading) return <div className="flex justify-center py-16"><Spinner /></div>;
+  if (q.isLoading) return <FeedSkeleton />;
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   if (!items.length) return <Empty icon={<Clapperboard />} title="No deliveries yet" text="When someone posts an edit or footage, it shows up here." action={emptyAction} />;
   return (

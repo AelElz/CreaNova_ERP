@@ -1,33 +1,77 @@
 @import 'tailwindcss';
 
+/* dark: utilities follow the .dark class on <html> (set by the theme switcher) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * CreaNova Hub — Apple-style design tokens.
  * Colour rule: 60% white surfaces · 30% CreaNova teal (#1f8f97) · 10% orange (#e64505).
- * Palette taken from the CreaNova landing page (src/styles/tokens.css).
+ * Palette from the CreaNova landing page. Every neutral is a variable so dark mode can swap it.
  */
+:root {
+  --c-canvas: #ffffff;
+  --c-card: #ffffff;
+  --c-surface: #f5f5f7;
+  --c-line: #e5e5ea;
+  --c-ink: #191919;
+  --c-ink-2: #3a3a3c;
+  --c-muted: #6e6e73;
+  --c-faint: #a1a1a6;
+  --c-teal-50: #ecf7f8;
+  --c-teal-100: #d3eef0;
+  --c-teal-600: #0f7279;
+  --c-teal-700: #0e5e64;
+  --c-orange-50: #fef1eb;
+  --c-orange-100: #fcdccd;
+  --c-shadow: 0 0 0;
+  color-scheme: light;
+}
+
+.dark {
+  --c-canvas: #0b0d0e;
+  --c-card: #161a1b;
+  --c-surface: #22282a;
+  --c-line: #2f3638;
+  --c-ink: #f2f4f5;
+  --c-ink-2: #d0d6d8;
+  --c-muted: #98a2a5;
+  --c-faint: #6b7578;
+  --c-teal-50: rgb(31 143 151 / 0.16);
+  --c-teal-100: rgb(31 143 151 / 0.28);
+  --c-teal-600: #4fc0c8;
+  --c-teal-700: #8cd9de;
+  --c-orange-50: rgb(230 69 5 / 0.16);
+  --c-orange-100: rgb(230 69 5 / 0.3);
+  color-scheme: dark;
+}
+
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', var(--font-inter), 'Helvetica Neue', Arial, sans-serif;
+  /* Brand accent serif from the CreaNova website (labels, client names) */
+  --font-display: var(--font-amoera), 'Didot', 'Bodoni 72', serif;
 
-  --color-ink: #191919;
-  --color-ink-2: #3a3a3c;
-  --color-muted: #6e6e73;
-  --color-faint: #a1a1a6;
-  --color-line: #e5e5ea;
-  --color-surface: #f5f5f7;
+  --color-canvas: var(--c-canvas);
+  --color-card: var(--c-card);
+  --color-surface: var(--c-surface);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
 
-  --color-teal-50: #ecf7f8;
-  --color-teal-100: #d3eef0;
+  --color-teal-50: var(--c-teal-50);
+  --color-teal-100: var(--c-teal-100);
   --color-teal-200: #a7dde1;
   --color-teal-300: #8cd9de;
   --color-teal-400: #279ea7;
   --color-teal-500: #1f8f97;
-  --color-teal-600: #0f7279;
-  --color-teal-700: #0e5e64;
+  --color-teal-600: var(--c-teal-600);
+  --color-teal-700: var(--c-teal-700);
   --color-teal-800: #0a4a4f;
   --color-teal-900: #063538;
 
-  --color-orange-50: #fef1eb;
-  --color-orange-100: #fcdccd;
+  --color-orange-50: var(--c-orange-50);
+  --color-orange-100: var(--c-orange-100);
   --color-orange-500: #e64505;
   --color-orange-600: #cc3c03;
 
@@ -46,10 +90,11 @@ html {
 }
 
 body {
-  background: #ffffff;
-  color: var(--color-ink);
+  background: var(--c-canvas);
+  color: var(--c-ink);
   font-family: var(--font-sans);
   letter-spacing: -0.01em;
+  transition: background-color 0.2s ease;
 }
 
 /* Apple-like headline tracking */
@@ -58,18 +103,48 @@ body {
   font-weight: 700;
 }
 
+.eyebrow {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+
 .brand-gradient {
   background: linear-gradient(165deg, #279ea7 0%, #1f8f97 45%, #0f7279 100%);
 }
 
+/* Sidebar: deep CreaNova teal with a soft light source + fine grain, so a large area never looks flat */
+.brand-sidebar {
+  background:
+    radial-gradient(120% 55% at 0% 0%, rgb(255 255 255 / 0.16), transparent 60%),
+    radial-gradient(90% 50% at 100% 100%, rgb(6 53 56 / 0.45), transparent 70%),
+    linear-gradient(180deg, #1f8f97 0%, #157f87 50%, #0e646a 100%);
+  position: relative;
+}
+.brand-sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.brand-sidebar > * {
+  position: relative;
+}
+.dark .brand-sidebar {
+  background:
+    radial-gradient(120% 55% at 0% 0%, rgb(255 255 255 / 0.1), transparent 60%),
+    linear-gradient(180deg, #13666c 0%, #0c4c51 55%, #07363a 100%);
+}
+
 .glass {
-  background: rgb(255 255 255 / 0.72);
+  background: color-mix(in srgb, var(--c-card) 72%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-teal-500);
+  outline: 2px solid #1f8f97;
   outline-offset: 2px;
 }
 
@@ -81,9 +156,19 @@ body {
   animation: fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--c-surface) 0%, color-mix(in srgb, var(--c-line) 60%, var(--c-surface)) 50%, var(--c-surface) 100%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
 /* thin scrollbars */
-* { scrollbar-width: thin; scrollbar-color: #d1d1d6 transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--c-line) transparent; }

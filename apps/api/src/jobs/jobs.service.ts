@@ -19,6 +19,8 @@ export class JobsService implements OnModuleInit {
       { pattern: '5 0 * * *', tz: process.env.APP_TIMEZONE ?? 'Africa/Casablanca' },
       { name: 'daily-stats', data: { daysBack: 2 } },
     );
+    // Remove uploads that were started but never finished (older than 2 days)
+    await this.reports.upsertJobScheduler('cleanup-uploads', { pattern: '30 3 * * *' }, { name: 'cleanup-uploads', data: {} });
   }
 
   processAsset(assetId: string) {

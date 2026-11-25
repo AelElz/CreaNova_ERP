@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, NotImplementedException, Post, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { IsString, MinLength } from 'class-validator';
+import { IsEmail, IsString, MinLength } from 'class-validator';
 import { AuthService } from './auth.service';
 import { CurrentUser, Public, type AuthUser } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,6 +10,13 @@ import { userPublicSelect } from '../common/selects';
 class LoginDto {
   @IsString() identifier: string; // e-mail or username
   @IsString() password: string;
+}
+class ForgotDto {
+  @IsEmail() email: string;
+}
+class ResetDto {
+  @IsString() token: string;
+  @IsString() @MinLength(8) password: string;
 }
 class ChangePasswordDto {
   @IsString() current: string;
@@ -56,6 +63,24 @@ export class AuthController {
   @HttpCode(200)
   async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
     await this.auth.changePassword(user.id, dto.current, dto.next);
+    return { ok: true };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('forgot')
+  @HttpCode(200)
+  async forgot(@Body() dto: ForgotDto) {
+    await this.auth.forgot(dto.email);
+    return { ok: true };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('reset')
+  @HttpCode(200)
+  async reset(@Body() dto: ResetDto) {
+    await this.auth.reset(dto.token, dto.password);
     return { ok: true };
   }
 

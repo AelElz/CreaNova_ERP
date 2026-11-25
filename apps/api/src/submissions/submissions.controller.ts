@@ -5,7 +5,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { ReviewStatus, Role, SubmissionType } from '@prisma/client';
 import { CurrentUser, Roles, type AuthUser } from '../common/decorators';
 import { SubmissionsService } from './submissions.service';
-import { CommentDto, CreateSubmissionDto, ReviewDto } from './submissions.dto';
+import { CommentDto, CreateSubmissionDto, ReactionDto, ResolveCommentDto, ReviewDto } from './submissions.dto';
 
 @Controller('submissions')
 export class SubmissionsController {
@@ -29,7 +29,15 @@ export class SubmissionsController {
     return this.submissions.get(id);
   }
 
-  /** Post a delivery: project + title + note + files (multipart "files"). */
+  @Get(':id/versions')
+  versions(@Param('id') id: string) {
+    return this.submissions.versions(id);
+  }
+
+  /**
+   * Post a delivery. Either multipart with "files", or JSON with fileCount and then
+   * the files go through the resumable /uploads endpoint with this submissionId.
+   */
   @Post()
   @UseInterceptors(FilesInterceptor('files', 50))
   create(@CurrentUser() me: AuthUser, @Body() dto: CreateSubmissionDto, @UploadedFiles() files: Express.Multer.File[]) {
@@ -54,6 +62,21 @@ export class SubmissionsController {
 
   @Post(':id/comments')
   comment(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() dto: CommentDto) {
-    return this.submissions.addComment(me, id, dto.body);
+    return this.submissions.addComment(me, id, dto);
+  }
+
+  @Patch(':id/comments/:commentId')
+  resolve(@CurrentUser() me: AuthUser, @Param('id') id: string, @Param('commentId') commentId: string, @Body() dto: ResolveCommentDto) {
+    return this.submissions.resolveComment(me, id, commentId, dto.resolved);
+  }
+
+  @Delete(':id/comments/:commentId')
+  deleteComment(@CurrentUser() me: AuthUser, @Param('id') id: string, @Param('commentId') commentId: string) {
+    return this.submissions.deleteComment(me, id, commentId);
+  }
+
+  @Post(':id/reactions')
+  react(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() dto: ReactionDto) {
+    return this.submissions.react(me, id, dto.emoji);
   }
 }

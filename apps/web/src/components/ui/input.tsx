@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAt
 import { cn } from '@/lib/utils';
 
 const field =
-  'w-full rounded-xl border border-line bg-white px-3.5 text-[15px] text-ink placeholder:text-faint transition focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/15';
+  'w-full rounded-xl border border-line bg-card px-3.5 text-[15px] text-ink placeholder:text-faint transition focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/15';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
   return <input ref={ref} className={cn(field, 'h-11', className)} {...p} />;

@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { DriveService } from '../storage/drive.service';
 import { DriveFolders } from './drive-folders';
+import { EventsService } from '../events/events.service';
 
 @Processor(DRIVE_QUEUE, { concurrency: 2 })
 export class DriveProcessor extends WorkerHost {
@@ -17,6 +18,7 @@ export class DriveProcessor extends WorkerHost {
     private storage: StorageService,
     private drive: DriveService,
     private folders: DriveFolders,
+    private events: EventsService,
   ) {
     super();
   }
@@ -51,6 +53,7 @@ export class DriveProcessor extends WorkerHost {
     });
     if (deleteLocal) await this.storage.removeLocal(asset.storageKey);
     this.log.log(`Synced "${asset.name}" to Drive`);
+    this.events.broadcast({ type: 'asset', assetId, status: 'READY' });
   }
 
   @OnWorkerEvent('failed')

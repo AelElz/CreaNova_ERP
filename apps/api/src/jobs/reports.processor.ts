@@ -3,16 +3,24 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { REPORTS_QUEUE } from './queues';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 
 /** Rolls up per-member daily numbers into DailyStat (history that stays fast to query). */
 @Processor(REPORTS_QUEUE)
 export class ReportsProcessor extends WorkerHost {
   private log = new Logger('ReportsJob');
-  constructor(private prisma: PrismaService) {
+  constructor(private prisma: PrismaService, private storage: StorageService) {
     super();
   }
 
   async process(job: Job<{ daysBack?: number }>) {
+    if (job.name === 'cleanup-uploads') {
+      const stale = await this.prisma.uploadSession.findMany({ where: { updatedAt: { lt: new Date(Date.now() - 2 * 86400_000) } } });
+      for (const s of stale) await this.storage.removeLocal(s.tmpKey);
+      await this.prisma.uploadSession.deleteMany({ where: { id: { in: stale.map((s) => s.id) } } });
+      this.log.log(`Removed ${stale.length} abandoned upload(s)`);
+      return;
+    }
     const tz = process.env.APP_TIMEZONE ?? 'Africa/Casablanca';
     const daysBack = Math.max(1, Math.min(job.data.daysBack ?? 1, 400));
     await this.prisma.$executeRaw`

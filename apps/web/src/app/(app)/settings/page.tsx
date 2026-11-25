@@ -1,7 +1,9 @@
 'use client';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, KeyRound, Settings, UserRound } from 'lucide-react';
+import { Camera, KeyRound, Monitor, Moon, Palette, Settings, Sun, UserRound } from 'lucide-react';
+import { useTheme } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { api, upload } from '@/lib/api';
 import { useMe } from '@/lib/session';
@@ -19,6 +21,7 @@ export default function SettingsPage() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const { pref, setPref } = useTheme();
 
   async function run(key: string, fn: () => Promise<unknown>, ok: string) {
     setBusy(key);
@@ -35,7 +38,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader icon={<Settings />} title="Settings" subtitle="Your profile and password." />
+      <PageHeader icon={<Settings />} eyebrow="your account" title="Settings" subtitle="Your profile and password." />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
           <SectionTitle icon={<UserRound />}>Profile</SectionTitle>
@@ -65,6 +68,17 @@ export default function SettingsPage() {
             <Button type="submit" loading={busy === 'pw'}>Change password</Button>
           </form>
           <p className="mt-5 rounded-2xl bg-surface p-4 text-[13px] text-muted">Passwords are stored as an argon2id hash. Even admins can’t see them — they can only set a new one for you.</p>
+        </Card>
+        <Card className="p-6 lg:col-span-2">
+          <SectionTitle icon={<Palette />}>Appearance</SectionTitle>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([['light', 'Light', Sun, 'Bright and clean'], ['dark', 'Dark', Moon, 'Easy on the eyes in the edit room'], ['system', 'Match my device', Monitor, 'Follows your Mac or phone']] as const).map(([k, l, I, d]) => (
+              <button key={k} onClick={() => setPref(k)} className={cn('flex items-start gap-3 rounded-2xl border p-4 text-left transition', pref === k ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-500/20' : 'border-line hover:bg-surface')}>
+                <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', pref === k ? 'bg-teal-500 text-white' : 'bg-surface text-muted')}><I className="h-[18px] w-[18px]" /></span>
+                <span><span className="block text-sm font-semibold">{l}</span><span className="block text-xs text-muted">{d}</span></span>
+              </button>
+            ))}
+          </div>
         </Card>
       </div>
     </>

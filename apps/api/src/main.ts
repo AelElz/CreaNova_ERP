@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
+import { raw } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -25,6 +26,8 @@ async function bootstrap() {
     }),
   );
   app.use(cookieParser());
+  // Chunked uploads send raw bytes (8 MB pieces)
+  app.use('/uploads', raw({ type: 'application/octet-stream', limit: '16mb' }));
   // WEB_ORIGIN may list several origins (comma separated). In development we also accept the
   // web app opened via 127.0.0.1 or a private network IP (office Wi-Fi) on port 3000.
   const allowed = (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((s) => s.trim());

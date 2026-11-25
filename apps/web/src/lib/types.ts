@@ -19,6 +19,7 @@ export interface User extends UserMini {
   brand: Brand;
   bio: string | null;
   isActive: boolean;
+  mustChangePassword?: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   _count?: { submissions: number; assets: number };
@@ -84,6 +85,7 @@ export interface Submission {
   author: UserMini;
   project: ProjectLite;
   assets: Asset[];
+  reactions: Reaction[];
   createdAt: string;
   _count: { comments: number };
 }
@@ -93,6 +95,9 @@ export interface Comment {
   body: string;
   createdAt: string;
   author: UserMini;
+  assetId: string | null;
+  timecodeSec: number | null;
+  resolved: boolean;
 }
 
 export interface Folder {
@@ -160,4 +165,35 @@ export interface Activity {
   meta: Record<string, unknown> | null;
   createdAt: string;
   user: UserMini;
+}
+
+export interface Reaction {
+  emoji: 'fire' | 'heart' | 'clap' | 'eyes';
+  userId: string;
+}
+
+export interface Notification {
+  id: string;
+  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT';
+  title: string;
+  body: string | null;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+  actor: UserMini | null;
+}
+
+export interface Version {
+  id: string;
+  version: number;
+  createdAt: string;
+  reviewStatus: ReviewStatus;
+  assets: Asset[];
+}
+
+export interface SearchResults {
+  projects: { id: string; name: string; slug: string; client: string | null; brand: Brand; status: ProjectStatus }[];
+  deliveries: { id: string; title: string; version: number; createdAt: string; author: UserMini; project: { name: string; slug: string } }[];
+  members: UserMini[];
+  files: (Asset & { owner: { name: string; username: string } })[];
 }

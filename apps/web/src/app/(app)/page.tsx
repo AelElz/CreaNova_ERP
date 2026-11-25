@@ -35,6 +35,8 @@ export default function FeedPage() {
     <>
       <PageHeader
         icon={<Newspaper />}
+        eyebrow="(01) studio feed"
+        tabTitle="Feed"
         title={`${greet}, ${me.name.split(' ')[0]}`}
         subtitle="The latest work pushed by the studio — live."
         actions={<Button variant="accent" onClick={() => openDelivery()}><Plus className="h-4 w-4" /> New delivery</Button>}

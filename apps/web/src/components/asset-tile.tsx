@@ -72,9 +72,9 @@ export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: 
                 ) : asset.kind === 'AUDIO' ? (
                   <audio src={assetUrl.content(asset.id)} controls autoPlay className="w-full max-w-lg" />
                 ) : asset.mimeType === 'application/pdf' ? (
-                  <iframe src={assetUrl.content(asset.id)} className="h-full w-full max-w-5xl rounded-xl bg-white" title={asset.name} />
+                  <iframe src={assetUrl.content(asset.id)} className="h-full w-full max-w-5xl rounded-xl bg-card" title={asset.name} />
                 ) : (
-                  <div className="rounded-3xl bg-white p-10 text-center">
+                  <div className="rounded-3xl bg-card p-10 text-center">
                     <FileText className="mx-auto mb-3 h-10 w-10 text-teal-500" />
                     <p className="font-medium">No preview for this file type</p>
                     <a href={assetUrl.download(asset.id)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-teal-500 px-4 py-2 text-sm font-medium text-white">

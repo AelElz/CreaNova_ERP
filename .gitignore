@@ -9,3 +9,5 @@ apps/api/secrets/
 .DS_Store
 coverage
 *.tsbuildinfo
+backups/
+.next-build

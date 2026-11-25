@@ -37,6 +37,7 @@ export class UsersService {
           brand: dto.brand,
           jobTitle: dto.jobTitle,
           passwordHash: await this.passwords.hash(dto.password),
+          mustChangePassword: true, // they choose their own password at first sign-in
         },
         select: userPublicSelect,
       });
@@ -55,7 +56,7 @@ export class UsersService {
   }
 
   async resetPassword(id: string, password: string) {
-    await this.prisma.user.update({ where: { id }, data: { passwordHash: await this.passwords.hash(password) } });
+    await this.prisma.user.update({ where: { id }, data: { passwordHash: await this.passwords.hash(password), mustChangePassword: true } });
   }
 
   setAvatar(id: string, avatarKey: string) {

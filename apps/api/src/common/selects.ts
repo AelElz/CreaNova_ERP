@@ -12,6 +12,7 @@ export const userPublicSelect = {
   bio: true,
   avatarKey: true,
   isActive: true,
+  mustChangePassword: true,
   lastLoginAt: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;

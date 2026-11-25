@@ -9,7 +9,7 @@ import { brandLabel, dateLabel, statusLabel, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Avatar, Badge, Card, Empty, PageHeader, Spinner } from '@/components/ui/misc';
+import { Avatar, Badge, Card, Empty, GridSkeleton, PageHeader } from '@/components/ui/misc';
 import { NewProjectDialog } from '@/components/new-project-dialog';
 
 const statusTone = { ACTIVE: 'teal', IN_REVIEW: 'orange', DELIVERED: 'green', ARCHIVED: 'gray' } as const;
@@ -25,7 +25,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <PageHeader icon={<FolderKanban />} title="Projects" subtitle="Every client job, its deliveries and where it lives in Drive."
+      <PageHeader icon={<FolderKanban />} eyebrow="(02) client work" title="Projects" subtitle="Every client job, its deliveries and where it lives in Drive."
         actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> New project</Button>} />
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -36,13 +36,13 @@ export default function ProjectsPage() {
         {[['', 'All studios'], ['CREANOVA', 'CreaNova'], ['ROLL_STUDIO', 'Roll Studio']].map(([k, l]) => (
           <button key={k} onClick={() => setBrand(k)} className={cn('rounded-full px-4 py-2 text-sm font-medium', brand === k ? 'bg-teal-500 text-white' : 'bg-surface text-ink-2 hover:bg-line/70')}>{l}</button>
         ))}
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 rounded-full border border-line bg-white px-3 text-sm">
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 rounded-full border border-line bg-card px-3 text-sm">
           <option value="">Open projects</option>
           {Object.entries(statusLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
 
-      {projects.isLoading ? <div className="flex justify-center py-16"><Spinner /></div> : !projects.data?.length ? (
+      {projects.isLoading ? <GridSkeleton /> : !projects.data?.length ? (
         <Empty icon={<FolderKanban />} title="No projects found" text="Create a project so the team can deliver into it." action={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> New project</Button>} />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -56,11 +56,11 @@ export default function ProjectsPage() {
                     <div className="brand-gradient flex h-full w-full items-center justify-center"><img src="/logo-white.svg" alt="" className="h-12 w-12 opacity-80" /></div>
                   )}
                   <div className="absolute left-3 top-3 flex gap-1.5">
-                    <Badge tone={statusTone[p.status]} className="bg-white/90 backdrop-blur">{statusLabel[p.status]}</Badge>
+                    <Badge tone={statusTone[p.status]} className="bg-card/90 backdrop-blur">{statusLabel[p.status]}</Badge>
                   </div>
                 </div>
                 <div className="p-5">
-                  <p className="text-xs font-medium uppercase tracking-wide text-teal-600">{brandLabel(p.brand)}{p.client ? ` · ${p.client}` : ''}</p>
+                  <p className="flex items-baseline gap-2 text-xs font-medium uppercase tracking-wide text-teal-600">{brandLabel(p.brand)}{p.client && <span className="eyebrow text-[15px] normal-case tracking-normal text-ink-2">{p.client}</span>}</p>
                   <h3 className="headline mt-1 text-lg">{p.name}</h3>
                   <p className="mt-1 text-[13px] text-muted">
                     {p._count.submissions} deliveries · {p._count.assets} files

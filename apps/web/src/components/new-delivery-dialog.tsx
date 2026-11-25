@@ -3,14 +3,15 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, Send } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, upload } from '@/lib/api';
+import { api } from '@/lib/api';
+import { useUploads } from '@/lib/uploads';
 import type { Project, Submission, SubmissionType } from '@/lib/types';
 import { typeLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
 import { Field, Input, Select, Textarea } from './ui/input';
-import { Dropzone, ProgressBar } from './dropzone';
+import { Dropzone } from './dropzone';
 import { NewProjectDialog } from './new-project-dialog';
 
 const TYPES: SubmissionType[] = ['EDIT', 'FOOTAGE', 'DESIGN', 'DOCUMENT'];
@@ -25,35 +26,35 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId }: { open: boo
   const [link, setLink] = useState('');
   const [showLink, setShowLink] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { enqueue } = useUploads();
   const [newProject, setNewProject] = useState(false);
 
   useEffect(() => {
     if (open) {
       setProject(projectId ?? '');
-      setProgress(null);
+      setBusy(false);
     }
   }, [open, projectId]);
 
   function reset() {
-    setTitle(''); setNote(''); setLink(''); setFiles([]); setShowLink(false); setType('EDIT'); setProgress(null);
+    setTitle(''); setNote(''); setLink(''); setFiles([]); setShowLink(false); setType('EDIT'); setBusy(false);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!project) return toast.error('Pick a project');
     if (!files.length && !link) return toast.error('Attach a file or paste a link');
-    const form = new FormData();
-    form.append('projectId', project);
-    form.append('title', title);
-    form.append('type', type);
-    if (note) form.append('note', note);
-    if (link) form.append('externalUrl', link);
-    files.forEach((f) => form.append('files', f));
-    setProgress(0);
+    setBusy(true);
     try {
-      const s = await upload<Submission>('/submissions', form, setProgress);
-      toast.success(`Delivered “${s.title}”${s.version > 1 ? ` (v${s.version})` : ''} — the team can see it now`);
+      // 1. Create the post right away…
+      const s = await api<Submission>('/submissions', {
+        method: 'POST',
+        json: { projectId: project, title, type, note: note || undefined, externalUrl: link || undefined, fileCount: files.length },
+      });
+      // 2. …and let the upload tray send the files in the background (resumable).
+      if (files.length) enqueue(files, { submissionId: s.id, label: s.title });
+      toast.success(files.length ? `“${s.title}” posted — ${files.length} file${files.length > 1 ? 's' : ''} uploading in the background` : `Delivered “${s.title}”`);
       reset();
       onOpenChange(false);
       qc.invalidateQueries({ queryKey: ['feed'] });
@@ -61,11 +62,10 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId }: { open: boo
       qc.invalidateQueries({ queryKey: ['stats'] });
     } catch (err) {
       toast.error((err as Error).message);
-      setProgress(null);
+      setBusy(false);
     }
   }
 
-  const busy = progress !== null;
 
   return (
     <>
@@ -95,7 +95,7 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId }: { open: boo
             <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-4">
               {TYPES.map((t) => (
                 <button key={t} type="button" onClick={() => setType(t)}
-                  className={cn('rounded-xl px-2 py-2 text-[13px] font-medium transition', type === t ? 'bg-white text-teal-700 shadow-sm' : 'text-muted hover:text-ink')}>
+                  className={cn('rounded-xl px-2 py-2 text-[13px] font-medium transition', type === t ? 'bg-card text-teal-700 shadow-sm' : 'text-muted hover:text-ink')}>
                   {typeLabel[t]}
                 </button>
               ))}
@@ -119,13 +119,6 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId }: { open: boo
             <button type="button" onClick={() => setShowLink(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-700">
               <Link2 className="h-4 w-4" /> Add a link instead
             </button>
-          )}
-
-          {busy && (
-            <div className="space-y-1.5">
-              <ProgressBar value={progress!} />
-              <p className="text-xs text-muted">{progress! < 100 ? `Uploading… ${progress}%` : 'Processing…'}</p>
-            </div>
           )}
 
           <div className="flex justify-end gap-2 pt-1">

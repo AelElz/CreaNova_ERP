@@ -36,7 +36,7 @@ export function Dropzone({ files, onChange, compact }: { files: File[]; onChange
           over ? 'border-teal-500 bg-teal-50' : 'border-line bg-surface/60 hover:border-teal-300 hover:bg-teal-50/50',
         )}
       >
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-teal-500 shadow-card">
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-card text-teal-500 shadow-card">
           <UploadCloud className="h-6 w-6" />
         </div>
         <p className="text-[15px] font-semibold">Drop videos, photos or documents</p>
@@ -52,7 +52,7 @@ export function Dropzone({ files, onChange, compact }: { files: File[]; onChange
                 <Icon className="h-4 w-4 shrink-0 text-teal-600" />
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
                 <span className="text-xs text-muted">{bytes(f.size)}</span>
-                <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted hover:bg-white hover:text-ink" aria-label="Remove">
+                <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted hover:bg-card hover:text-ink" aria-label="Remove">
                   <X className="h-3.5 w-3.5" />
                 </button>
               </li>

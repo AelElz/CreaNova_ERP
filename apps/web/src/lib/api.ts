@@ -29,12 +29,19 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   return res.json() as Promise<T>;
 }
 
-/** Multipart upload with progress (XHR) — goes straight to the API for big video files. */
-export function upload<T>(path: string, form: FormData, onProgress?: (pct: number) => void): Promise<T> {
-  // "auto" (default): same host the page was opened on, API port 4000 — works for
-  // localhost, 127.0.0.1 and the office network IP alike. Set "/api" in production.
+/**
+ * Base URL for traffic that should skip the Next.js proxy (big uploads, live events).
+ * "auto" (default): same host the page was opened on, API port 4000 — works for localhost,
+ * 127.0.0.1 and the office network IP alike. Set "/api" in production behind nginx.
+ */
+export function directBase() {
   const env = process.env.NEXT_PUBLIC_UPLOAD_URL || 'auto';
-  const base = env === 'auto' ? `${window.location.protocol}//${window.location.hostname}:4000` : env;
+  return env === 'auto' ? `${window.location.protocol}//${window.location.hostname}:4000` : env;
+}
+
+/** Multipart upload with progress (XHR) — used for small files such as avatars. */
+export function upload<T>(path: string, form: FormData, onProgress?: (pct: number) => void): Promise<T> {
+  const base = directBase();
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${base}${path}`);

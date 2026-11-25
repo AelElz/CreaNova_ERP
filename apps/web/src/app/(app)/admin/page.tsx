@@ -13,7 +13,7 @@ import { ActivityList } from '@/components/activity-list';
 import { BarChart, dayLabel } from '@/components/bar-chart';
 import { DataTable } from '@/components/data-table';
 import { Input } from '@/components/ui/input';
-import { Avatar, Card, PageHeader, SectionTitle, Spinner, StatTile } from '@/components/ui/misc';
+import { Avatar, Card, PageHeader, PageSkeleton, SectionTitle, Skeleton, StatTile } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
 
 export default function AdminDashboard() {
@@ -42,12 +42,12 @@ function Dashboard() {
     ) },
   ], []);
 
-  if (overview.isLoading || !overview.data) return <div className="flex justify-center py-16"><Spinner /></div>;
+  if (overview.isLoading || !overview.data) return <PageSkeleton />;
   const o = overview.data;
 
   return (
     <>
-      <PageHeader icon={<LayoutDashboard />} title="Studio dashboard" subtitle={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ' — who pushed what today.'} />
+      <PageHeader icon={<LayoutDashboard />} eyebrow="(04) studio pulse" title="Studio dashboard" subtitle={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ' — who pushed what today.'} />
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile icon={<CalendarCheck />} label="Deliveries today" value={o.today.submissions} accent />
         <StatTile icon={<Film />} label="Videos uploaded today" value={o.today.videos} />
@@ -71,11 +71,25 @@ function Dashboard() {
       <SectionTitle icon={<UsersRound />} action={
         <div className="relative w-56"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" /><Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter members" className="h-9 pl-9 text-sm" /></div>
       }>Today, per member</SectionTitle>
-      <DataTable data={o.members} columns={columns} filter={filter} onRowClick={(m) => router.push(`/u/${m.username}`)} />
+      <DataTable data={o.members} columns={columns} filter={filter} onRowClick={(m) => router.push(`/u/${m.username}`)}
+        mobileCard={(m) => (
+          <div>
+            <div className="flex items-center gap-3">
+              <Avatar user={m} size={36} />
+              <div className="min-w-0 flex-1"><p className="truncate font-semibold">{m.name}</p><p className="truncate text-xs text-muted">{m.jobTitle ?? '@' + m.username}</p></div>
+              <span className="text-xs text-muted">{m.last_delivery ? timeAgo(m.last_delivery) : 'No delivery'}</span>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-orange-50 py-2"><div className="headline text-lg tabular-nums text-orange-600 dark:text-orange-300">{m.submissions_today}</div><div className="text-[11px] text-muted">deliveries today</div></div>
+              <div className="rounded-xl bg-teal-50 py-2"><div className="headline text-lg tabular-nums text-teal-700">{m.videos_today}</div><div className="text-[11px] text-muted">videos today</div></div>
+              <div className="rounded-xl bg-surface py-2"><div className="headline text-lg tabular-nums">{m.submissions_week}</div><div className="text-[11px] text-muted">this week</div></div>
+            </div>
+          </div>
+        )} />
 
       <Card className="mt-8 p-6">
         <SectionTitle icon={<ActivityIcon />} action={<Link href="/admin/activity" className="text-sm font-medium text-teal-600 hover:underline">Full log</Link>}>Latest activity</SectionTitle>
-        {activity.data ? <ActivityList items={activity.data} /> : <Spinner />}
+        {activity.data ? <ActivityList items={activity.data} /> : <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>}
       </Card>
     </>
   );

@@ -4,15 +4,17 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarDays, ChevronLeft, Clapperboard, ExternalLink, FolderKanban, Plus, Users } from 'lucide-react';
+import { CalendarDays, ChevronLeft, Clapperboard, ExternalLink, FileText, FolderKanban, Images, Plus, Users } from 'lucide-react';
 import { api } from '@/lib/api';
-import type { Project, ProjectStatus } from '@/lib/types';
-import { brandLabel, dateLabel, statusLabel } from '@/lib/format';
+import type { Asset, Project, ProjectStatus } from '@/lib/types';
+import { brandLabel, bytes, dateLabel, statusLabel, timeAgo } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { AssetThumb, AssetViewer } from '@/components/asset-tile';
 import { useMe } from '@/lib/session';
 import { useDelivery } from '@/components/delivery-context';
 import { FeedList } from '@/components/feed-list';
 import { Button } from '@/components/ui/button';
-import { Avatar, Card, PageHeader, SectionTitle, Spinner } from '@/components/ui/misc';
+import { Avatar, Card, Empty, GridSkeleton, PageHeader, PageSkeleton } from '@/components/ui/misc';
 
 export default function ProjectPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -21,8 +23,9 @@ export default function ProjectPage() {
   const { openDelivery } = useDelivery();
   const project = useQuery({ queryKey: ['projects', 'one', slug], queryFn: () => api<Project>(`/projects/${slug}`) });
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<'timeline' | 'files' | 'brief'>('timeline');
 
-  if (project.isLoading) return <div className="flex justify-center py-16"><Spinner /></div>;
+  if (project.isLoading) return <PageSkeleton />;
   if (!project.data) return <p className="text-muted">Project not found.</p>;
   const p = project.data;
   const canEdit = me.role === 'ADMIN' || p.createdById === me.id;
@@ -43,14 +46,26 @@ export default function ProjectPage() {
   return (
     <>
       <Link href="/projects" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-teal-600 hover:underline"><ChevronLeft className="h-4 w-4" /> Projects</Link>
-      <PageHeader icon={<FolderKanban />} title={p.name}
+      <PageHeader icon={<FolderKanban />} eyebrow={p.client ?? brandLabel(p.brand).toLowerCase()} title={p.name}
         subtitle={<>{brandLabel(p.brand)}{p.client ? ` · ${p.client}` : ''} · {p._count.submissions} deliveries</>}
         actions={<Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> Deliver to this project</Button>} />
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div>
-          <SectionTitle icon={<Clapperboard />}>Delivery timeline</SectionTitle>
-          <FeedList params={{ projectId: p.id }} emptyAction={<Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> First delivery</Button>} />
+          <div className="mb-5 inline-flex rounded-full bg-surface p-1">
+            {([['timeline', 'Timeline', Clapperboard], ['files', `Files · ${p._count.assets}`, Images], ['brief', 'Brief', FileText]] as const).map(([k, l, I]) => (
+              <button key={k} onClick={() => setTab(k)} className={cn('inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition', tab === k ? 'bg-card text-teal-700 shadow-sm' : 'text-muted hover:text-ink')}>
+                <I className="h-4 w-4" />{l}
+              </button>
+            ))}
+          </div>
+          {tab === 'timeline' && <FeedList params={{ projectId: p.id }} emptyAction={<Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> First delivery</Button>} />}
+          {tab === 'files' && <ProjectFiles projectId={p.id} />}
+          {tab === 'brief' && (
+            <Card className="p-6">
+              {p.description ? <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-2">{p.description}</p> : <p className="text-sm text-muted">No brief written for this project yet{canEdit ? ' — add one when you edit the project.' : '.'}</p>}
+            </Card>
+          )}
         </div>
         <aside className="space-y-5 xl:sticky xl:top-8 xl:self-start">
           {p.driveFolderUrl ? (
@@ -93,6 +108,27 @@ export default function ProjectPage() {
           </Card>
         </aside>
       </div>
+    </>
+  );
+}
+
+function ProjectFiles({ projectId }: { projectId: string }) {
+  const [viewing, setViewing] = useState<Asset | null>(null);
+  const files = useQuery({ queryKey: ['projects', 'assets', projectId], queryFn: () => api<(Asset & { owner: { name: string } })[]>(`/projects/${projectId}/assets`) });
+  if (files.isLoading) return <GridSkeleton count={6} aspect="aspect-square" className="grid-cols-2 sm:grid-cols-3" />;
+  if (!files.data?.length) return <Empty icon={<Images />} title="No files yet" text="Every file delivered to this project shows up here." />;
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        {files.data.map((a) => (
+          <div key={a.id}>
+            <AssetThumb asset={a} onClick={() => setViewing(a)} className="aspect-square" />
+            <p className="mt-1.5 truncate text-[13px] font-medium">{a.name}</p>
+            <p className="truncate text-xs text-muted">{a.owner.name} · {bytes(a.size)} · {timeAgo(a.createdAt)}</p>
+          </div>
+        ))}
+      </div>
+      <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
     </>
   );
 }

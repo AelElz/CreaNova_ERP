@@ -3,17 +3,20 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  CheckCircle2, Clock3, ExternalLink, FolderOpen, Link2, MessageCircle, MoreHorizontal, RotateCcw, Send, Trash2,
+  CheckCircle2, Clapperboard, Clock3, ExternalLink, FolderOpen, Link2, MessageCircle, MoreHorizontal, RotateCcw, Send, Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, assetUrl } from '@/lib/api';
-import type { Asset, Comment, ReviewStatus, Submission } from '@/lib/types';
-import { brandLabel, timeAgo, typeLabel } from '@/lib/format';
+import type { Asset, Comment, Reaction, ReviewStatus, Submission } from '@/lib/types';
+import { brandLabel, duration, timeAgo, typeLabel } from '@/lib/format';
 import { useMe } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { Avatar, Badge, Card } from './ui/misc';
 import { Menu, MenuItem } from './ui/menu';
 import { AssetThumb, AssetViewer } from './asset-tile';
+import { useConfirm } from './confirm';
+
+export const EMOJI: Record<Reaction['emoji'], string> = { fire: '🔥', heart: '❤️', clap: '👏', eyes: '👀' };
 
 const review: Record<ReviewStatus, { label: string; tone: 'gray' | 'green' | 'orange'; icon: typeof Clock3 }> = {
   PENDING: { label: 'Waiting for review', tone: 'gray', icon: Clock3 },
@@ -26,6 +29,7 @@ export function SubmissionCard({ s }: { s: Submission }) {
   const qc = useQueryClient();
   const [viewing, setViewing] = useState<Asset | null>(null);
   const [showComments, setShowComments] = useState(false);
+  const confirm = useConfirm();
   const isAdmin = me.role === 'ADMIN';
   const canDelete = isAdmin || s.author.id === me.id;
 
@@ -69,7 +73,7 @@ export function SubmissionCard({ s }: { s: Submission }) {
         <Badge tone={R.tone}><R.icon className="h-3 w-3" />{R.label}</Badge>
         {canDelete && (
           <Menu trigger={<button className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label="More"><MoreHorizontal className="h-5 w-5" /></button>}>
-            <MenuItem icon={<Trash2 />} danger onSelect={() => confirm(`Delete “${s.title}” and its files?`) && remove.mutate()}>Delete delivery</MenuItem>
+            <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: 'Delete this delivery?', message: <>“{s.title}” and its {s.assets.length} file{s.assets.length === 1 ? '' : 's'} will be removed for everyone. This can’t be undone.</>, confirmLabel: 'Delete', danger: true })) && remove.mutate()}>Delete delivery</MenuItem>
           </Menu>
         )}
       </div>
@@ -77,7 +81,7 @@ export function SubmissionCard({ s }: { s: Submission }) {
       {/* Body */}
       <div className="px-5 pb-4 pt-3">
         <h3 className="headline text-lg">
-          {s.title} {s.version > 1 && <Badge tone="teal" className="ml-1 align-middle">v{s.version}</Badge>}
+          <Link href={`/deliveries/${s.id}`} className="hover:text-teal-600">{s.title}</Link> {s.version > 1 && <Badge tone="teal" className="ml-1 align-middle">v{s.version}</Badge>}
         </h3>
         {s.note && <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink-2">{s.note}</p>}
         {s.reviewNote && s.reviewStatus !== 'PENDING' && (
@@ -121,7 +125,11 @@ export function SubmissionCard({ s }: { s: Submission }) {
       )}
 
       {/* Actions */}
-      <div className="mt-4 flex flex-wrap items-center gap-1 border-t border-line/60 px-3 py-2">
+      <Reactions s={s} />
+      <div className="flex flex-wrap items-center gap-1 border-t border-line/60 px-3 py-2">
+        <Link href={`/deliveries/${s.id}`} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-teal-600 hover:bg-teal-50">
+          <Clapperboard className="h-[18px] w-[18px]" /> Review
+        </Link>
         <button onClick={() => setShowComments((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-ink-2 hover:bg-surface">
           <MessageCircle className="h-[18px] w-[18px]" /> {s._count.comments || ''} Comment{s._count.comments === 1 ? '' : 's'}
         </button>
@@ -152,6 +160,39 @@ export function SubmissionCard({ s }: { s: Submission }) {
   );
 }
 
+export function Reactions({ s }: { s: Submission }) {
+  const me = useMe();
+  const qc = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: (emoji: Reaction['emoji']) => api<Reaction[]>(`/submissions/${s.id}/reactions`, { method: 'POST', json: { emoji } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+  });
+  const counts = (Object.keys(EMOJI) as Reaction['emoji'][]).map((e) => ({
+    e,
+    n: (s.reactions ?? []).filter((r) => r.emoji === e).length,
+    mine: (s.reactions ?? []).some((r) => r.emoji === e && r.userId === me.id),
+  }));
+  return (
+    <div className="mt-4 flex flex-wrap gap-1.5 px-5 pb-3">
+      {counts.map(({ e, n, mine }) => (
+        <button
+          key={e}
+          onClick={() => toggle.mutate(e)}
+          aria-pressed={mine}
+          className={cn(
+            'inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-sm transition active:scale-95',
+            mine ? 'border-teal-500/40 bg-teal-50 text-teal-700' : 'border-line bg-card text-muted hover:bg-surface',
+            !n && !mine && 'opacity-70 hover:opacity-100',
+          )}
+        >
+          <span className="text-[15px] leading-none">{EMOJI[e]}</span>
+          {n > 0 && <span className="text-xs font-semibold tabular-nums">{n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Comments({ submissionId }: { submissionId: string }) {
   const me = useMe();
   const qc = useQueryClient();
@@ -170,15 +211,17 @@ function Comments({ submissionId }: { submissionId: string }) {
       {list.data?.map((c) => (
         <div key={c.id} className="flex gap-2.5">
           <Avatar user={c.author} size={30} />
-          <div className="rounded-2xl bg-white px-3.5 py-2 shadow-card">
-            <p className="text-[13px] font-semibold">{c.author.name} <span className="font-normal text-muted">· {timeAgo(c.createdAt)}</span></p>
+          <div className="rounded-2xl bg-card px-3.5 py-2 shadow-card">
+            <p className="text-[13px] font-semibold">{c.author.name} <span className="font-normal text-muted">· {timeAgo(c.createdAt)}</span>
+              {c.timecodeSec != null && <Link href={`/deliveries/${submissionId}?t=${Math.floor(c.timecodeSec)}`} className="ml-1.5 rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-teal-700">{duration(c.timecodeSec) || '0:00'}</Link>}
+            </p>
             <p className="whitespace-pre-line text-sm">{c.body}</p>
           </div>
         </div>
       ))}
       <form onSubmit={(e) => { e.preventDefault(); if (body.trim()) add.mutate(); }} className="flex items-center gap-2.5">
         <Avatar user={me} size={30} />
-        <input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a comment…" className="h-10 flex-1 rounded-full border border-line bg-white px-4 text-sm focus:border-teal-500 focus:outline-none" />
+        <input value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a comment…" className="h-10 flex-1 rounded-full border border-line bg-card px-4 text-sm focus:border-teal-500 focus:outline-none" />
         <button type="submit" disabled={!body.trim() || add.isPending} className="rounded-full bg-teal-500 p-2.5 text-white disabled:opacity-40" aria-label="Send"><Send className="h-4 w-4" /></button>
       </form>
     </div>

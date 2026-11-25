@@ -13,7 +13,7 @@ import { FeedList } from '@/components/feed-list';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
 import { BarChart, dayLabel } from '@/components/bar-chart';
 import { Button } from '@/components/ui/button';
-import { Avatar, Badge, Card, Empty, SectionTitle, Spinner, StatTile } from '@/components/ui/misc';
+import { Avatar, Badge, Card, Empty, GridSkeleton, PageSkeleton, SectionTitle, StatTile } from '@/components/ui/misc';
 
 export default function ProfilePage() {
   const { username } = useParams<{ username: string }>();
@@ -22,7 +22,7 @@ export default function ProfilePage() {
   const user = useQuery({ queryKey: ['users', username], queryFn: () => api<User>(`/users/by-username/${username}`) });
   const stats = useQuery({ queryKey: ['stats', 'member', user.data?.id], queryFn: () => api<MemberStats>(`/stats/member/${user.data!.id}`), enabled: !!user.data });
 
-  if (user.isLoading) return <div className="flex justify-center py-16"><Spinner /></div>;
+  if (user.isLoading) return <PageSkeleton />;
   if (!user.data) return <p className="text-muted">Member not found.</p>;
   const u = user.data;
   const isMe = u.id === me.id;
@@ -30,10 +30,14 @@ export default function ProfilePage() {
 
   return (
     <>
-      <div className="brand-gradient relative mb-16 h-40 overflow-hidden rounded-3xl md:h-48">
-        <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
-        <div className="absolute -bottom-10 left-6 md:left-10">
-          <Avatar user={u} size={112} className="ring-4" />
+      <title>{`${u.name} · Portfolio · CreaNova Hub`}</title>
+      <div className="relative mb-16">
+        <div className="brand-gradient relative h-40 overflow-hidden rounded-3xl md:h-48">
+          <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
+          <p className="eyebrow absolute bottom-4 right-6 text-lg text-white/80">{brandLabel(u.brand).toLowerCase()} portfolio</p>
+        </div>
+        <div className="absolute -bottom-12 left-6 md:left-10">
+          <Avatar user={u} size={112} className="ring-4 shadow-lg" />
         </div>
       </div>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -67,7 +71,7 @@ export default function ProfilePage() {
 
       <div className="mb-6 inline-flex rounded-full bg-surface p-1">
         {([['portfolio', 'Portfolio', LayoutGrid], ['deliveries', 'Deliveries', ListVideo]] as const).map(([k, l, I]) => (
-          <button key={k} onClick={() => setTab(k)} className={cn('inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition', tab === k ? 'bg-white text-teal-700 shadow-sm' : 'text-muted')}>
+          <button key={k} onClick={() => setTab(k)} className={cn('inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition', tab === k ? 'bg-card text-teal-700 shadow-sm' : 'text-muted')}>
             <I className="h-4 w-4" />{l}
           </button>
         ))}
@@ -85,7 +89,7 @@ function Portfolio({ authorId }: { authorId: string }) {
     initialPageParam: '',
     getNextPageParam: (l) => l.nextCursor ?? undefined,
   });
-  if (q.isLoading) return <div className="flex justify-center py-16"><Spinner /></div>;
+  if (q.isLoading) return <GridSkeleton count={8} aspect="aspect-[4/5]" className="grid-cols-2 md:grid-cols-3 xl:grid-cols-4" />;
   const tiles = (q.data?.pages.flatMap((p) => p.items) ?? []).flatMap((s) => s.assets.filter((a) => a.kind === 'VIDEO' || a.kind === 'IMAGE').map((a) => ({ a, s })));
   if (!tiles.length) return <Empty icon={<LayoutGrid />} title="Portfolio is empty" text="Delivered videos and photos appear here automatically." />;
   return (

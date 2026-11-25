@@ -10,6 +10,8 @@ const localIps = Object.values(networkInterfaces())
   .map((n) => n!.address);
 
 const nextConfig: NextConfig = {
+  // lets a production build run next to the dev server (NEXT_DIST_DIR=.next-build)
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   allowedDevOrigins: ['127.0.0.1', ...localIps],
   // The browser talks to "/api/*"; Next forwards it to the NestJS API (same origin => the session cookie just works).
   async rewrites() {

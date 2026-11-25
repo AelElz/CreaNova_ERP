@@ -17,6 +17,11 @@ import { StatsModule } from './stats/stats.module';
 import { JobsModule } from './jobs/jobs.module';
 import { ActivityModule } from './activity/activity.module';
 import { HealthController } from './health.controller';
+import { EventsModule } from './events/events.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { SearchModule } from './search/search.module';
+import { UploadsModule } from './uploads/uploads.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -29,6 +34,9 @@ import { HealthController } from './health.controller';
     PrismaModule,
     RedisModule,
     ActivityModule,
+    EventsModule,
+    NotificationsModule,
+    MailModule,
     StorageModule,
     JobsModule,
     AuthModule,
@@ -37,6 +45,8 @@ import { HealthController } from './health.controller';
     SubmissionsModule,
     LibraryModule,
     StatsModule,
+    SearchModule,
+    UploadsModule,
   ],
   controllers: [HealthController],
   providers: [

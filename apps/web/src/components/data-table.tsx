@@ -8,13 +8,15 @@ import { cn } from '@/lib/utils';
 
 /** Apple-style table on top of TanStack Table (sorting + global filter). */
 export function DataTable<T>({
-  data, columns, filter, onRowClick, empty = 'Nothing here yet',
+  data, columns, filter, onRowClick, empty = 'Nothing here yet', mobileCard,
 }: {
   data: T[];
   columns: ColumnDef<T, any>[];
   filter?: string;
   onRowClick?: (row: T) => void;
   empty?: string;
+  /** On phones, render each row as a card instead of a wide table. */
+  mobileCard?: (row: T) => React.ReactNode;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const table = useReactTable({
@@ -26,8 +28,20 @@ export function DataTable<T>({
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
   });
+  const rows = table.getRowModel().rows;
   return (
-    <div className="overflow-x-auto rounded-3xl border border-line/60 bg-white shadow-card">
+    <>
+    {mobileCard && (
+      <div className="space-y-2.5 md:hidden">
+        {rows.map((r) => (
+          <div key={r.id} onClick={() => onRowClick?.(r.original)} className={cn('rounded-2xl border border-line/60 bg-card p-4 shadow-card dark:shadow-none', onRowClick && 'cursor-pointer active:scale-[0.99]')}>
+            {mobileCard(r.original)}
+          </div>
+        ))}
+        {!rows.length && <p className="py-10 text-center text-sm text-muted">{empty}</p>}
+      </div>
+    )}
+    <div className={cn('overflow-x-auto rounded-3xl border border-line/60 bg-card shadow-card dark:shadow-none', mobileCard && 'hidden md:block')}>
       <table className="w-full text-left text-sm">
         <thead>
           {table.getHeaderGroups().map((hg) => (
@@ -57,5 +71,6 @@ export function DataTable<T>({
         </tbody>
       </table>
     </div>
+    </>
   );
 }

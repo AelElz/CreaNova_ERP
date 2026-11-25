@@ -1,9 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Brand, Prisma, ProjectStatus, Role } from '@prisma/client';
+import { Brand, NotificationType, Prisma, ProjectStatus, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import { slugify } from '../common/util';
-import { userMiniSelect } from '../common/selects';
+import { assetSelect, userMiniSelect } from '../common/selects';
+import { NotificationsService } from '../notifications/notifications.service';
 import { JobsService } from '../jobs/jobs.service';
 import { DriveService } from '../storage/drive.service';
 import { ActivityService } from '../activity/activity.service';
@@ -22,7 +23,27 @@ export class ProjectsService {
     private jobs: JobsService,
     private drive: DriveService,
     private activity: ActivityService,
+    private notifications: NotificationsService,
   ) {}
+
+  /** Every file delivered to the project (Files tab). */
+  assets(projectId: string) {
+    return this.prisma.asset.findMany({
+      where: { projectId },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+      select: { ...assetSelect, owner: { select: userMiniSelect } },
+    });
+  }
+
+  private async announceMembers(actor: AuthUser, projectId: string, name: string, userIds: string[]) {
+    await this.notifications.notify(userIds, {
+      type: NotificationType.MENTION_PROJECT,
+      actorId: actor.id,
+      title: `${actor.name} added you to “${name}”`,
+      link: `/projects/${(await this.prisma.project.findUnique({ where: { id: projectId }, select: { slug: true } }))?.slug ?? ''}`,
+    });
+  }
 
   async list(q?: string, status?: ProjectStatus, brand?: Brand) {
     const where: Prisma.ProjectWhereInput = {
@@ -87,6 +108,7 @@ export class ProjectsService {
       },
     });
     if (!driveFolderId && this.drive.enabled) await this.jobs.ensureProjectFolder(project.id);
+    await this.announceMembers(user, project.id, project.name, memberIds);
     await this.activity.record(user.id, 'project.created', 'project', project.id, { name: project.name });
     return project;
   }
@@ -104,6 +126,8 @@ export class ProjectsService {
       data.driveFolderUrl = fid ? driveFolderUrl : null;
     }
     if (memberIds) {
+      const before = new Set((await this.prisma.projectMember.findMany({ where: { projectId: id } })).map((m) => m.userId));
+      await this.announceMembers(user, id, p.name, memberIds.filter((m) => !before.has(m)));
       await this.prisma.projectMember.deleteMany({ where: { projectId: id, userId: { notIn: memberIds } } });
       await this.prisma.projectMember.createMany({ data: memberIds.map((userId) => ({ projectId: id, userId })), skipDuplicates: true });
     }

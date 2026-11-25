@@ -22,7 +22,7 @@ export function Dialog({
         <D.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-fade-up" />
         <D.Content
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl bg-white shadow-float focus:outline-none data-[state=open]:animate-fade-up',
+            'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-32px)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl bg-card shadow-float focus:outline-none data-[state=open]:animate-fade-up',
             className,
           )}
         >

@@ -1,23 +1,40 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, ReviewStatus, Role, SubmissionType } from '@prisma/client';
+import { NotificationType, Prisma, ReviewStatus, Role, SubmissionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import { assetSelect, userMiniSelect } from '../common/selects';
 import { AssetsService } from '../library/assets.service';
 import { ActivityService } from '../activity/activity.service';
-import { CreateSubmissionDto, ReviewDto } from './submissions.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import { EventsService } from '../events/events.service';
+import { CommentDto, CreateSubmissionDto, ReviewDto } from './submissions.dto';
 
 const feedInclude = {
   author: { select: userMiniSelect },
   reviewedBy: { select: userMiniSelect },
   project: { select: { id: true, name: true, slug: true, brand: true, driveFolderUrl: true } },
   assets: { select: assetSelect, orderBy: { createdAt: 'asc' } },
+  reactions: { select: { emoji: true, userId: true } },
   _count: { select: { comments: true } },
 } satisfies Prisma.SubmissionInclude;
 
+const emojiChar: Record<string, string> = { fire: '🔥', heart: '❤️', clap: '👏', eyes: '👀' };
+
+function tc(sec?: number | null) {
+  if (sec == null) return '';
+  const s = Math.floor(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 @Injectable()
 export class SubmissionsService {
-  constructor(private prisma: PrismaService, private assets: AssetsService, private activity: ActivityService) {}
+  constructor(
+    private prisma: PrismaService,
+    private assets: AssetsService,
+    private activity: ActivityService,
+    private notifications: NotificationsService,
+    private events: EventsService,
+  ) {}
 
   async feed(opts: { cursor?: string; take?: number; projectId?: string; authorId?: string; type?: SubmissionType; review?: ReviewStatus }) {
     const take = Math.min(opts.take ?? 12, 50);
@@ -44,9 +61,20 @@ export class SubmissionsService {
     return s;
   }
 
+  /** Every version of the same deliverable (same project + author + title). */
+  async versions(id: string) {
+    const s = await this.prisma.submission.findUnique({ where: { id } });
+    if (!s) throw new NotFoundException();
+    return this.prisma.submission.findMany({
+      where: { projectId: s.projectId, authorId: s.authorId, title: { equals: s.title, mode: 'insensitive' } },
+      orderBy: { version: 'desc' },
+      select: { id: true, version: true, createdAt: true, reviewStatus: true, assets: { select: assetSelect, orderBy: { createdAt: 'asc' } } },
+    });
+  }
+
   async create(user: AuthUser, dto: CreateSubmissionDto, files: Express.Multer.File[]) {
-    if (!files?.length && !dto.externalUrl) throw new BadRequestException('Attach at least one file or a link');
-    const project = await this.prisma.project.findUnique({ where: { id: dto.projectId } });
+    if (!files?.length && !dto.externalUrl && !dto.fileCount) throw new BadRequestException('Attach at least one file or a link');
+    const project = await this.prisma.project.findUnique({ where: { id: dto.projectId }, include: { members: { select: { userId: true } } } });
     if (!project) throw new NotFoundException('Project not found');
 
     // Same title on the same project by the same person = a new version (v2, v3...)
@@ -67,12 +95,23 @@ export class SubmissionsService {
         projectId: project.id,
       },
     });
-    await this.assets.createFromUploads(user, files ?? [], { projectId: project.id, submissionId: submission.id });
+    if (files?.length) await this.assets.createFromUploads(user, files, { projectId: project.id, submissionId: submission.id });
     await this.prisma.projectMember.createMany({ data: [{ projectId: project.id, userId: user.id }], skipDuplicates: true });
     await this.prisma.project.update({ where: { id: project.id }, data: { updatedAt: new Date() } });
     await this.activity.record(user.id, 'submission.created', 'submission', submission.id, {
-      title: submission.title, project: project.name, files: files?.length ?? 0,
+      title: submission.title, project: project.name, files: files?.length || dto.fileCount || 0,
     });
+
+    // Tell the project team + every admin (managers want to see each delivery)
+    const admins = await this.prisma.user.findMany({ where: { role: Role.ADMIN, isActive: true }, select: { id: true } });
+    await this.notifications.notify([...project.members.map((m) => m.userId), ...admins.map((a) => a.id)], {
+      type: NotificationType.DELIVERY_NEW,
+      actorId: user.id,
+      title: `${user.name} delivered “${submission.title}”${submission.version > 1 ? ` v${submission.version}` : ''}`,
+      body: project.name,
+      link: `/deliveries/${submission.id}`,
+    });
+    this.events.broadcast({ type: 'feed', submissionId: submission.id });
     return this.get(submission.id);
   }
 
@@ -83,6 +122,17 @@ export class SubmissionsService {
       include: feedInclude,
     });
     await this.activity.record(user.id, 'submission.reviewed', 'submission', id, { status: dto.status });
+    if (dto.status !== ReviewStatus.PENDING) {
+      const approved = dto.status === ReviewStatus.APPROVED;
+      await this.notifications.notify([s.authorId], {
+        type: approved ? NotificationType.REVIEW_APPROVED : NotificationType.REVIEW_CHANGES,
+        actorId: user.id,
+        title: approved ? `${user.name} approved “${s.title}”` : `${user.name} requested changes on “${s.title}”`,
+        body: dto.note ?? undefined,
+        link: `/deliveries/${id}`,
+      });
+    }
+    this.events.broadcast({ type: 'feed', submissionId: id });
     return s;
   }
 
@@ -93,23 +143,77 @@ export class SubmissionsService {
     await this.assets.deleteMany(s.assets);
     await this.prisma.submission.delete({ where: { id } });
     await this.activity.record(user.id, 'submission.deleted', 'submission', id, { title: s.title });
+    this.events.broadcast({ type: 'feed' });
     return { ok: true };
   }
 
   comments(id: string) {
     return this.prisma.comment.findMany({
       where: { submissionId: id },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }],
       include: { author: { select: userMiniSelect } },
     });
   }
 
-  async addComment(user: AuthUser, id: string, body: string) {
+  async addComment(user: AuthUser, id: string, dto: CommentDto) {
+    const s = await this.prisma.submission.findUnique({ where: { id } });
+    if (!s) throw new NotFoundException();
+    if (dto.assetId) {
+      const a = await this.prisma.asset.findUnique({ where: { id: dto.assetId } });
+      if (!a || a.submissionId !== id) throw new BadRequestException('That file is not part of this delivery');
+    }
     const c = await this.prisma.comment.create({
-      data: { body: body.trim(), authorId: user.id, submissionId: id },
+      data: { body: dto.body.trim(), authorId: user.id, submissionId: id, assetId: dto.assetId ?? null, timecodeSec: dto.timecodeSec ?? null },
       include: { author: { select: userMiniSelect } },
     });
     await this.activity.record(user.id, 'comment.created', 'submission', id);
+    const others = await this.prisma.comment.findMany({ where: { submissionId: id }, select: { authorId: true }, distinct: ['authorId'] });
+    await this.notifications.notify([s.authorId, ...others.map((o) => o.authorId)], {
+      type: NotificationType.COMMENT,
+      actorId: user.id,
+      title: `${user.name} commented on “${s.title}”${dto.timecodeSec != null ? ` at ${tc(dto.timecodeSec)}` : ''}`,
+      body: c.body.slice(0, 140),
+      link: `/deliveries/${id}${dto.timecodeSec != null ? `?t=${Math.floor(dto.timecodeSec)}` : ''}`,
+    });
+    this.events.broadcast({ type: 'feed', submissionId: id });
     return c;
+  }
+
+  async resolveComment(user: AuthUser, submissionId: string, commentId: string, resolved: boolean) {
+    const c = await this.prisma.comment.findUnique({ where: { id: commentId }, include: { submission: { select: { authorId: true } } } });
+    if (!c || c.submissionId !== submissionId) throw new NotFoundException();
+    if (user.role !== Role.ADMIN && user.id !== c.authorId && user.id !== c.submission.authorId) throw new ForbiddenException();
+    const updated = await this.prisma.comment.update({ where: { id: commentId }, data: { resolved }, include: { author: { select: userMiniSelect } } });
+    this.events.broadcast({ type: 'feed', submissionId });
+    return updated;
+  }
+
+  async deleteComment(user: AuthUser, submissionId: string, commentId: string) {
+    const c = await this.prisma.comment.findUnique({ where: { id: commentId } });
+    if (!c || c.submissionId !== submissionId) throw new NotFoundException();
+    if (user.role !== Role.ADMIN && user.id !== c.authorId) throw new ForbiddenException();
+    await this.prisma.comment.delete({ where: { id: commentId } });
+    this.events.broadcast({ type: 'feed', submissionId });
+    return { ok: true };
+  }
+
+  /** Toggle a reaction (🔥 ❤️ 👏 👀). */
+  async react(user: AuthUser, id: string, emoji: string) {
+    const s = await this.prisma.submission.findUnique({ where: { id } });
+    if (!s) throw new NotFoundException();
+    const existing = await this.prisma.reaction.findUnique({ where: { userId_submissionId_emoji: { userId: user.id, submissionId: id, emoji } } });
+    if (existing) {
+      await this.prisma.reaction.delete({ where: { id: existing.id } });
+    } else {
+      await this.prisma.reaction.create({ data: { userId: user.id, submissionId: id, emoji } });
+      await this.notifications.notify([s.authorId], {
+        type: NotificationType.REACTION,
+        actorId: user.id,
+        title: `${user.name} reacted ${emojiChar[emoji] ?? ''} to “${s.title}”`,
+        link: `/deliveries/${id}`,
+      });
+    }
+    this.events.broadcast({ type: 'feed', submissionId: id });
+    return this.prisma.reaction.findMany({ where: { submissionId: id }, select: { emoji: true, userId: true } });
   }
 }

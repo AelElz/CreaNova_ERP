@@ -8,7 +8,9 @@ import {
   ChevronRight, Download, ExternalLink, Eye, Folder as FolderIcon, FolderPlus, HardDrive, LayoutGrid, List, MoreHorizontal, Pencil, Search, ShieldCheck, Trash2, UploadCloud,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, assetUrl, upload } from '@/lib/api';
+import { api, assetUrl } from '@/lib/api';
+import { useUploads } from '@/lib/uploads';
+import { useConfirm } from '@/components/confirm';
 import type { Asset, Folder, LibraryView } from '@/lib/types';
 import { bytes, dateLabel, timeAgo } from '@/lib/format';
 import { useMe } from '@/lib/session';
@@ -17,10 +19,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/input';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu';
-import { Card, Empty, PageHeader, Spinner } from '@/components/ui/misc';
+import { Card, Empty, GridSkeleton, PageHeader, Spinner } from '@/components/ui/misc';
 import { AssetThumb, AssetViewer, kindIcon } from '@/components/asset-tile';
 import { DataTable } from '@/components/data-table';
-import { Dropzone, ProgressBar } from '@/components/dropzone';
+import { Dropzone } from '@/components/dropzone';
 
 export default function LibraryPage() {
   return <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}><Library /></Suspense>;
@@ -39,6 +41,7 @@ function Library() {
   const [newFolder, setNewFolder] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [rename, setRename] = useState<{ kind: 'folder' | 'asset'; id: string; name: string } | null>(null);
+  const confirm = useConfirm();
 
   const qs = new URLSearchParams({ ...(folderId && { folderId }), ...(ownerId && { ownerId }), ...(q && { q }) }).toString();
   const lib = useQuery({ queryKey: ['library', qs], queryFn: () => api<LibraryView>(`/library?${qs}`) });
@@ -65,7 +68,7 @@ function Library() {
       {!readOnly && <>
         <MenuSeparator />
         <MenuItem icon={<Pencil />} onSelect={() => setRename({ kind: 'asset', id: a.id, name: a.name })}>Rename</MenuItem>
-        <MenuItem icon={<Trash2 />} danger onSelect={() => confirm(`Delete “${a.name}”?`) && delAsset.mutate(a)}>Delete</MenuItem>
+        <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: 'Delete this file?', message: <>“{a.name}” will be deleted{a.driveUrl ? ' and moved to the Drive trash' : ''}. This can’t be undone from the hub.</>, confirmLabel: 'Delete', danger: true })) && delAsset.mutate(a)}>Delete</MenuItem>
       </>}
     </Menu>
   );
@@ -88,6 +91,8 @@ function Library() {
     <>
       <PageHeader
         icon={<HardDrive />}
+        eyebrow="(03) footage & documents"
+        tabTitle="Library"
         title={readOnly && data ? `${data.owner.name}’s library` : 'My library'}
         subtitle={data ? `${data.usage.files} files · ${bytes(data.usage.bytes)} — footage, photos and documents, organised in folders.` : ' '}
         actions={!readOnly && <>
@@ -117,12 +122,12 @@ function Library() {
         </div>
         <div className="inline-flex rounded-full bg-surface p-1">
           {([['grid', LayoutGrid], ['list', List]] as const).map(([k, I]) => (
-            <button key={k} onClick={() => setView(k)} className={cn('rounded-full p-2', view === k ? 'bg-white text-teal-700 shadow-sm' : 'text-muted')} aria-label={k}><I className="h-4 w-4" /></button>
+            <button key={k} onClick={() => setView(k)} className={cn('rounded-full p-2', view === k ? 'bg-card text-teal-700 shadow-sm' : 'text-muted')} aria-label={k}><I className="h-4 w-4" /></button>
           ))}
         </div>
       </div>
 
-      {lib.isLoading ? <div className="flex justify-center py-16"><Spinner /></div> : !data ? null : (
+      {lib.isLoading ? <GridSkeleton count={8} aspect="aspect-square" className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4" /> : !data ? null : (
         <>
           {data.folders.length > 0 && (
             <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -138,7 +143,7 @@ function Library() {
                   {!readOnly && (
                     <Menu trigger={<button className="rounded-full p-1.5 text-muted opacity-60 hover:bg-surface group-hover:opacity-100" aria-label="Folder actions"><MoreHorizontal className="h-4 w-4" /></button>}>
                       <MenuItem icon={<Pencil />} onSelect={() => setRename({ kind: 'folder', id: f.id, name: f.name })}>Rename</MenuItem>
-                      <MenuItem icon={<Trash2 />} danger onSelect={() => confirm(`Delete folder “${f.name}” and everything inside?`) && delFolder.mutate(f)}>Delete folder</MenuItem>
+                      <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: `Delete “${f.name}”?`, message: <>The folder, its {f._count.children ? `${f._count.children} sub-folder(s) and ` : ''}{f._count.assets} file(s) will be deleted. This can’t be undone.</>, confirmLabel: 'Delete folder', danger: true })) && delFolder.mutate(f)}>Delete folder</MenuItem>
                     </Menu>
                   )}
                 </Card>
@@ -195,34 +200,22 @@ function NewFolderDialog({ open, onOpenChange, parentId, onDone }: { open: boole
   );
 }
 
-function UploadDialog({ open, onOpenChange, folderId, folderName, onDone }: { open: boolean; onOpenChange: (v: boolean) => void; folderId?: string; folderName?: string; onDone: () => void }) {
+function UploadDialog({ open, onOpenChange, folderId, folderName }: { open: boolean; onOpenChange: (v: boolean) => void; folderId?: string; folderName?: string; onDone?: () => void }) {
   const [files, setFiles] = useState<File[]>([]);
-  const [progress, setProgress] = useState<number | null>(null);
-  async function go() {
-    const form = new FormData();
-    if (folderId) form.append('folderId', folderId);
-    files.forEach((f) => form.append('files', f));
-    setProgress(0);
-    try {
-      await upload('/library/upload', form, setProgress);
-      toast.success(`${files.length} file${files.length > 1 ? 's' : ''} uploaded`);
-      setFiles([]);
-      onDone();
-      onOpenChange(false);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setProgress(null);
-    }
+  const { enqueue } = useUploads();
+  function go() {
+    enqueue(files, { folderId: folderId || undefined, label: folderName ?? 'My library' });
+    toast.success(`${files.length} file${files.length > 1 ? 's' : ''} uploading — follow progress in the corner`);
+    setFiles([]);
+    onOpenChange(false);
   }
   return (
-    <Dialog open={open} onOpenChange={(v) => progress === null && onOpenChange(v)} title="Upload files" description={`Into ${folderName ?? 'your library'}`} icon={<UploadCloud className="h-[18px] w-[18px]" />}>
+    <Dialog open={open} onOpenChange={onOpenChange} title="Upload files" description={`Into ${folderName ?? 'your library'} · big videos resume if the connection drops`} icon={<UploadCloud className="h-[18px] w-[18px]" />}>
       <div className="space-y-4">
         <Dropzone files={files} onChange={setFiles} compact />
-        {progress !== null && <ProgressBar value={progress} />}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={progress !== null}>Cancel</Button>
-          <Button onClick={go} disabled={!files.length} loading={progress !== null}>Upload {files.length || ''}</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={go} disabled={!files.length}>Upload {files.length || ''}</Button>
         </div>
       </div>
     </Dialog>

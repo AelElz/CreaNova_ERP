@@ -26,14 +26,44 @@ Change both passwords in **Settings** after the first sign-in.
 
 ## What's inside
 
-- **Feed**: newest deliveries first, auto-refreshes every 30 s. Posts have inline video, comments, and admin review (Approve / Changes requested).
-- **New delivery**: project + type + title + files (or a link). Reusing a title on the same project creates v2, v3, …
-- **Projects**: each project has a delivery timeline, members, status, due date and its Google Drive folder link.
-- **My library**: personal folders for footage, photos and documents (create / rename / delete, grid or table view).
-- **Portfolio** (`/u/<username>`): today / week / total counts, a 14-day chart, and a grid of the person's delivered work.
-- **Admin**: dashboard (deliveries and videos per member today, 14-day trend), member management, read-only access to anyone's files, and an activity log.
-- **Security**: passwords are argon2id hashes and are never returned by the API. Sessions use an httpOnly cookie. Login is rate-limited.
-- **Background jobs (BullMQ)**: video thumbnails + duration (ffmpeg), Google Drive upload, and nightly per-member stats.
+**For everyone**
+- **Feed**: newest deliveries first, updated live (Server-Sent Events). Posts have inline video, reactions 🔥 ❤️ 👏 👀, comments, and review status.
+- **New delivery**: the post appears at once while files upload in the background (see the upload tray).
+- **Video review** (`/deliveries/<id>`): notes pinned to an exact moment of the video, with markers on the timeline. Click a note to jump there, and mark notes as done. You can switch versions and compare two versions side by side, played and scrubbed together.
+- **Notifications 🔔**: new delivery on your project, approved / changes requested, comments, reactions, being added to a project. They arrive live with a toast.
+- **⌘K search**: projects, deliveries, people, files, pages.
+- **Upload tray**: resumable 8 MB chunked uploads, 2 files in parallel. A dropped connection retries and resumes; you can cancel or retry each file.
+- **Projects**: Timeline / Files / Brief tabs, status, due date, team, and the Drive folder link.
+- **My library**: folders for footage and documents, grid or table view, rename, and delete with a confirmation.
+- **Portfolio** (`/u/<username>`): today / week / total, a 14-day chart, and a grid of delivered work.
+- **Light / dark mode** (Settings, or the user menu); "match my device" is the default.
+- **Installable app**: "Add to Home Screen" on iPhone/Android, or "Install" in Chrome.
+
+**For admins**
+- Dashboard with deliveries and videos per member today and a 14-day trend; member management; read-only access to anyone's files; activity log.
+- New accounts and admin-reset passwords are **temporary**: the person must choose their own at first sign-in.
+
+**Security**: argon2id password hashes (never returned by the API), httpOnly session cookie, rate-limited login, forgot-password links valid for 1 hour and usable once.
+
+**Background jobs (BullMQ)**: thumbnails + duration (ffmpeg), Drive upload, nightly per-member stats, nightly cleanup of abandoned uploads.
+
+## Backups
+
+```bash
+./scripts/backup-db.sh        # → backups/creanova_hub-<date>.sql.gz, keeps 14 days
+```
+
+On the VPS, schedule it with cron (see the comment at the top of the script).
+
+## What still needs you (accounts / access)
+
+| Item | What to do | Where |
+|---|---|---|
+| Google Drive storage | Shared Drive + service account JSON | `apps/api/.env` → `STORAGE_DRIVER=gdrive`, `GOOGLE_*` |
+| Google sign-in | Google Cloud OAuth client | `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID/SECRET` |
+| Reset-password e-mails | Any SMTP account (Workspace, Resend, Brevo) | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` — until then the link is printed in the API console |
+| VPS + domain + HTTPS | Server access | see "Moving to the VPS" |
+| Amoera font licence | Confirm web-embedding rights (same file as the website) | `apps/web/src/fonts` |
 
 ## Storage: Google Drive
 

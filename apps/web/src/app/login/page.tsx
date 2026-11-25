@@ -1,5 +1,6 @@
 'use client';
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Clapperboard, FolderKanban, Lock, Mail, Sparkles, UploadCloud } from 'lucide-react';
@@ -46,8 +47,9 @@ function Login() {
 
   return (
     <main className="grid min-h-svh lg:grid-cols-[1.05fr_1fr]">
+      <title>Sign in · CreaNova Hub</title>
       {/* Brand side — 30% teal */}
-      <section className="brand-gradient relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col">
+      <section className="brand-sidebar relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col">
         <div className="absolute -right-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-white/10 blur-3xl" />
         <div className="absolute -bottom-40 -left-20 h-[26rem] w-[26rem] rounded-full bg-teal-900/30 blur-3xl" />
         <div className="relative flex items-center gap-3">
@@ -59,7 +61,7 @@ function Login() {
             <Sparkles className="h-3.5 w-3.5 text-orange-100" /> Team Hub
           </p>
           <h1 className="headline text-5xl leading-[1.05]">
-            Every edit.<br />Every shoot.<br /><span className="text-orange-100">One place.</span>
+            Every edit.<br />Every shoot.<br /><span className="eyebrow font-normal text-orange-100">One place.</span>
           </h1>
           <p className="mt-5 text-[17px] leading-relaxed text-white/90">
             Post your deliveries, keep your footage organised and let the whole studio see the latest work — no more lost Drive links.
@@ -102,7 +104,8 @@ function Login() {
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
               <Input type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 pl-11" required />
             </div>
-            {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>}
+            <div className="-mt-1 text-right"><Link href="/forgot-password" className="text-[13px] font-medium text-teal-600 hover:underline">Forgot password?</Link></div>
+            {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-600 dark:bg-red-500/15 dark:text-red-300">{error}</p>}
             <Button type="submit" size="lg" loading={loading} className="w-full justify-center">
               Continue {!loading && <ArrowRight className="h-4 w-4" />}
             </Button>

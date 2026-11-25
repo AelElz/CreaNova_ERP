@@ -13,7 +13,7 @@ async function upsertUser(data: { email: string; username: string; name: string;
     return existing;
   }
   const { password, ...rest } = data;
-  const user = await prisma.user.create({ data: { ...rest, passwordHash: await hash(password) } });
+  const user = await prisma.user.create({ data: { ...rest, passwordHash: await hash(password), mustChangePassword: true } });
   console.log(`✓ created ${data.role.toLowerCase()} ${data.email}`);
   return user;
 }

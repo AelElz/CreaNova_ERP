@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { DriveService } from '../storage/drive.service';
 import { JobsService } from './jobs.service';
+import { EventsService } from '../events/events.service';
 
 const run = promisify(execFile);
 
@@ -23,6 +24,7 @@ export class MediaProcessor extends WorkerHost {
     private storage: StorageService,
     private drive: DriveService,
     private jobs: JobsService,
+    private events: EventsService,
   ) {
     super();
   }
@@ -62,5 +64,6 @@ export class MediaProcessor extends WorkerHost {
       data: { ...update, status: goesToDrive ? AssetStatus.PROCESSING : AssetStatus.READY },
     });
     if (goesToDrive) await this.jobs.syncToDrive(asset.id);
+    else this.events.broadcast({ type: 'asset', assetId: asset.id, status: 'READY' });
   }
 }

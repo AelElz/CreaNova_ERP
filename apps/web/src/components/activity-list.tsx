@@ -7,6 +7,8 @@ import { Avatar } from './ui/misc';
 const verbs: Record<string, (m: Record<string, unknown>) => string> = {
   'auth.login': () => 'signed in',
   'auth.password_changed': () => 'changed their password',
+  'auth.reset_requested': () => 'asked for a password reset e-mail',
+  'auth.password_reset_done': () => 'reset their password from the e-mail link',
   'submission.created': (m) => `delivered “${m.title}” to ${m.project}${m.files ? ` (${m.files} files)` : ''}`,
   'submission.reviewed': (m) => `reviewed a delivery: ${String(m.status).toLowerCase().replace('_', ' ')}`,
   'submission.deleted': (m) => `deleted the delivery “${m.title}”`,

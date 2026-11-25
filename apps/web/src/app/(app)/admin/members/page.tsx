@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Menu, MenuItem } from '@/components/ui/menu';
-import { Avatar, Badge, PageHeader, Spinner } from '@/components/ui/misc';
+import { Avatar, Badge, PageHeader, Skeleton } from '@/components/ui/misc';
 
 export default function MembersPage() {
   return <AdminOnly><Members /></AdminOnly>;
@@ -37,7 +37,7 @@ function Members() {
     { accessorKey: 'jobTitle', header: 'Role in studio', cell: ({ getValue }) => getValue() ?? <span className="text-faint">—</span> },
     { accessorKey: 'brand', header: 'Studio', cell: ({ getValue }) => <Badge tone="teal">{brandLabel(getValue())}</Badge> },
     { accessorKey: 'role', header: 'Access', cell: ({ getValue }) => getValue() === 'ADMIN' ? <Badge tone="orange">Admin</Badge> : <Badge>Member</Badge> },
-    { accessorKey: 'isActive', header: 'Status', cell: ({ getValue }) => getValue() ? <Badge tone="green">Active</Badge> : <Badge tone="red">Disabled</Badge> },
+    { accessorKey: 'isActive', header: 'Status', cell: ({ row }) => <span className="flex gap-1">{row.original.isActive ? <Badge tone="green">Active</Badge> : <Badge tone="red">Disabled</Badge>}{row.original.mustChangePassword && <Badge tone="teal">Temp. password</Badge>}</span> },
     { id: 'deliveries', accessorFn: (u) => u._count?.submissions ?? 0, header: 'Deliveries', cell: ({ getValue }) => <span className="tabular-nums">{getValue()}</span> },
     { accessorKey: 'lastLoginAt', header: 'Last sign-in', cell: ({ getValue }) => <span className="text-muted">{getValue() ? timeAgo(getValue()) : 'Never'}</span> },
     { id: 'actions', header: '', enableSorting: false, cell: ({ row }) => (
@@ -52,13 +52,35 @@ function Members() {
 
   return (
     <>
-      <PageHeader icon={<Users />} title="Members" subtitle="Create accounts, manage access. Passwords are encrypted (argon2) — nobody can read them."
+      <PageHeader icon={<Users />} eyebrow="accounts & access" title="Members" subtitle="Create accounts, manage access. Passwords are encrypted (argon2) — nobody can read them."
         actions={<Button onClick={() => setCreating(true)}><UserPlus className="h-4 w-4" /> Add member</Button>} />
       <div className="relative mb-4 max-w-sm">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
         <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search members" className="pl-10" />
       </div>
-      {users.isLoading ? <Spinner /> : <DataTable data={users.data ?? []} columns={columns} filter={filter} />}
+      {users.isLoading ? <Skeleton className="h-64 rounded-3xl" /> : (
+        <DataTable data={users.data ?? []} columns={columns} filter={filter}
+          mobileCard={(u) => (
+            <div className="flex items-center gap-3">
+              <Avatar user={u} size={40} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{u.name}</p>
+                <p className="truncate text-xs text-muted">{u.email}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {u.role === 'ADMIN' ? <Badge tone="orange">Admin</Badge> : <Badge>Member</Badge>}
+                  {u.isActive ? <Badge tone="green">Active</Badge> : <Badge tone="red">Disabled</Badge>}
+                  {u.mustChangePassword && <Badge tone="teal">Temp. password</Badge>}
+                </div>
+              </div>
+              <Menu trigger={<button className="rounded-full p-2 text-muted hover:bg-surface" aria-label="Actions"><MoreHorizontal className="h-5 w-5" /></button>}>
+                <MenuItem icon={<UserRound />} onSelect={() => (window.location.href = `/u/${u.username}`)}>View portfolio</MenuItem>
+                <MenuItem icon={<HardDrive />} onSelect={() => (window.location.href = `/library?owner=${u.id}`)}>Open files</MenuItem>
+                <MenuItem icon={<Pencil />} onSelect={() => setEditing(u)}>Edit</MenuItem>
+                <MenuItem icon={<KeyRound />} onSelect={() => setResetting(u)}>Set new password</MenuItem>
+              </Menu>
+            </div>
+          )} />
+      )}
       <MemberDialog open={creating} onOpenChange={setCreating} onDone={refresh} />
       <MemberDialog open={!!editing} user={editing ?? undefined} onOpenChange={(v) => !v && setEditing(null)} onDone={refresh} />
       <ResetDialog user={resetting} onClose={() => setResetting(null)} />
@@ -76,7 +98,7 @@ function MemberDialog({ open, onOpenChange, user, onDone }: { open: boolean; onO
     mutationFn: () => editing
       ? api(`/users/${user!.id}`, { method: 'PATCH', json: { name: v('name'), email: v('email'), jobTitle: v('jobTitle') || undefined, role: v('role'), brand: v('brand'), isActive: v('isActive', true) === true || v('isActive') === 'true' } })
       : api('/users', { method: 'POST', json: { name: v('name'), email: v('email'), username: v('username'), password: v('password'), jobTitle: v('jobTitle') || undefined, role: v('role', 'MEMBER'), brand: v('brand', 'CREANOVA') } }),
-    onSuccess: () => { toast.success(editing ? 'Member updated' : 'Account created — share the password with them privately'); setForm({}); onDone(); onOpenChange(false); },
+    onSuccess: () => { toast.success(editing ? 'Member updated' : 'Account created — share the temporary password privately. They’ll pick their own at first sign-in.'); setForm({}); onDone(); onOpenChange(false); },
     onError: (e) => toast.error((e as Error).message),
   });
   return (
@@ -110,7 +132,7 @@ function ResetDialog({ user, onClose }: { user: User | null; onClose: () => void
   const [password, setPassword] = useState('');
   const save = useMutation({
     mutationFn: () => api(`/users/${user!.id}/reset-password`, { method: 'POST', json: { password } }),
-    onSuccess: () => { toast.success('New password set'); setPassword(''); onClose(); },
+    onSuccess: () => { toast.success('Temporary password set — they’ll be asked to choose a new one at sign-in'); setPassword(''); onClose(); },
     onError: (e) => toast.error((e as Error).message),
   });
   return (

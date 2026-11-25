@@ -5,14 +5,14 @@ import { Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { brandLabel } from '@/lib/format';
-import { Avatar, Badge, Card, PageHeader, Spinner } from '@/components/ui/misc';
+import { Avatar, Badge, Card, GridSkeleton, PageHeader } from '@/components/ui/misc';
 
 export default function TeamPage() {
   const users = useQuery({ queryKey: ['users'], queryFn: () => api<User[]>('/users') });
   return (
     <>
-      <PageHeader icon={<Users />} title="Team" subtitle="Everyone at CreaNova & Roll Studio — open a profile to see their portfolio." />
-      {users.isLoading ? <div className="flex justify-center py-16"><Spinner /></div> : (
+      <PageHeader icon={<Users />} eyebrow="(05) the studio" title="Team" subtitle="Everyone at CreaNova & Roll Studio — open a profile to see their portfolio." />
+      {users.isLoading ? <GridSkeleton count={6} aspect="h-20" /> : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {users.data?.map((u) => (
             <Link key={u.id} href={`/u/${u.username}`}>

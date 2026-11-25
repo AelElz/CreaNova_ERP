@@ -74,6 +74,7 @@ model User {
   bio          String?
   avatarKey    String? // storage key of the avatar image
   isActive     Boolean   @default(true)
+  mustChangePassword Boolean @default(false) // set when an admin creates / resets the account
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -88,6 +89,11 @@ model User {
   projectsOwned  Project[]       @relation("ProjectCreator")
   activities     Activity[]
   reviews        Submission[]    @relation("SubmissionReviewer")
+  notifications  Notification[]  @relation("NotificationRecipient")
+  notificationsSent Notification[] @relation("NotificationActor")
+  reactions      Reaction[]
+  resetTokens    PasswordResetToken[]
+  uploads        UploadSession[]
 }
 
 model Project {
@@ -174,6 +180,7 @@ model Asset {
   project      Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
   submissionId String?
   submission   Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  comments     Comment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -203,8 +210,9 @@ model Submission {
   projectId String
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  assets   Asset[]
-  comments Comment[]
+  assets    Asset[]
+  comments  Comment[]
+  reactions Reaction[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -221,7 +229,14 @@ model Comment {
   author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
   submissionId String
   submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  // Frame-accurate review: a comment pinned to a moment of a video
+  assetId      String?
+  asset        Asset?     @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  timecodeSec  Float?
+  resolved     Boolean    @default(false)
   createdAt    DateTime   @default(now())
+
+  @@index([submissionId, createdAt])
 }
 
 /// Audit trail of everything people do (uploads, deliveries, logins...).
@@ -251,4 +266,69 @@ model DailyStat {
   bytes       BigInt   @default(0)
 
   @@unique([userId, day])
+}
+
+enum NotificationType {
+  DELIVERY_NEW // someone delivered to a project you are on
+  REVIEW_APPROVED
+  REVIEW_CHANGES
+  COMMENT // comment on your delivery (or one you commented on)
+  REACTION
+  MENTION_PROJECT // you were added to a project
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  type        NotificationType
+  recipientId String
+  recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actorId     String?
+  actor       User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  title       String
+  body        String?
+  link        String? // where clicking the notification goes, e.g. /deliveries/<id>
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+model Reaction {
+  id           String     @id @default(cuid())
+  emoji        String // one of: fire, heart, clap, eyes
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([userId, submissionId, emoji])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique // sha256 of the token sent by e-mail
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// Resumable, chunked upload in progress (big video files).
+model UploadSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  mimeType  String
+  size      BigInt
+  received  BigInt   @default(0)
+  tmpKey    String
+  // where the file goes once complete
+  folderId     String?
+  projectId    String?
+  submissionId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

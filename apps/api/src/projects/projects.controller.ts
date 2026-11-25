@@ -18,6 +18,11 @@ export class ProjectsController {
     return this.projects.bySlug(slug);
   }
 
+  @Get(':id/assets')
+  assets(@Param('id') id: string) {
+    return this.projects.assets(id);
+  }
+
   @Post()
   create(@CurrentUser() me: AuthUser, @Body() dto: CreateProjectDto) {
     return this.projects.create(me, dto);
