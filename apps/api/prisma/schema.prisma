@@ -1,0 +1,254 @@
+// CreaNova & Roll Studio — Team Hub
+// PostgreSQL schema (Prisma ORM)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum Brand {
+  CREANOVA
+  ROLL_STUDIO
+}
+
+enum ProjectStatus {
+  ACTIVE
+  IN_REVIEW
+  DELIVERED
+  ARCHIVED
+}
+
+enum AssetKind {
+  VIDEO
+  IMAGE
+  AUDIO
+  DOCUMENT
+  OTHER
+}
+
+enum AssetStatus {
+  PROCESSING // stored locally, background jobs still running (thumbnail, Drive sync)
+  READY
+  FAILED
+}
+
+enum StorageDriver {
+  LOCAL
+  GDRIVE
+}
+
+enum SubmissionType {
+  EDIT // finished / edited video
+  FOOTAGE // raw rushes
+  DESIGN
+  DOCUMENT
+  OTHER
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  username     String    @unique // used for the personal profile / portfolio URL: /u/<username>
+  name         String
+  // argon2id hash — the plain password is never stored and never returned by the API
+  passwordHash String?
+  googleId     String?   @unique // filled once Google sign-in is enabled
+  role         Role      @default(MEMBER)
+  jobTitle     String? // "Video editor", "Videographer", ...
+  brand        Brand     @default(CREANOVA)
+  bio          String?
+  avatarKey    String? // storage key of the avatar image
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  driveFolderId String? // personal folder in Google Drive (when GDRIVE storage is on)
+
+  submissions    Submission[]
+  assets         Asset[]
+  folders        Folder[]
+  comments       Comment[]
+  projectsMember ProjectMember[]
+  projectsOwned  Project[]       @relation("ProjectCreator")
+  activities     Activity[]
+  reviews        Submission[]    @relation("SubmissionReviewer")
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  client      String?
+  description String?
+  brand       Brand         @default(CREANOVA)
+  status      ProjectStatus @default(ACTIVE)
+  dueDate     DateTime?
+  coverAssetId String?
+
+  // Where this project lives in Google Drive. Created automatically when GDRIVE
+  // storage is on; can also be pasted by an admin (existing Drive folder link).
+  driveFolderId  String?
+  driveFolderUrl String?
+
+  createdById String
+  createdBy   User     @relation("ProjectCreator", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members     ProjectMember[]
+  submissions Submission[]
+  assets      Asset[]
+  folders     Folder[]
+}
+
+model ProjectMember {
+  projectId String
+  userId    String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addedAt   DateTime @default(now())
+
+  @@id([projectId, userId])
+}
+
+/// Folders in a member's personal library (footage, documents...), optionally tied to a project.
+model Folder {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Folder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[] @relation("FolderTree")
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  driveFolderId String?
+
+  assets    Asset[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, parentId])
+}
+
+/// A stored file (video, photo, document...).
+model Asset {
+  id           String        @id @default(cuid())
+  name         String
+  mimeType     String
+  size         BigInt
+  kind         AssetKind
+  status       AssetStatus   @default(PROCESSING)
+  driver       StorageDriver @default(LOCAL)
+  storageKey   String? // path on local disk (relative to STORAGE_ROOT) while it lives locally
+  driveFileId  String?
+  driveUrl     String? // webViewLink — "open in Google Drive"
+  thumbnailKey String? // local thumbnail (jpg) for fast previews
+  durationSec  Float?
+  width        Int?
+  height       Int?
+  error        String?
+
+  ownerId      String
+  owner        User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  folderId     String?
+  folder       Folder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  projectId    String?
+  project      Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  submissionId String?
+  submission   Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, folderId])
+  @@index([projectId])
+  @@index([createdAt])
+}
+
+/// A "delivery" post in the feed: "I pushed the edit for project X" — replaces
+/// the message + Drive link in the WhatsApp group.
+model Submission {
+  id           String         @id @default(cuid())
+  title        String
+  note         String?
+  type         SubmissionType @default(EDIT)
+  version      Int            @default(1)
+  externalUrl  String? // optional link (e.g. a Drive file that was uploaded outside the hub)
+  reviewStatus ReviewStatus   @default(PENDING)
+  reviewNote   String?
+  reviewedAt   DateTime?
+  reviewedById String?
+  reviewedBy   User?          @relation("SubmissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  assets   Asset[]
+  comments Comment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([authorId, createdAt])
+  @@index([projectId, createdAt])
+}
+
+model Comment {
+  id           String     @id @default(cuid())
+  body         String
+  authorId     String
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+}
+
+/// Audit trail of everything people do (uploads, deliveries, logins...).
+model Activity {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action     String // "submission.created", "asset.uploaded", "folder.deleted", "auth.login" ...
+  entityType String?
+  entityId   String?
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+/// Pre-computed per-member daily numbers (filled by the nightly BullMQ report job).
+model DailyStat {
+  id          String   @id @default(cuid())
+  userId      String
+  day         DateTime @db.Date
+  submissions Int      @default(0)
+  videos      Int      @default(0)
+  images      Int      @default(0)
+  documents   Int      @default(0)
+  bytes       BigInt   @default(0)
+
+  @@unique([userId, day])
+}

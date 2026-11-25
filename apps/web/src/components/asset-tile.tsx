@@ -1,0 +1,92 @@
+'use client';
+import { useState } from 'react';
+import { CloudUpload, Download, ExternalLink, FileText, Film, Image as ImageIcon, Loader2, Music, Play, X } from 'lucide-react';
+import * as D from '@radix-ui/react-dialog';
+import { assetUrl } from '@/lib/api';
+import type { Asset } from '@/lib/types';
+import { bytes, duration } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+export const kindIcon = { VIDEO: Film, IMAGE: ImageIcon, AUDIO: Music, DOCUMENT: FileText, OTHER: FileText } as const;
+
+export function AssetThumb({ asset, className, onClick, showMeta = true }: { asset: Asset; className?: string; onClick?: () => void; showMeta?: boolean }) {
+  const Icon = kindIcon[asset.kind];
+  const [broken, setBroken] = useState(false);
+  return (
+    <button type="button" onClick={onClick} className={cn('group relative block w-full overflow-hidden rounded-2xl bg-surface text-left', className)}>
+      {asset.thumbnailKey && !broken ? (
+        <img src={assetUrl.thumb(asset.id)} alt={asset.name} loading="lazy" onError={() => setBroken(true)}
+          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-3 text-teal-600">
+          {asset.status === 'PROCESSING' ? <Loader2 className="h-7 w-7 animate-spin" /> : <Icon className="h-8 w-8" />}
+          <span className="line-clamp-2 max-w-full break-all text-center text-xs text-muted">{asset.name}</span>
+        </div>
+      )}
+      {asset.kind === 'VIDEO' && asset.thumbnailKey && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition group-hover:scale-110">
+            <Play className="ml-0.5 h-5 w-5 fill-white" />
+          </span>
+        </span>
+      )}
+      {showMeta && asset.durationSec ? (
+        <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">{duration(asset.durationSec)}</span>
+      ) : null}
+      {asset.driver === 'GDRIVE' && (
+        <span title="Saved in Google Drive" className="absolute left-2 top-2 rounded-full bg-white/90 p-1 text-teal-600 shadow-sm"><CloudUpload className="h-3 w-3" /></span>
+      )}
+    </button>
+  );
+}
+
+/** Full-screen viewer: plays videos, shows photos, previews PDFs. */
+export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: () => void }) {
+  return (
+    <D.Root open={!!asset} onOpenChange={(v) => !v && onClose()}>
+      <D.Portal>
+        <D.Overlay className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm" />
+        <D.Content className="fixed inset-0 z-50 flex flex-col focus:outline-none">
+          {asset && (
+            <>
+              <div className="flex items-center gap-3 px-5 py-4 text-white">
+                <D.Title className="min-w-0 flex-1 truncate text-[15px] font-medium">{asset.name}</D.Title>
+                <D.Description className="sr-only">File preview</D.Description>
+                <span className="hidden text-sm text-white/60 sm:block">{bytes(asset.size)}</span>
+                {asset.driveUrl && (
+                  <a href={asset.driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
+                    <ExternalLink className="h-4 w-4" /> Drive
+                  </a>
+                )}
+                <a href={assetUrl.download(asset.id)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
+                  <Download className="h-4 w-4" /> Download
+                </a>
+                <D.Close className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Close"><X className="h-5 w-5" /></D.Close>
+              </div>
+              <div className="flex min-h-0 flex-1 items-center justify-center px-4 pb-6" onClick={(e) => e.target === e.currentTarget && onClose()}>
+                {asset.kind === 'VIDEO' ? (
+                  <video src={assetUrl.content(asset.id)} controls autoPlay playsInline className="max-h-full max-w-full rounded-xl bg-black"
+                    poster={asset.thumbnailKey ? assetUrl.thumb(asset.id) : undefined} />
+                ) : asset.kind === 'IMAGE' ? (
+                  <img src={assetUrl.content(asset.id)} alt={asset.name} className="max-h-full max-w-full rounded-xl object-contain" />
+                ) : asset.kind === 'AUDIO' ? (
+                  <audio src={assetUrl.content(asset.id)} controls autoPlay className="w-full max-w-lg" />
+                ) : asset.mimeType === 'application/pdf' ? (
+                  <iframe src={assetUrl.content(asset.id)} className="h-full w-full max-w-5xl rounded-xl bg-white" title={asset.name} />
+                ) : (
+                  <div className="rounded-3xl bg-white p-10 text-center">
+                    <FileText className="mx-auto mb-3 h-10 w-10 text-teal-500" />
+                    <p className="font-medium">No preview for this file type</p>
+                    <a href={assetUrl.download(asset.id)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-teal-500 px-4 py-2 text-sm font-medium text-white">
+                      <Download className="h-4 w-4" /> Download
+                    </a>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </D.Content>
+      </D.Portal>
+    </D.Root>
+  );
+}

@@ -1,0 +1,98 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { CalendarDays, ChevronLeft, Clapperboard, ExternalLink, FolderKanban, Plus, Users } from 'lucide-react';
+import { api } from '@/lib/api';
+import type { Project, ProjectStatus } from '@/lib/types';
+import { brandLabel, dateLabel, statusLabel } from '@/lib/format';
+import { useMe } from '@/lib/session';
+import { useDelivery } from '@/components/delivery-context';
+import { FeedList } from '@/components/feed-list';
+import { Button } from '@/components/ui/button';
+import { Avatar, Card, PageHeader, SectionTitle, Spinner } from '@/components/ui/misc';
+
+export default function ProjectPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const me = useMe();
+  const qc = useQueryClient();
+  const { openDelivery } = useDelivery();
+  const project = useQuery({ queryKey: ['projects', 'one', slug], queryFn: () => api<Project>(`/projects/${slug}`) });
+  const [saving, setSaving] = useState(false);
+
+  if (project.isLoading) return <div className="flex justify-center py-16"><Spinner /></div>;
+  if (!project.data) return <p className="text-muted">Project not found.</p>;
+  const p = project.data;
+  const canEdit = me.role === 'ADMIN' || p.createdById === me.id;
+
+  async function setStatus(status: ProjectStatus) {
+    setSaving(true);
+    try {
+      await api(`/projects/${p.id}`, { method: 'PATCH', json: { status } });
+      qc.invalidateQueries({ queryKey: ['projects'] });
+      toast.success(`Marked as ${statusLabel[status].toLowerCase()}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <Link href="/projects" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-teal-600 hover:underline"><ChevronLeft className="h-4 w-4" /> Projects</Link>
+      <PageHeader icon={<FolderKanban />} title={p.name}
+        subtitle={<>{brandLabel(p.brand)}{p.client ? ` · ${p.client}` : ''} · {p._count.submissions} deliveries</>}
+        actions={<Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> Deliver to this project</Button>} />
+
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div>
+          <SectionTitle icon={<Clapperboard />}>Delivery timeline</SectionTitle>
+          <FeedList params={{ projectId: p.id }} emptyAction={<Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> First delivery</Button>} />
+        </div>
+        <aside className="space-y-5 xl:sticky xl:top-8 xl:self-start">
+          {p.driveFolderUrl ? (
+            <a href={p.driveFolderUrl} target="_blank" rel="noreferrer" className="brand-gradient flex items-center gap-3 rounded-3xl p-5 text-white shadow-card transition hover:shadow-float">
+              <ExternalLink className="h-6 w-6" />
+              <span><span className="headline block text-lg">Open in Google Drive</span><span className="text-[13px] text-white/80">Where this project’s files live</span></span>
+            </a>
+          ) : (
+            <Card className="p-5 text-sm text-muted">No Drive folder linked yet. It’s created automatically once Google Drive storage is connected.</Card>
+          )}
+          <Card className="p-5">
+            <h3 className="headline mb-3 text-base">Details</h3>
+            <dl className="space-y-2 text-sm">
+              <div className="flex justify-between"><dt className="text-muted">Status</dt><dd className="font-medium">{statusLabel[p.status]}</dd></div>
+              {p.dueDate && <div className="flex justify-between"><dt className="text-muted">Due</dt><dd className="flex items-center gap-1 font-medium"><CalendarDays className="h-3.5 w-3.5" />{dateLabel(p.dueDate)}</dd></div>}
+              <div className="flex justify-between"><dt className="text-muted">Created by</dt><dd className="font-medium">{p.createdBy?.name}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Files</dt><dd className="font-medium">{p._count.assets}</dd></div>
+            </dl>
+            {p.description && <p className="mt-4 whitespace-pre-line border-t border-line/60 pt-4 text-sm text-ink-2">{p.description}</p>}
+            {canEdit && (
+              <div className="mt-4 flex flex-wrap gap-1.5 border-t border-line/60 pt-4">
+                {(['ACTIVE', 'IN_REVIEW', 'DELIVERED', 'ARCHIVED'] as ProjectStatus[]).filter((s) => s !== p.status).map((s) => (
+                  <Button key={s} size="sm" variant="secondary" disabled={saving} onClick={() => setStatus(s)}>{statusLabel[s]}</Button>
+                ))}
+              </div>
+            )}
+          </Card>
+          <Card className="p-5">
+            <h3 className="headline mb-3 flex items-center gap-2 text-base"><Users className="h-4 w-4 text-teal-500" /> Team on this project</h3>
+            <ul className="space-y-2">
+              {p.members.map((m) => (
+                <li key={m.id}>
+                  <Link href={`/u/${m.username}`} className="flex items-center gap-2.5 rounded-xl p-1 hover:bg-surface">
+                    <Avatar user={m} size={32} /><span className="text-sm font-medium">{m.name}</span>
+                    <span className="ml-auto text-xs text-muted">{m.jobTitle}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </aside>
+      </div>
+    </>
+  );
+}

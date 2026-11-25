@@ -1,0 +1,42 @@
+import 'dotenv/config';
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe, Logger } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { AppModule } from './app.module';
+
+// BigInt (file sizes) -> JSON number
+(BigInt.prototype as unknown as { toJSON: () => number }).toJSON = function () {
+  return Number(this);
+};
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  const prod = process.env.NODE_ENV === 'production';
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      // HSTS makes browsers force https:// on the host — on "localhost" that breaks every
+      // local site in Chrome. Only send it in production (behind HTTPS on the VPS).
+      hsts: prod,
+      // The API only serves JSON and media; the page CSP belongs to the Next.js app.
+      contentSecurityPolicy: false,
+    }),
+  );
+  app.use(cookieParser());
+  // WEB_ORIGIN may list several origins (comma separated). In development we also accept the
+  // web app opened via 127.0.0.1 or a private network IP (office Wi-Fi) on port 3000.
+  const allowed = (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((s) => s.trim());
+  const devOrigin = /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):3000$/;
+  app.enableCors({
+    origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, !origin || allowed.includes(origin) || (!prod && devOrigin.test(origin))),
+    credentials: true,
+  });
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.enableShutdownHooks();
+  const port = Number(process.env.PORT ?? 4000);
+  await app.listen(port);
+  Logger.log(`API ready on http://localhost:${port}`, 'Bootstrap');
+}
+bootstrap();
