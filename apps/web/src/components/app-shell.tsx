@@ -71,6 +71,13 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const [message, setMessage] = useState<{ open: boolean; mode?: 'dm' | 'channel' }>({ open: false });
   const [delivery, setDelivery] = useState<{ open: boolean; projectId?: string }>({ open: false });
   const [createOpen, setCreateOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [pathname]);
   const isAdmin = user.role === 'ADMIN';
   useLiveEvents(true);
 
@@ -187,7 +194,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
 
           {/* Mobile top bar */}
           {!inConversation && (
-            <header className="glass safe-top sticky top-0 z-20 border-b border-line/60 lg:hidden">
+            <header className={cn('glass safe-top sticky top-0 z-20 border-b transition-[border-color,box-shadow] duration-200 lg:hidden', scrolled ? 'border-line/50 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.45)]' : 'border-transparent')}>
               <div className="flex h-14 items-center gap-1 px-2">
                 <button onClick={() => setMobileOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label="Open menu"><MenuIcon className="h-5 w-5" /></button>
                 <span className="flex flex-1 items-center gap-2 truncate text-[17px] font-semibold tracking-tight">{mobileTitle}</span>

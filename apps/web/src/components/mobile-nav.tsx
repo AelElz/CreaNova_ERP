@@ -38,7 +38,7 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
     );
   };
   return (
-    <nav aria-label="Main" className="glass fixed inset-x-0 bottom-0 z-30 border-t border-line/70 safe-bottom lg:hidden">
+    <nav aria-label="Main" className="glass-bar fixed inset-x-0 bottom-0 z-30 safe-bottom lg:hidden">
       <div className="mx-auto flex max-w-lg items-stretch px-1">
         {left.map(item)}
         <div className="flex flex-1 items-center justify-center">

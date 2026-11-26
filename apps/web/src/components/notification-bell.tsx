@@ -58,7 +58,7 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={8} className="z-50 w-[min(380px,calc(100vw-24px))] overflow-hidden rounded-3xl border border-line/70 bg-card shadow-float animate-fade-up">
+        <Popover.Content align="start" sideOffset={8} className="z-50 w-[min(380px,calc(100vw-24px))] origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-hidden rounded-2xl border border-line/70 bg-card shadow-float animate-menu-in">
           <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">
             <p className="headline text-base">Notifications</p>
             {unread > 0 && (
