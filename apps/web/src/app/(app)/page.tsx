@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, Clapperboard, Film, FolderKanban, Newspaper, Plus, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Camera, Check, Clapperboard, Film, FolderKanban, ListChecks, MessagesSquare, Newspaper, Plus, Sparkles, X } from 'lucide-react';
+import { useShell } from '@/components/shell-context';
 import { api } from '@/lib/api';
 import type { MemberStats, Project } from '@/lib/types';
 import { useMe } from '@/lib/session';
@@ -55,6 +56,7 @@ export default function FeedPage() {
         </div>
 
         <aside className="space-y-5 xl:sticky xl:top-8 xl:self-start">
+          <GetStarted stats={stats.data} />
           <Card className="brand-gradient border-0 p-5 text-white">
             <p className="flex items-center gap-2 text-sm font-medium text-white/85"><Sparkles className="h-4 w-4" /> Your day</p>
             <div className="mt-3 grid grid-cols-2 gap-3">
@@ -85,5 +87,48 @@ export default function FeedPage() {
         </aside>
       </div>
     </>
+  );
+}
+
+/** Onboarding checklist for new people — disappears once done or dismissed. */
+function GetStarted({ stats }: { stats?: MemberStats }) {
+  const me = useMe();
+  const { createTask } = useShell();
+  const { openDelivery } = useDelivery();
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('cnh-onboarding-hidden') === '1'; } catch { return false; } });
+  const [said, setSaid] = useState(() => { try { return localStorage.getItem('cnh-onboarding-chat') === '1'; } catch { return false; } });
+  const tasks = useQuery({ queryKey: ['tasks', 'count-mine'], queryFn: () => api<unknown[]>('/tasks?assignee=me&open=1').then((r) => r.length) });
+  const steps = [
+    { done: !!me.avatarKey, label: 'Add a profile photo', icon: Camera, href: '/settings' },
+    { done: (stats?.total ?? 0) > 0, label: 'Post your first delivery', icon: Clapperboard, run: () => openDelivery() },
+    { done: said, label: 'Say hi in #general', icon: MessagesSquare, href: '/chat', mark: () => { setSaid(true); try { localStorage.setItem('cnh-onboarding-chat', '1'); } catch {} } },
+    { done: (tasks.data ?? 0) > 0, label: 'Create or pick up a task', icon: ListChecks, run: () => createTask() },
+  ];
+  const left = steps.filter((s) => !s.done).length;
+  if (hidden || !left) return null;
+  return (
+    <Card className="p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <p className="flex-1 text-[13px] font-semibold">Get started · {steps.length - left}/{steps.length}</p>
+        <button onClick={() => { setHidden(true); try { localStorage.setItem('cnh-onboarding-hidden', '1'); } catch {} }} className="rounded p-1 text-faint hover:bg-hover" aria-label="Hide checklist"><X className="h-3.5 w-3.5" /></button>
+      </div>
+      <div className="mb-3 h-1 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-teal-500 transition-all" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
+      <ul className="space-y-1">
+        {steps.map((s) => {
+          const inner = (
+            <>
+              <span className={cn('flex h-5 w-5 items-center justify-center rounded-full border', s.done ? 'border-teal-500 bg-teal-500 text-white' : 'border-line text-faint')}>{s.done ? <Check className="h-3 w-3" /> : <s.icon className="h-3 w-3" />}</span>
+              <span className={cn('text-[13px]', s.done && 'text-muted line-through')}>{s.label}</span>
+            </>
+          );
+          return (
+            <li key={s.label}>
+              {s.href ? <Link href={s.href} onClick={s.mark} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-hover">{inner}</Link>
+                : <button onClick={s.run} className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left hover:bg-hover">{inner}</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

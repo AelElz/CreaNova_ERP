@@ -7,6 +7,7 @@ import { AssetsService } from '../library/assets.service';
 import { ActivityService } from '../activity/activity.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EventsService } from '../events/events.service';
+import { ChatService } from '../chat/chat.service';
 import { CommentDto, CreateSubmissionDto, ReviewDto } from './submissions.dto';
 
 const feedInclude = {
@@ -34,6 +35,7 @@ export class SubmissionsService {
     private activity: ActivityService,
     private notifications: NotificationsService,
     private events: EventsService,
+    private chat: ChatService,
   ) {}
 
   async feed(opts: { cursor?: string; take?: number; projectId?: string; authorId?: string; type?: SubmissionType; review?: ReviewStatus }) {
@@ -112,6 +114,12 @@ export class SubmissionsService {
       link: `/deliveries/${submission.id}`,
     });
     this.events.broadcast({ type: 'feed', submissionId: submission.id });
+    const channel = await this.chat.syncProjectChannel(project.id);
+    if (channel) {
+      await this.prisma.message.create({ data: { channelId: channel.id, authorId: user.id, kind: 'DELIVERY', body: submission.title, meta: { submissionId: submission.id, version: submission.version, type: submission.type } } })
+        .then(() => this.prisma.channel.update({ where: { id: channel.id }, data: { lastMessageAt: new Date() } }))
+        .catch(() => undefined);
+    }
     return this.get(submission.id);
   }
 

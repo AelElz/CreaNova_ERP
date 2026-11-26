@@ -5,6 +5,7 @@ import { AuthUser } from '../common/decorators';
 import { slugify } from '../common/util';
 import { assetSelect, userMiniSelect } from '../common/selects';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ChatService } from '../chat/chat.service';
 import { JobsService } from '../jobs/jobs.service';
 import { DriveService } from '../storage/drive.service';
 import { ActivityService } from '../activity/activity.service';
@@ -24,6 +25,7 @@ export class ProjectsService {
     private drive: DriveService,
     private activity: ActivityService,
     private notifications: NotificationsService,
+    private chat: ChatService,
   ) {}
 
   /** Every file delivered to the project (Files tab). */
@@ -109,6 +111,7 @@ export class ProjectsService {
     });
     if (!driveFolderId && this.drive.enabled) await this.jobs.ensureProjectFolder(project.id);
     await this.announceMembers(user, project.id, project.name, memberIds);
+    await this.chat.syncProjectChannel(project.id);
     await this.activity.record(user.id, 'project.created', 'project', project.id, { name: project.name });
     return project;
   }
@@ -132,6 +135,7 @@ export class ProjectsService {
       await this.prisma.projectMember.createMany({ data: memberIds.map((userId) => ({ projectId: id, userId })), skipDuplicates: true });
     }
     const updated = await this.prisma.project.update({ where: { id }, data });
+    await this.chat.syncProjectChannel(id);
     await this.activity.record(user.id, 'project.updated', 'project', id, { name: updated.name, status: updated.status });
     return updated;
   }

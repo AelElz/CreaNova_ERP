@@ -22,6 +22,8 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { SearchModule } from './search/search.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { MailModule } from './mail/mail.module';
+import { ChatModule } from './chat/chat.module';
+import { TasksModule } from './tasks/tasks.module';
 
 @Module({
   imports: [
@@ -47,6 +49,8 @@ import { MailModule } from './mail/mail.module';
     StatsModule,
     SearchModule,
     UploadsModule,
+    ChatModule,
+    TasksModule,
   ],
   controllers: [HealthController],
   providers: [

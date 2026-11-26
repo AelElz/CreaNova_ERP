@@ -6,6 +6,7 @@ export type HubEvent =
   | { type: 'feed'; submissionId?: string } // something changed in the feed
   | { type: 'notification'; id: string; title: string } // a new notification for this user
   | { type: 'asset'; assetId: string; status: string } // a file finished processing
+  | { type: 'tasks' } // tasks changed
   | { type: 'ping' };
 
 interface Envelope {

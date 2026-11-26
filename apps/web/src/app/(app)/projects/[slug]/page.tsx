@@ -4,7 +4,10 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarDays, ChevronLeft, Clapperboard, ExternalLink, FileText, FolderKanban, Images, Plus, Users } from 'lucide-react';
+import { CalendarDays, ChevronLeft, Clapperboard, ExternalLink, FileText, FolderKanban, Images, ListChecks, MessagesSquare, Plus, Users } from 'lucide-react';
+import type { Task } from '@/lib/types';
+import { TaskBoard } from '@/components/tasks/task-views';
+import { useShell } from '@/components/shell-context';
 import { api } from '@/lib/api';
 import type { Asset, Project, ProjectStatus } from '@/lib/types';
 import { brandLabel, bytes, dateLabel, statusLabel, timeAgo } from '@/lib/format';
@@ -23,7 +26,8 @@ export default function ProjectPage() {
   const { openDelivery } = useDelivery();
   const project = useQuery({ queryKey: ['projects', 'one', slug], queryFn: () => api<Project>(`/projects/${slug}`) });
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<'timeline' | 'files' | 'brief'>('timeline');
+  const [tab, setTab] = useState<'timeline' | 'tasks' | 'files' | 'brief'>('timeline');
+  const { createTask } = useShell();
 
   if (project.isLoading) return <PageSkeleton />;
   if (!project.data) return <p className="text-muted">Project not found.</p>;
@@ -48,18 +52,19 @@ export default function ProjectPage() {
       <Link href="/projects" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-teal-600 hover:underline"><ChevronLeft className="h-4 w-4" /> Projects</Link>
       <PageHeader icon={<FolderKanban />} eyebrow={p.client ?? brandLabel(p.brand).toLowerCase()} title={p.name}
         subtitle={<>{brandLabel(p.brand)}{p.client ? ` · ${p.client}` : ''} · {p._count.submissions} deliveries</>}
-        actions={<Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> Deliver to this project</Button>} />
+        actions={<><Link href={`/chat`} onClick={async (e) => { e.preventDefault(); const r = await api<{ channels: { id: string; project: { id: string } | null }[] }>('/chat/channels'); const c = r.channels.find((x) => x.project?.id === p.id); window.location.href = c ? `/chat/${c.id}` : '/chat'; }}><Button variant="outline"><MessagesSquare className="h-4 w-4" /> Project chat</Button></Link><Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> Deliver to this project</Button></>} />
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div>
           <div className="mb-5 inline-flex rounded-full bg-surface p-1">
-            {([['timeline', 'Timeline', Clapperboard], ['files', `Files · ${p._count.assets}`, Images], ['brief', 'Brief', FileText]] as const).map(([k, l, I]) => (
+            {([['timeline', 'Timeline', Clapperboard], ['tasks', 'Tasks', ListChecks], ['files', `Files · ${p._count.assets}`, Images], ['brief', 'Brief', FileText]] as const).map(([k, l, I]) => (
               <button key={k} onClick={() => setTab(k)} className={cn('inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition', tab === k ? 'bg-card text-teal-700 shadow-sm' : 'text-muted hover:text-ink')}>
                 <I className="h-4 w-4" />{l}
               </button>
             ))}
           </div>
           {tab === 'timeline' && <FeedList params={{ projectId: p.id }} emptyAction={<Button variant="accent" onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> First delivery</Button>} />}
+          {tab === 'tasks' && <ProjectTasks projectId={p.id} onCreate={() => createTask(p.id)} />}
           {tab === 'files' && <ProjectFiles projectId={p.id} />}
           {tab === 'brief' && (
             <Card className="p-6">
@@ -131,4 +136,11 @@ function ProjectFiles({ projectId }: { projectId: string }) {
       <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
     </>
   );
+}
+
+function ProjectTasks({ projectId, onCreate }: { projectId: string; onCreate: () => void }) {
+  const q = useQuery({ queryKey: ['tasks', 'list', `projectId=${projectId}`], queryFn: () => api<Task[]>(`/tasks?projectId=${projectId}`) });
+  if (q.isLoading) return <GridSkeleton count={4} aspect="h-24" />;
+  if (!q.data?.length) return <Empty icon={<ListChecks />} title="No tasks yet" text="Split the job into tasks — shoot, edit, color, sound, deliver." action={<Button onClick={onCreate}><Plus className="h-4 w-4" />New task</Button>} />;
+  return <TaskBoard tasks={q.data} projectId={projectId} />;
 }

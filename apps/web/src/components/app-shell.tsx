@@ -4,23 +4,29 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity, FolderKanban, HardDrive, LayoutDashboard, LogOut, Menu as MenuIcon, Monitor, Moon, Newspaper, Plus, Search, Settings, Sun, UserRound, Users, X,
+  Activity, BookOpen, CalendarDays, ChevronDown, CircleUserRound, FolderKanban, HardDrive, Inbox, Keyboard, LayoutDashboard, ListChecks, LogOut, Menu as MenuIcon,
+  MessagesSquare, Monitor, Moon, Newspaper, PenSquare, Search, Settings, Sun, Users, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { SessionContext } from '@/lib/session';
 import { useTheme, type ThemePref } from '@/lib/theme';
 import { UploadProvider } from '@/lib/uploads';
+import { SocketProvider } from '@/lib/socket';
 import { useLiveEvents } from '@/lib/live';
+import { useGlobalShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 import { Avatar, Spinner } from './ui/misc';
 import { Menu, MenuItem, MenuSeparator } from './ui/menu';
 import { DeliveryContext } from './delivery-context';
 import { NewDeliveryDialog } from './new-delivery-dialog';
-import { NotificationBell } from './notification-bell';
 import { CommandPalette } from './command-palette';
 import { UploadTray } from './upload-tray';
 import { PasswordGate } from './password-gate';
+import { ShortcutsDialog } from './shortcuts-dialog';
+import { CreateTaskDialog } from './tasks/create-task-dialog';
+import { NewMessageDialog } from './chat/new-message-dialog';
+import { ShellContext } from './shell-context';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -34,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (me.isLoading || !me.data) {
     return (
-      <div className="flex min-h-svh items-center justify-center">
+      <div className="flex min-h-svh items-center justify-center bg-frame">
         <Spinner />
       </div>
     );
@@ -43,9 +49,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext.Provider value={me.data}>
-      <UploadProvider>
-        <Shell user={me.data}>{children}</Shell>
-      </UploadProvider>
+      <SocketProvider>
+        <UploadProvider>
+          <Shell user={me.data}>{children}</Shell>
+        </UploadProvider>
+      </SocketProvider>
     </SessionContext.Provider>
   );
 }
@@ -57,25 +65,27 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const { pref, setPref } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [task, setTask] = useState<{ open: boolean; projectId?: string; status?: any }>({ open: false });
+  const [message, setMessage] = useState<{ open: boolean; mode?: 'dm' | 'channel' }>({ open: false });
   const [delivery, setDelivery] = useState<{ open: boolean; projectId?: string }>({ open: false });
   const isAdmin = user.role === 'ADMIN';
   useLiveEvents(true);
 
-  useEffect(() => setMobileOpen(false), [pathname]);
+  const unreadInbox = useQuery({ queryKey: ['notifications', 'count'], queryFn: () => api<{ count: number }>('/notifications/unread-count'), refetchInterval: 120_000 });
+  const unreadChat = useQuery({ queryKey: ['chat', 'unread'], queryFn: () => api<{ count: number }>('/chat/unread'), refetchInterval: 120_000 });
+  const myOpen = useQuery({ queryKey: ['tasks', 'count-mine'], queryFn: () => api<unknown[]>('/tasks?assignee=me&open=1').then((r) => r.length), refetchInterval: 300_000 });
 
-  const nav = [
-    { href: '/', label: 'Feed', icon: Newspaper },
-    { href: '/projects', label: 'Projects', icon: FolderKanban },
-    { href: '/library', label: 'My library', icon: HardDrive },
-    { href: `/u/${user.username}`, label: 'My portfolio', icon: UserRound },
-    { href: '/team', label: 'Team', icon: Users },
-  ];
-  const adminNav = [
-    { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/admin/members', label: 'Members', icon: Users },
-    { href: '/admin/activity', label: 'Activity log', icon: Activity },
-  ];
+  useEffect(() => setMobileOpen(false), [pathname]);
+  useGlobalShortcuts({
+    createTask: () => setTask({ open: true }),
+    newDelivery: () => setDelivery({ open: true }),
+    newMessage: () => setMessage({ open: true, mode: 'dm' }),
+    showHelp: () => setHelpOpen(true),
+  });
+
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/'));
+  const fullBleed = pathname.startsWith('/chat');
 
   async function logout() {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
@@ -86,69 +96,31 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const themes: { key: ThemePref; label: string; icon: ReactNode }[] = [
     { key: 'light', label: 'Light', icon: <Sun /> },
     { key: 'dark', label: 'Dark', icon: <Moon /> },
-    { key: 'system', label: 'Match my Mac', icon: <Monitor /> },
+    { key: 'system', label: 'Match my device', icon: <Monitor /> },
   ];
 
   const sidebar = (
-    <aside className="brand-sidebar flex h-full w-[264px] flex-col px-4 py-5 text-white">
-      <div className="mb-6 flex items-center gap-1 pl-2">
-        <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5">
-          <img src="/logo-white.svg" alt="" className="h-8 w-8" />
-          <div className="min-w-0 leading-tight">
-            <div className="text-[15px] font-semibold tracking-tight">CreaNova Hub</div>
-            <div className="eyebrow truncate text-[12px] text-white/75">CreaNova & Roll Studio</div>
-          </div>
-        </Link>
-        <NotificationBell />
-      </div>
-
-      <button
-        onClick={() => setSearchOpen(true)}
-        className="mb-3 flex h-10 items-center gap-2.5 rounded-xl bg-white/10 px-3 text-sm text-white/80 ring-1 ring-white/10 transition hover:bg-white/15"
-      >
-        <Search className="h-4 w-4" /> <span className="flex-1 text-left">Search</span>
-        <kbd className="rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-medium">⌘K</kbd>
-      </button>
-
-      <button
-        onClick={() => setDelivery({ open: true })}
-        className="mb-6 flex h-11 items-center justify-center gap-2 rounded-full bg-orange-500 text-[15px] font-semibold shadow-lg shadow-orange-900/25 transition hover:bg-orange-600 active:scale-[0.98]"
-      >
-        <Plus className="h-[18px] w-[18px]" strokeWidth={2.5} /> New delivery
-      </button>
-
-      <nav className="space-y-0.5">
-        {nav.map((n) => (
-          <NavLink key={n.href} {...n} active={isActive(n.href)} />
-        ))}
-      </nav>
-
-      {isAdmin && (
-        <>
-          <div className="eyebrow mb-1.5 mt-7 px-3 text-[13px] text-white/65">administration</div>
-          <nav className="space-y-0.5">
-            {adminNav.map((n) => (
-              <NavLink key={n.href} {...n} active={n.href === '/admin' ? pathname === '/admin' : isActive(n.href)} />
-            ))}
-          </nav>
-        </>
-      )}
-
-      <div className="mt-auto">
+    <aside className="flex h-full w-[240px] flex-col bg-frame px-2.5 pb-3 pt-3 text-[13px]">
+      {/* Workspace header */}
+      <div className="mb-3 flex items-center gap-1">
         <Menu
           align="start"
           trigger={
-            <button className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/10">
-              <Avatar user={user} size={36} className="ring-white/30" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{user.name}</div>
-                <div className="truncate text-xs text-white/70">{user.jobTitle ?? (isAdmin ? 'Admin' : 'Member')}</div>
-              </div>
+            <button className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-hover">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-teal-500"><img src="/logo-white.svg" alt="" className="h-4 w-4" /></span>
+              <span className="truncate font-semibold">CreaNova Hub</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-faint" />
             </button>
           }
         >
-          <MenuItem icon={<UserRound />} onSelect={() => router.push(`/u/${user.username}`)}>My portfolio</MenuItem>
+          <div className="px-3 pb-2 pt-1">
+            <p className="text-[13px] font-semibold">{user.name}</p>
+            <p className="text-[12px] text-muted">{user.email}</p>
+          </div>
+          <MenuSeparator />
+          <MenuItem icon={<CircleUserRound />} onSelect={() => router.push(`/u/${user.username}`)}>My portfolio</MenuItem>
           <MenuItem icon={<Settings />} onSelect={() => router.push('/settings')}>Settings</MenuItem>
+          <MenuItem icon={<Keyboard />} onSelect={() => setHelpOpen(true)}>Keyboard shortcuts</MenuItem>
           <MenuSeparator />
           <div className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">Appearance</div>
           {themes.map((t) => (
@@ -160,61 +132,106 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
           <MenuSeparator />
           <MenuItem icon={<LogOut />} onSelect={logout} danger>Sign out</MenuItem>
         </Menu>
+        <button onClick={() => setSearchOpen(true)} className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label="Search (⌘K)" title="Search  ⌘K"><Search className="h-4 w-4" /></button>
+        <button onClick={() => setDelivery({ open: true })} className="rounded-lg bg-orange-500 p-2 text-white shadow-sm hover:bg-orange-600" aria-label="New delivery (D)" title="New delivery  D"><PenSquare className="h-4 w-4" /></button>
+      </div>
+
+      <nav className="space-y-px">
+        <NavLink href="/inbox" label="Inbox" icon={Inbox} active={isActive('/inbox')} count={unreadInbox.data?.count} accent />
+        <NavLink href="/tasks" label="My work" icon={ListChecks} active={isActive('/tasks')} count={myOpen.data} />
+        <NavLink href="/" label="Feed" icon={Newspaper} active={isActive('/')} />
+        <NavLink href="/chat" label="Chat" icon={MessagesSquare} active={isActive('/chat')} count={unreadChat.data?.count} accent />
+      </nav>
+
+      <p className="mb-1 mt-5 px-2 text-[11px] font-medium text-faint">Workspace</p>
+      <nav className="space-y-px">
+        <NavLink href="/projects" label="Projects" icon={FolderKanban} active={isActive('/projects')} />
+        <NavLink href="/calendar" label="Calendar" icon={CalendarDays} active={isActive('/calendar')} />
+        <NavLink href="/library" label="My library" icon={HardDrive} active={isActive('/library')} />
+        <NavLink href="/team" label="Team" icon={Users} active={isActive('/team') || pathname.startsWith('/u/')} />
+      </nav>
+
+      {isAdmin && (
+        <>
+          <p className="mb-1 mt-5 px-2 text-[11px] font-medium text-faint">Admin</p>
+          <nav className="space-y-px">
+            <NavLink href="/admin" label="Dashboard" icon={LayoutDashboard} active={pathname === '/admin'} />
+            <NavLink href="/admin/members" label="Members" icon={Users} active={isActive('/admin/members')} />
+            <NavLink href="/admin/activity" label="Activity log" icon={Activity} active={isActive('/admin/activity')} />
+          </nav>
+        </>
+      )}
+
+      <div className="mt-auto space-y-px">
+        <NavLink href="/help" label="Help & docs" icon={BookOpen} active={isActive('/help')} />
+        <Link href={`/u/${user.username}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-hover">
+          <Avatar user={user} size={22} />
+          <span className="min-w-0 flex-1 truncate font-medium">{user.name}</span>
+          <span className="eyebrow text-[11px] text-faint">{isAdmin ? 'admin' : 'member'}</span>
+        </Link>
       </div>
     </aside>
   );
 
   return (
-    <DeliveryContext.Provider value={{ openDelivery: (projectId) => setDelivery({ open: true, projectId }) }}>
-      <div className="min-h-svh bg-canvas">
-        <div className="fixed inset-y-0 left-0 z-30 hidden lg:block">{sidebar}</div>
+    <ShellContext.Provider value={{ createTask: (projectId, status) => setTask({ open: true, projectId, status }), newMessage: (mode = 'dm') => setMessage({ open: true, mode }) }}>
+      <DeliveryContext.Provider value={{ openDelivery: (projectId) => setDelivery({ open: true, projectId }) }}>
+        <div className="min-h-svh bg-frame">
+          <div className="fixed inset-y-0 left-0 z-30 hidden lg:block">{sidebar}</div>
 
-        {/* Mobile top bar */}
-        <header className="glass sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line/60 px-3 lg:hidden">
-          <button onClick={() => setMobileOpen(true)} className="rounded-full p-2 hover:bg-surface" aria-label="Open menu">
-            <MenuIcon className="h-5 w-5" />
-          </button>
-          <span className="flex flex-1 items-center gap-2 font-semibold tracking-tight">
-            <img src="/logo.svg" alt="" className="h-6 w-6" /> CreaNova Hub
-          </span>
-          <button onClick={() => setSearchOpen(true)} className="rounded-full p-2 hover:bg-surface" aria-label="Search"><Search className="h-5 w-5" /></button>
-          <NotificationBell variant="bar" />
-          <button onClick={() => setDelivery({ open: true })} className="ml-1 rounded-full bg-orange-500 p-2 text-white" aria-label="New delivery">
-            <Plus className="h-5 w-5" />
-          </button>
-        </header>
-        {mobileOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <div className="absolute inset-0 bg-black/30" onClick={() => setMobileOpen(false)} />
-            <div className="absolute inset-y-0 left-0 animate-fade-up">{sidebar}</div>
-            <button onClick={() => setMobileOpen(false)} className="absolute left-[276px] top-4 rounded-full bg-card p-2 shadow" aria-label="Close menu">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        )}
+          {/* Mobile top bar */}
+          <header className="glass sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line/60 px-2 lg:hidden">
+            <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2.5 hover:bg-hover" aria-label="Open menu"><MenuIcon className="h-5 w-5" /></button>
+            <span className="flex flex-1 items-center gap-2 font-semibold tracking-tight"><img src="/logo.svg" alt="" className="h-6 w-6" /> CreaNova Hub</span>
+            <button onClick={() => setSearchOpen(true)} className="rounded-lg p-2.5 hover:bg-hover" aria-label="Search"><Search className="h-5 w-5" /></button>
+            <Link href="/inbox" className="relative rounded-lg p-2.5 hover:bg-hover" aria-label="Inbox">
+              <Inbox className="h-5 w-5" />
+              {!!unreadInbox.data?.count && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-orange-500" />}
+            </Link>
+            <button onClick={() => setDelivery({ open: true })} className="rounded-lg bg-orange-500 p-2.5 text-white" aria-label="New delivery"><PenSquare className="h-5 w-5" /></button>
+          </header>
+          {mobileOpen && (
+            <div className="fixed inset-0 z-40 lg:hidden">
+              <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
+              <div className="absolute inset-y-0 left-0 animate-fade-up shadow-float">{sidebar}</div>
+              <button onClick={() => setMobileOpen(false)} className="absolute left-[252px] top-3 rounded-lg bg-card p-2.5 shadow" aria-label="Close menu"><X className="h-5 w-5" /></button>
+            </div>
+          )}
 
-        <main className="lg:pl-[264px]">
-          <div className="mx-auto max-w-[1180px] px-4 py-8 md:px-8 md:py-10">{children}</div>
-        </main>
-      </div>
-      <NewDeliveryDialog open={delivery.open} projectId={delivery.projectId} onOpenChange={(open) => setDelivery((d) => ({ ...d, open }))} />
-      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
-      <UploadTray />
-    </DeliveryContext.Provider>
+          <main className="lg:py-2 lg:pl-[240px] lg:pr-2">
+            <div className={cn('bg-canvas lg:rounded-xl lg:border lg:border-line', fullBleed ? 'h-[calc(100svh-56px)] overflow-hidden lg:h-[calc(100svh-16px)]' : 'min-h-[calc(100svh-56px)] lg:min-h-[calc(100svh-16px)]')}>
+              {fullBleed ? children : <div className="mx-auto max-w-[1180px] px-4 py-6 md:px-8 md:py-8">{children}</div>}
+            </div>
+          </main>
+        </div>
+        <NewDeliveryDialog open={delivery.open} projectId={delivery.projectId} onOpenChange={(open) => setDelivery((d) => ({ ...d, open }))} />
+        <CreateTaskDialog open={task.open} projectId={task.projectId} status={task.status} onOpenChange={(open) => setTask((t) => ({ ...t, open }))} />
+        <NewMessageDialog key={message.mode} open={message.open} mode={message.mode} onOpenChange={(open) => setMessage((m) => ({ ...m, open }))} />
+        <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+        <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+        <UploadTray />
+      </DeliveryContext.Provider>
+    </ShellContext.Provider>
   );
 }
 
-function NavLink({ href, label, icon: Icon, active }: { href: string; label: string; icon: typeof Newspaper; active: boolean }) {
+function NavLink({ href, label, icon: Icon, active, count, accent }: { href: string; label: string; icon: typeof Newspaper; active: boolean; count?: number; accent?: boolean }) {
   return (
     <Link
       href={href}
+      aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition',
-        active ? 'bg-white text-teal-700 shadow-sm dark:bg-white/15 dark:text-white' : 'text-white/90 hover:bg-white/10',
+        'flex items-center gap-2.5 rounded-lg px-2 py-1.5 font-medium transition-colors max-lg:py-2.5',
+        active ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300' : 'text-ink-2 hover:bg-hover hover:text-ink',
       )}
     >
-      <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.4 : 2} />
-      {label}
+      <Icon className={cn('h-4 w-4', active ? 'text-teal-600 dark:text-teal-300' : 'text-muted')} />
+      <span className="flex-1">{label}</span>
+      {!!count && (
+        <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold tabular-nums', accent ? 'bg-orange-500 text-white' : 'bg-surface text-muted')}>
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
     </Link>
   );
 }

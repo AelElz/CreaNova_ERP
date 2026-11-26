@@ -8,16 +8,16 @@ type Size = 'sm' | 'md' | 'lg' | 'icon';
 const variants: Record<Variant, string> = {
   primary: 'bg-teal-500 text-white hover:bg-teal-600 shadow-sm',
   accent: 'bg-orange-500 text-white hover:bg-orange-600 shadow-sm shadow-orange-500/20',
-  secondary: 'bg-surface text-ink hover:bg-line/70',
-  outline: 'border border-line bg-card text-ink hover:bg-surface',
-  ghost: 'text-ink-2 hover:bg-surface',
+  secondary: 'bg-surface text-ink hover:bg-hover border border-line/60',
+  outline: 'border border-line bg-card text-ink hover:bg-hover shadow-[0_1px_1px_rgb(0_0_0/0.03)]',
+  ghost: 'text-ink-2 hover:bg-hover',
   danger: 'bg-red-600 text-white hover:bg-red-700',
 };
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-[13px] gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
-  lg: 'h-12 px-6 text-[15px] gap-2',
-  icon: 'h-9 w-9 justify-center',
+  sm: 'h-7 px-2.5 text-[13px] gap-1.5',
+  md: 'h-8 px-3 text-[13px] gap-1.5 max-md:h-10',
+  lg: 'h-11 px-5 text-[14px] gap-2',
+  icon: 'h-8 w-8 justify-center max-md:h-10 max-md:w-10',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full font-medium transition-all duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex shrink-0 items-center rounded-lg font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
         sizes[size],
         className,

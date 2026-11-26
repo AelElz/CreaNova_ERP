@@ -8,10 +8,11 @@ import { UsersService } from './users.service';
 import { AdminUpdateUserDto, CreateUserDto, ResetPasswordDto, UpdateProfileDto } from './users.dto';
 import { ActivityService } from '../activity/activity.service';
 import { StorageService } from '../storage/storage.service';
+import { ChatService } from '../chat/chat.service';
 
 @Controller('users')
 export class UsersController {
-  constructor(private users: UsersService, private activity: ActivityService, private storage: StorageService) {}
+  constructor(private users: UsersService, private activity: ActivityService, private storage: StorageService, private chat: ChatService) {}
 
   /** Team directory (everyone can see who is in the team). */
   @Get()
@@ -42,6 +43,7 @@ export class UsersController {
   @Post()
   async create(@CurrentUser() me: AuthUser, @Body() dto: CreateUserDto) {
     const user = await this.users.create(dto);
+    await this.chat.joinGeneral(user.id);
     await this.activity.record(me.id, 'user.created', 'user', user.id, { username: user.username });
     return user;
   }

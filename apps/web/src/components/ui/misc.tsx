@@ -37,14 +37,14 @@ export function PageHeader({
   icon, title, subtitle, actions, eyebrow, tabTitle,
 }: { icon: ReactNode; title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: string; tabTitle?: string }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <title>{`${tabTitle ?? title} · CreaNova Hub`}</title>
-      <div className="flex min-w-0 items-center gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500 text-white shadow-lg shadow-teal-500/25 [&>svg]:h-6 [&>svg]:w-6">{icon}</div>
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-600 ring-1 ring-teal-500/20 [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</div>
         <div className="min-w-0">
-          {eyebrow && <p className="eyebrow text-[15px] leading-none text-teal-600">{eyebrow}</p>}
-          <h1 className="headline text-[28px] leading-tight md:text-[34px]">{title}</h1>
-          {subtitle && <p className="mt-0.5 text-[15px] text-muted">{subtitle}</p>}
+          {eyebrow && <p className="eyebrow text-[13px] leading-none text-teal-600">{eyebrow}</p>}
+          <h1 className="headline text-[22px] leading-tight">{title}</h1>
+          {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -55,7 +55,7 @@ export function PageHeader({
 export function SectionTitle({ icon, children, action }: { icon?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="headline flex items-center gap-2 text-xl [&>svg]:h-5 [&>svg]:w-5 [&>svg]:text-teal-500">
+      <h2 className="headline flex items-center gap-2 text-[15px] [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-teal-500">
         {icon}
         {children}
       </h2>
@@ -81,10 +81,10 @@ export function Spinner({ className }: { className?: string }) {
 
 export function StatTile({ icon, label, value, hint, accent }: { icon: ReactNode; label: string; value: ReactNode; hint?: ReactNode; accent?: boolean }) {
   return (
-    <Card className="p-5">
-      <div className={cn('mb-3 flex h-9 w-9 items-center justify-center rounded-xl [&>svg]:h-[18px] [&>svg]:w-[18px]', accent ? 'bg-orange-50 text-orange-500' : 'bg-teal-50 text-teal-600')}>{icon}</div>
-      <div className="text-[13px] font-medium text-muted">{label}</div>
-      <div className="headline mt-0.5 text-3xl tabular-nums">{value}</div>
+    <Card className="p-4">
+      <div className={cn('mb-2.5 flex h-8 w-8 items-center justify-center rounded-lg [&>svg]:h-[18px] [&>svg]:w-[18px]', accent ? 'bg-orange-50 text-orange-500' : 'bg-teal-50 text-teal-600')}>{icon}</div>
+      <div className="text-[12px] font-medium text-muted">{label}</div>
+      <div className="headline mt-0.5 text-2xl tabular-nums">{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </Card>
   );

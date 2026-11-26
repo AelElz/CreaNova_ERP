@@ -2,20 +2,25 @@
 import { useRouter } from 'next/navigation';
 import * as Popover from '@radix-ui/react-dropdown-menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, CheckCircle2, Clapperboard, FolderPlus, MessageCircle, RotateCcw, Smile } from 'lucide-react';
+import { AtSign, Bell, CheckCheck, CheckCircle2, Clapperboard, FolderPlus, ListChecks, MessageCircle, MessagesSquare, RotateCcw, Smile } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Notification } from '@/lib/types';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Avatar } from './ui/misc';
 
-const typeIcon = {
+export const typeIcon = {
   DELIVERY_NEW: Clapperboard,
   REVIEW_APPROVED: CheckCircle2,
   REVIEW_CHANGES: RotateCcw,
   COMMENT: MessageCircle,
   REACTION: Smile,
   MENTION_PROJECT: FolderPlus,
+  DIRECT_MESSAGE: MessagesSquare,
+  MESSAGE_MENTION: AtSign,
+  TASK_ASSIGNED: ListChecks,
+  TASK_STATUS: ListChecks,
+  TASK_COMMENT: MessageCircle,
 } as const;
 
 export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' | 'bar' }) {

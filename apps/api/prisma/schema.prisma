@@ -94,6 +94,13 @@ model User {
   reactions      Reaction[]
   resetTokens    PasswordResetToken[]
   uploads        UploadSession[]
+  channelMemberships ChannelMember[]
+  messages       Message[]
+  messageReactions MessageReaction[]
+  tasksAssigned  Task[]          @relation("TaskAssignee")
+  tasksCreated   Task[]          @relation("TaskCreator")
+  taskComments   TaskComment[]
+  channelsCreated Channel[]      @relation("ChannelCreator")
 }
 
 model Project {
@@ -121,6 +128,11 @@ model Project {
   submissions Submission[]
   assets      Asset[]
   folders     Folder[]
+  tasks       Task[]
+  channel     Channel?
+
+  key         String? // short code used in task ids, e.g. "PUM" → PUM-12
+  taskCounter Int     @default(0)
 }
 
 model ProjectMember {
@@ -171,6 +183,7 @@ model Asset {
   width        Int?
   height       Int?
   error        String?
+  origin       String        @default("library") // library | delivery | chat
 
   ownerId      String
   owner        User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -181,6 +194,8 @@ model Asset {
   submissionId String?
   submission   Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
   comments     Comment[]
+  messageId    String?
+  message      Message?    @relation(fields: [messageId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -275,6 +290,11 @@ enum NotificationType {
   COMMENT // comment on your delivery (or one you commented on)
   REACTION
   MENTION_PROJECT // you were added to a project
+  DIRECT_MESSAGE
+  MESSAGE_MENTION
+  TASK_ASSIGNED
+  TASK_STATUS
+  TASK_COMMENT
 }
 
 model Notification {
@@ -329,6 +349,141 @@ model UploadSession {
   folderId     String?
   projectId    String?
   submissionId String?
+  origin       String   @default("library")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ─── Chat (Discord-style) ───────────────────────────────────────────────
+
+enum ChannelType {
+  PUBLIC // anyone in the studio can read & join
+  PRIVATE // invite only
+  DIRECT // 1:1 or small group direct messages
+  PROJECT // one per project, members follow the project team
+}
+
+model Channel {
+  id            String          @id @default(cuid())
+  name          String
+  topic         String?
+  type          ChannelType     @default(PUBLIC)
+  dmKey         String?         @unique // sorted member ids for DIRECT channels
+  projectId     String?         @unique
+  project       Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById   String?
+  createdBy     User?           @relation("ChannelCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  archived      Boolean         @default(false)
+  lastMessageAt DateTime        @default(now())
+  createdAt     DateTime        @default(now())
+  members       ChannelMember[]
+  messages      Message[]
+
+  @@index([type, lastMessageAt])
+}
+
+model ChannelMember {
+  channelId  String
+  userId     String
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadAt DateTime @default(now())
+  muted      Boolean  @default(false)
+  starred    Boolean  @default(false)
+  joinedAt   DateTime @default(now())
+
+  @@id([channelId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id          String            @id @default(cuid())
+  channelId   String
+  channel     Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body        String            @default("")
+  kind        String            @default("TEXT") // TEXT | SYSTEM | CALL | DELIVERY
+  meta        Json?
+  parentId    String? // thread replies point to their root message
+  parent      Message?          @relation("Thread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Message[]         @relation("Thread")
+  replyCount  Int               @default(0)
+  lastReplyAt DateTime?
+  pinned      Boolean           @default(false)
+  editedAt    DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime          @default(now())
+  attachments Asset[]
+  reactions   MessageReaction[]
+
+  @@index([channelId, createdAt])
+  @@index([parentId, createdAt])
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  emoji     String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, messageId, emoji])
+}
+
+// ─── Tasks (Linear-style issues) ────────────────────────────────────────
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+  CANCELED
+}
+
+enum TaskPriority {
+  NONE
+  URGENT
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model Task {
+  id           String        @id @default(cuid())
+  number       Int
+  projectId    String
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  status       TaskStatus    @default(TODO)
+  priority     TaskPriority  @default(NONE)
+  assigneeId   String?
+  assignee     User?         @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  creatorId    String
+  creator      User          @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  dueDate      DateTime?
+  sortOrder    Float         @default(0)
+  submissionId String? // delivery that fulfils this task
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  comments     TaskComment[]
+
+  @@unique([projectId, number])
+  @@index([assigneeId, status])
+  @@index([projectId, status])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
 }

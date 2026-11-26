@@ -174,7 +174,7 @@ export interface Reaction {
 
 export interface Notification {
   id: string;
-  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT';
+  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT' | 'DIRECT_MESSAGE' | 'MESSAGE_MENTION' | 'TASK_ASSIGNED' | 'TASK_STATUS' | 'TASK_COMMENT';
   title: string;
   body: string | null;
   link: string | null;
@@ -196,4 +196,84 @@ export interface SearchResults {
   deliveries: { id: string; title: string; version: number; createdAt: string; author: UserMini; project: { name: string; slug: string } }[];
   members: UserMini[];
   files: (Asset & { owner: { name: string; username: string } })[];
+}
+
+// ── Chat ─────────────────────────────────────────────────────────────
+export type ChannelType = 'PUBLIC' | 'PRIVATE' | 'DIRECT' | 'PROJECT';
+export interface ChannelSummary {
+  id: string;
+  name: string;
+  topic: string | null;
+  type: ChannelType;
+  project: { id: string; slug: string; brand: Brand } | null;
+  lastMessageAt: string;
+  lastMessage: { body: string; author: string; createdAt: string } | null;
+  members?: UserMini[];
+  memberCount: number;
+  muted: boolean;
+  starred: boolean;
+  unread: number;
+  mentions: number;
+}
+export interface ChannelList {
+  channels: ChannelSummary[];
+  browse: { id: string; name: string; topic: string | null; _count: { members: number } }[];
+  online: string[];
+}
+export interface ChannelDetail {
+  id: string;
+  name: string;
+  topic: string | null;
+  type: ChannelType;
+  archived: boolean;
+  createdById: string | null;
+  members: UserMini[];
+  project: { id: string; name: string; slug: string; brand: Brand; driveFolderUrl: string | null } | null;
+  pinnedCount: number;
+  isMember: boolean;
+  muted: boolean;
+  starred: boolean;
+  online: string[];
+}
+export interface ChatMessage {
+  id: string;
+  channelId: string;
+  authorId: string;
+  author: UserMini;
+  body: string;
+  kind: 'TEXT' | 'SYSTEM' | 'CALL' | 'DELIVERY';
+  meta: Record<string, any> | null;
+  parentId: string | null;
+  replyCount: number;
+  lastReplyAt: string | null;
+  pinned: boolean;
+  editedAt: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  attachments: Asset[];
+  reactions: { emoji: string; userId: string }[];
+}
+
+// ── Tasks ────────────────────────────────────────────────────────────
+export type TaskStatus = 'BACKLOG' | 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE' | 'CANCELED';
+export type TaskPriority = 'NONE' | 'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW';
+export interface Task {
+  id: string;
+  number: number;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string | null;
+  sortOrder: number;
+  submissionId: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; slug: string; key: string | null; brand: Brand };
+  assignee: UserMini | null;
+  creator: UserMini;
+  _count: { comments: number };
+  comments?: { id: string; body: string; createdAt: string; author: UserMini }[];
+  submission?: { id: string; title: string; version: number; reviewStatus: ReviewStatus } | null;
 }

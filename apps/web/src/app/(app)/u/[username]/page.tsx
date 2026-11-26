@@ -3,7 +3,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { CalendarCheck, Clapperboard, Film, HardDrive, LayoutGrid, ListVideo, Settings, Trophy } from 'lucide-react';
+import { CalendarCheck, Clapperboard, Film, HardDrive, LayoutGrid, ListVideo, MessagesSquare, Settings, Trophy } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import type { Asset, MemberStats, Submission, User } from '@/lib/types';
 import { brandLabel, bytes } from '@/lib/format';
@@ -48,6 +49,7 @@ export default function ProfilePage() {
           {u.bio && <p className="mt-3 max-w-xl text-[15px] text-ink-2">{u.bio}</p>}
         </div>
         <div className="flex gap-2">
+          {!isMe && <MessageButton userId={u.id} />}
           {(isMe || isAdmin) && (
             <Link href={isMe ? '/library' : `/library?owner=${u.id}`}><Button variant="outline"><HardDrive className="h-4 w-4" /> {isMe ? 'My library' : 'Open library'}</Button></Link>
           )}
@@ -106,5 +108,14 @@ function Portfolio({ authorId }: { authorId: string }) {
       {q.hasNextPage && <div className="mt-6 flex justify-center"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>Load more</Button></div>}
       <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
     </>
+  );
+}
+
+function MessageButton({ userId }: { userId: string }) {
+  const router = useRouter();
+  return (
+    <Button onClick={async () => { const c = await api<{ id: string }>('/chat/direct', { method: 'POST', json: { userIds: [userId] } }); router.push(`/chat/${c.id}`); }}>
+      <MessagesSquare className="h-4 w-4" /> Message
+    </Button>
   );
 }

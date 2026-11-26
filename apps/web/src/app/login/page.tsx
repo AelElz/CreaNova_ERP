@@ -58,10 +58,10 @@ function Login() {
         </div>
         <div className="relative my-auto max-w-md">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[13px] font-medium backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5 text-orange-100" /> Team Hub
+            <Sparkles className="h-3.5 w-3.5 text-[#fcdccd]" /> Team Hub
           </p>
           <h1 className="headline text-5xl leading-[1.05]">
-            Every edit.<br />Every shoot.<br /><span className="eyebrow font-normal text-orange-100">One place.</span>
+            Every edit.<br />Every shoot.<br /><span className="eyebrow font-normal text-[#fcdccd]">One place.</span>
           </h1>
           <p className="mt-5 text-[17px] leading-relaxed text-white/90">
             Post your deliveries, keep your footage organised and let the whole studio see the latest work — no more lost Drive links.

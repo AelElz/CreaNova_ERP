@@ -24,9 +24,20 @@ Open http://localhost:3000.
 
 Change both passwords in **Settings** after the first sign-in.
 
+## Documentation
+
+- In the app: **Help & docs** (`/help`) — user guides, shortcuts (press `?`), troubleshooting.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the pieces fit together.
+- [docs/API.md](docs/API.md) — REST, Socket.IO and SSE reference.
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — VPS, nginx, HTTPS, TURN for calls, backups.
+
 ## What's inside
 
 **For everyone**
+- **Linear-style workspace**: Inbox, My work, Feed, Chat, Projects, Calendar, Library, Team, Help; keyboard-first (`⌘K`, `C`, `D`, `M`, `G` then a letter, `?`).
+- **Chat (Discord-style)**: #channels, private channels, one chat per project, DMs and group DMs, threads, reactions, pins, @mentions, typing indicators, online presence, unread counts, photos/videos/files, voice notes, message search.
+- **Voice & video calls** in any conversation (WebRTC, up to 8 people, screen sharing).
+- **Tasks (Linear-style)**: ids like `PUM-12`, status / priority / assignee / due date, list and drag-and-drop board, comments, calendar.
 - **Feed**: newest deliveries first, updated live (Server-Sent Events). Posts have inline video, reactions 🔥 ❤️ 👏 👀, comments, and review status.
 - **New delivery**: the post appears at once while files upload in the background (see the upload tray).
 - **Video review** (`/deliveries/<id>`): notes pinned to an exact moment of the video, with markers on the timeline. Click a note to jump there, and mark notes as done. You can switch versions and compare two versions side by side, played and scrubbed together.

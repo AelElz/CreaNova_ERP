@@ -21,6 +21,8 @@ class InitDto {
   @IsOptional() @IsString() mimeType?: string;
   @IsOptional() @IsString() folderId?: string;
   @IsOptional() @IsString() submissionId?: string;
+  /** 'chat' = attachment for a message (kept out of the personal library) */
+  @IsOptional() @IsString() origin?: 'chat';
 }
 
 /**
@@ -65,6 +67,7 @@ export class UploadsController {
         folderId: dto.folderId ?? null,
         submissionId: dto.submissionId ?? null,
         projectId,
+        origin: dto.origin === 'chat' ? 'chat' : dto.submissionId ? 'delivery' : 'library',
       },
     });
     return { id: session.id, received: 0, chunkSize: CHUNK_SIZE };
@@ -106,7 +109,7 @@ export class UploadsController {
     const [asset] = await this.assets.createFromUploads(
       me,
       [{ originalname: s.name, mimetype: s.mimeType, size: Number(s.size), path: finalPath } as Express.Multer.File],
-      { folderId: s.folderId, projectId: s.projectId, submissionId: s.submissionId },
+      { folderId: s.folderId, projectId: s.projectId, submissionId: s.submissionId, origin: s.origin },
     );
     return { received, done: true, asset };
   }

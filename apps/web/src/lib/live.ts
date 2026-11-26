@@ -8,6 +8,7 @@ type HubEvent =
   | { type: 'feed'; submissionId?: string }
   | { type: 'notification'; id: string; title: string }
   | { type: 'asset'; assetId: string; status: string }
+  | { type: 'tasks' }
   | { type: 'ping' };
 
 /** Live updates over Server-Sent Events: the feed, notifications and file status refresh instantly. */
@@ -34,6 +35,8 @@ export function useLiveEvents(enabled: boolean) {
         } else if (e.type === 'notification') {
           qc.invalidateQueries({ queryKey: ['notifications'] });
           toast(e.title, { icon: '🔔' });
+        } else if (e.type === 'tasks') {
+          qc.invalidateQueries({ queryKey: ['tasks'] });
         } else if (e.type === 'asset') {
           qc.invalidateQueries({ queryKey: ['feed'] });
           qc.invalidateQueries({ queryKey: ['library'] });

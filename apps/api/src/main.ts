@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { raw } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { RedisIoAdapter } from './common/redis-io.adapter';
 
 // BigInt (file sizes) -> JSON number
 (BigInt.prototype as unknown as { toJSON: () => number }).toJSON = function () {
@@ -32,10 +33,12 @@ async function bootstrap() {
   // web app opened via 127.0.0.1 or a private network IP (office Wi-Fi) on port 3000.
   const allowed = (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((s) => s.trim());
   const devOrigin = /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):3000$/;
-  app.enableCors({
-    origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, !origin || allowed.includes(origin) || (!prod && devOrigin.test(origin))),
-    credentials: true,
-  });
+  const corsOrigin = (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, !origin || allowed.includes(origin) || (!prod && devOrigin.test(origin)));
+  app.enableCors({ origin: corsOrigin, credentials: true });
+  // Real-time chat over Socket.IO, shared through Redis
+  const io = new RedisIoAdapter(app, corsOrigin);
+  io.connectToRedis();
+  app.useWebSocketAdapter(io);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.enableShutdownHooks();
   const port = Number(process.env.PORT ?? 4000);

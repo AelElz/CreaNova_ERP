@@ -3,7 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as D from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
-import { Clapperboard, CornerDownLeft, FolderKanban, HardDrive, LayoutDashboard, Newspaper, Search, Settings, UserRound } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, CornerDownLeft, FolderKanban, HardDrive, Hash, Inbox, Keyboard, LayoutDashboard, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, Moon, Newspaper, PenSquare, Search, Settings, UserRound } from 'lucide-react';
+import { useShell } from './shell-context';
+import { useDelivery } from './delivery-context';
+import { useTheme } from '@/lib/theme';
 import { api } from '@/lib/api';
 import type { SearchResults } from '@/lib/types';
 import { brandLabel, timeAgo } from '@/lib/format';
@@ -12,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { Avatar } from './ui/misc';
 import { kindIcon } from './asset-tile';
 
-type Row = { key: string; group: string; label: string; hint?: string; href: string; icon: React.ReactNode };
+type Row = { key: string; group: string; label: string; hint?: string; href?: string; run?: () => void; icon: React.ReactNode };
 
 function useDebounced<T>(value: T, ms = 200) {
   const [v, setV] = useState(value);
@@ -29,6 +32,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const me = useMe();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
+  const shell = useShell();
+  const { openDelivery } = useDelivery();
+  const { pref, setPref } = useTheme();
   const term = useDebounced(q.trim());
   const res = useQuery({ queryKey: ['search', term], queryFn: () => api<SearchResults>(`/search?q=${encodeURIComponent(term)}`), enabled: open && term.length >= 2 });
 
@@ -49,8 +55,19 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 
   const rows = useMemo<Row[]>(() => {
     if (term.length < 2) {
+      const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
       const pages: Row[] = [
-        { key: 'p-feed', group: 'Go to', label: 'Feed', href: '/', icon: <Newspaper /> },
+        { key: 'a-task', group: 'Actions', label: 'Create a task', hint: 'C', run: () => shell.createTask(), icon: <ListPlus /> },
+        { key: 'a-delivery', group: 'Actions', label: 'New delivery', hint: 'D', run: () => openDelivery(), icon: <PenSquare /> },
+        { key: 'a-dm', group: 'Actions', label: 'New message', hint: 'M', run: () => shell.newMessage('dm'), icon: <MessageSquarePlus /> },
+        { key: 'a-channel', group: 'Actions', label: 'Create a channel', run: () => shell.newMessage('channel'), icon: <Hash /> },
+        { key: 'a-theme', group: 'Actions', label: isDark ? 'Switch to light mode' : 'Switch to dark mode', run: () => setPref(isDark ? 'light' : 'dark'), icon: <Moon /> },
+        { key: 'p-inbox', group: 'Go to', label: 'Inbox', hint: 'G I', href: '/inbox', icon: <Inbox /> },
+        { key: 'p-work', group: 'Go to', label: 'My work', hint: 'G M', href: '/tasks', icon: <ListChecks /> },
+        { key: 'p-chat', group: 'Go to', label: 'Chat', hint: 'G C', href: '/chat', icon: <MessagesSquare /> },
+        { key: 'p-cal', group: 'Go to', label: 'Calendar', hint: 'G K', href: '/calendar', icon: <CalendarDays /> },
+        { key: 'p-help', group: 'Go to', label: 'Help & docs', href: '/help', icon: <BookOpen /> },
+        { key: 'p-feed', group: 'Go to', label: 'Feed', hint: 'G F', href: '/', icon: <Newspaper /> },
         { key: 'p-projects', group: 'Go to', label: 'Projects', href: '/projects', icon: <FolderKanban /> },
         { key: 'p-library', group: 'Go to', label: 'My library', href: '/library', icon: <HardDrive /> },
         { key: 'p-portfolio', group: 'Go to', label: 'My portfolio', href: `/u/${me.username}`, icon: <UserRound /> },
@@ -70,14 +87,15 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         return { key: `fi-${f.id}`, group: 'Files', label: f.name, hint: f.owner.name, href: f.submissionId ? `/deliveries/${f.submissionId}` : `/library${f.folderId ? `?folder=${f.folderId}` : ''}`, icon: <I /> };
       }),
     ];
-  }, [term, res.data, me]);
+  }, [term, res.data, me, shell, openDelivery, setPref, pref]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => setActive(0), [rows.length, term]);
 
   const go = (r?: Row) => {
     if (!r) return;
     onOpenChange(false);
-    router.push(r.href);
+    if (r.run) setTimeout(r.run, 50);
+    else if (r.href) router.push(r.href);
   };
 
   let lastGroup = '';

@@ -48,8 +48,8 @@ export class LibraryService {
           }),
       this.prisma.asset.findMany({
         where: search
-          ? { ownerId, submissionId: null, name: { contains: search, mode: 'insensitive' } }
-          : { ownerId, folderId: folderId ?? null, submissionId: null },
+          ? { ownerId, submissionId: null, origin: 'library', name: { contains: search, mode: 'insensitive' } }
+          : { ownerId, folderId: folderId ?? null, submissionId: null, origin: 'library' },
         orderBy: { createdAt: 'desc' },
         select: assetSelect,
         take: 500,

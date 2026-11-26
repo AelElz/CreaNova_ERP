@@ -9,14 +9,16 @@
  * Palette from the CreaNova landing page. Every neutral is a variable so dark mode can swap it.
  */
 :root {
+  --c-frame: #f4f5f6; /* app background behind the content panel (sidebar area) */
   --c-canvas: #ffffff;
   --c-card: #ffffff;
-  --c-surface: #f5f5f7;
-  --c-line: #e5e5ea;
-  --c-ink: #191919;
-  --c-ink-2: #3a3a3c;
-  --c-muted: #6e6e73;
-  --c-faint: #a1a1a6;
+  --c-surface: #f3f4f5;
+  --c-hover: #eef0f1;
+  --c-line: #e4e6e8;
+  --c-ink: #17181a;
+  --c-ink-2: #3c3f44;
+  --c-muted: #6b6f76;
+  --c-faint: #9a9ea6;
   --c-teal-50: #ecf7f8;
   --c-teal-100: #d3eef0;
   --c-teal-600: #0f7279;
@@ -28,14 +30,16 @@
 }
 
 .dark {
-  --c-canvas: #0b0d0e;
-  --c-card: #161a1b;
-  --c-surface: #22282a;
-  --c-line: #2f3638;
-  --c-ink: #f2f4f5;
-  --c-ink-2: #d0d6d8;
-  --c-muted: #98a2a5;
-  --c-faint: #6b7578;
+  --c-frame: #08090a;
+  --c-canvas: #0f1012;
+  --c-card: #141518;
+  --c-surface: #1b1c20;
+  --c-hover: #202227;
+  --c-line: #26282d;
+  --c-ink: #f4f5f6;
+  --c-ink-2: #d2d4d8;
+  --c-muted: #8b8f98;
+  --c-faint: #62666e;
   --c-teal-50: rgb(31 143 151 / 0.16);
   --c-teal-100: rgb(31 143 151 / 0.28);
   --c-teal-600: #4fc0c8;
@@ -46,10 +50,12 @@
 }
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', var(--font-inter), 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
   /* Brand accent serif from the CreaNova website (labels, client names) */
   --font-display: var(--font-amoera), 'Didot', 'Bodoni 72', serif;
 
+  --color-frame: var(--c-frame);
+  --color-hover: var(--c-hover);
   --color-canvas: var(--c-canvas);
   --color-card: var(--c-card);
   --color-surface: var(--c-surface);
@@ -75,12 +81,13 @@
   --color-orange-500: #e64505;
   --color-orange-600: #cc3c03;
 
-  --radius-xl: 14px;
-  --radius-2xl: 20px;
-  --radius-3xl: 28px;
+  /* Linear-style: tight corners, hairline borders, almost no shadow */
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
-  --shadow-float: 0 10px 40px rgb(6 53 56 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06);
+  --shadow-card: 0 1px 1px rgb(0 0 0 / 0.03);
+  --shadow-float: 0 16px 48px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.08);
 }
 
 html {
@@ -93,14 +100,23 @@ body {
   background: var(--c-canvas);
   color: var(--c-ink);
   font-family: var(--font-sans);
-  letter-spacing: -0.01em;
+  font-feature-settings: 'cv01', 'cv02', 'cv03', 'cv04', 'ss03';
+  font-size: 14px;
+  letter-spacing: -0.006em;
   transition: background-color 0.2s ease;
 }
 
 /* Apple-like headline tracking */
 .headline {
-  letter-spacing: -0.028em;
-  font-weight: 700;
+  letter-spacing: -0.022em;
+  font-weight: 600;
+}
+
+/* hairline helpers */
+.kbd {
+  display: inline-flex; min-width: 18px; height: 18px; align-items: center; justify-content: center;
+  padding: 0 4px; border-radius: 4px; border: 1px solid var(--c-line); background: var(--c-surface);
+  font-size: 11px; font-weight: 500; color: var(--c-muted); font-family: var(--font-sans);
 }
 
 .eyebrow {
@@ -128,7 +144,8 @@ body {
   opacity: 0.08;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-.brand-sidebar > * {
+/* keep content above the grain layer, but leave absolutely-positioned decorations alone */
+.brand-sidebar > :where(:not(.absolute)) {
   position: relative;
 }
 .dark .brand-sidebar {

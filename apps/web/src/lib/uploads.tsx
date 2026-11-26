@@ -33,7 +33,7 @@ const PARALLEL = 2;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** PUT one chunk; resolves with the server's byte count. */
-function putChunk(sessionId: string, offset: number, blob: Blob, signal: AbortSignal, onProgress: (loaded: number) => void) {
+export function putChunk(sessionId: string, offset: number, blob: Blob, signal: AbortSignal, onProgress: (loaded: number) => void) {
   return new Promise<{ received: number; done: boolean }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', `${directBase()}/uploads/${sessionId}?offset=${offset}`);
@@ -53,7 +53,7 @@ function putChunk(sessionId: string, offset: number, blob: Blob, signal: AbortSi
   });
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
+export async function postJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${directBase()}${path}`, {
     method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });

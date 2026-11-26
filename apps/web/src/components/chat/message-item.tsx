@@ -1,0 +1,145 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { useMutation } from '@tanstack/react-query';
+import { Clapperboard, MessageSquareReply, MoreHorizontal, Pencil, Pin, SmilePlus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import type { ChatMessage } from '@/lib/types';
+import { timeAgo } from '@/lib/format';
+import { useMe } from '@/lib/session';
+import { cn } from '@/lib/utils';
+import { Avatar } from '../ui/misc';
+import { Menu, MenuItem, MenuSeparator } from '../ui/menu';
+import { useConfirm } from '../confirm';
+import { RichText } from './rich-text';
+import { Attachments } from './attachments';
+
+export const QUICK = ['👍', '❤️', '😂', '🔥', '👀', '✅'];
+export const EMOJI_GRID = ['👍', '👎', '❤️', '🔥', '😂', '😮', '😢', '😡', '🎉', '👏', '🙏', '💯', '✅', '❌', '👀', '🤝', '💪', '🚀', '⭐', '🎬', '📸', '🎥', '🎨', '✂️', '🎧', '🎵', '☕', '🤔', '😎', '🥳'];
+
+const time = (d: string) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+export function MessageItem({
+  m, compact, onReply, onEdit, editing, inThread,
+}: { m: ChatMessage; compact: boolean; onReply?: (m: ChatMessage) => void; onEdit?: (m: ChatMessage | null) => void; editing?: boolean; inThread?: boolean }) {
+  const me = useMe();
+  const confirm = useConfirm();
+  const [picker, setPicker] = useState(false);
+  const [draft, setDraft] = useState(m.body);
+  const mine = m.authorId === me.id;
+  const react = useMutation({ mutationFn: (emoji: string) => api(`/chat/messages/${m.id}/reactions`, { method: 'POST', json: { emoji } }) });
+  const pin = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}/pin`, { method: 'POST' }), onSuccess: () => toast.success(m.pinned ? 'Unpinned' : 'Pinned to the channel') });
+  const save = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}`, { method: 'PATCH', json: { body: draft } }), onSuccess: () => onEdit?.(null), onError: (e) => toast.error((e as Error).message) });
+  const del = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}`, { method: 'DELETE' }) });
+
+  if (m.kind === 'SYSTEM') {
+    return (
+      <div className="flex items-center gap-2 px-5 py-1 text-[12px] text-muted">
+        <span className="h-px w-4 bg-line" /><span className="font-medium text-ink-2">{m.author.name}</span> {m.body} <span className="text-faint">· {time(m.createdAt)}</span>
+      </div>
+    );
+  }
+  if (m.kind === 'DELIVERY') {
+    return (
+      <div className="px-5 py-1.5">
+        <Link href={`/deliveries/${m.meta?.submissionId}`} className="flex max-w-[460px] items-center gap-3 rounded-xl border border-teal-500/30 bg-teal-500/5 px-3 py-2.5 hover:bg-teal-500/10">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-500 text-white"><Clapperboard className="h-4 w-4" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] text-muted"><span className="font-medium text-ink-2">{m.author.name}</span> posted a delivery · {time(m.createdAt)}</span>
+            <span className="block truncate text-[13px] font-semibold">{m.body}{(m.meta?.version ?? 0) > 1 ? ` · v${m.meta?.version}` : ''}</span>
+          </span>
+          <span className="text-[12px] font-medium text-teal-600">Review →</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const groups = Object.entries(m.reactions.reduce<Record<string, string[]>>((acc, r) => ((acc[r.emoji] ??= []).push(r.userId), acc), {}));
+  const deleted = !!m.deletedAt;
+
+  return (
+    <div id={`m-${m.id}`} className={cn('group relative flex gap-3 px-5 transition-colors hover:bg-hover/60', compact ? 'py-0.5' : 'mt-2 pt-1.5 pb-0.5', m.pinned && 'bg-amber-500/5', editing && 'bg-teal-500/5')}>
+      <div className="w-8 shrink-0">
+        {compact ? <span className="invisible block pt-1 text-right text-[10px] tabular-nums text-faint group-hover:visible">{time(m.createdAt)}</span> : <Link href={`/u/${m.author.username}`}><Avatar user={m.author} size={32} /></Link>}
+      </div>
+      <div className="min-w-0 flex-1">
+        {!compact && (
+          <p className="flex items-baseline gap-2 text-[13px]">
+            <Link href={`/u/${m.author.username}`} className="font-semibold hover:underline">{m.author.name}</Link>
+            <span className="text-[11px] text-faint" title={new Date(m.createdAt).toLocaleString()}>{time(m.createdAt)}</span>
+            {m.pinned && <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-600"><Pin className="h-3 w-3" />Pinned</span>}
+          </p>
+        )}
+        {deleted ? (
+          <p className="text-[13px] italic text-faint">This message was deleted.</p>
+        ) : editing ? (
+          <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) save.mutate(); }} className="mt-1">
+            <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} rows={2}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (draft.trim()) save.mutate(); } if (e.key === 'Escape') onEdit?.(null); }}
+              className="w-full resize-none rounded-lg border border-teal-500 bg-card px-3 py-2 text-[14px] outline-none" />
+            <p className="text-[11px] text-muted">Enter to save · Esc to cancel</p>
+          </form>
+        ) : (
+          <>
+            {m.body && <div className="whitespace-pre-wrap break-words text-[14px] leading-[1.55] text-ink"><RichText text={m.body} meUsername={me.username} />{m.editedAt && <span className="ml-1 text-[11px] text-faint">(edited)</span>}</div>}
+            <Attachments items={m.attachments} voiceDuration={m.meta?.duration} />
+          </>
+        )}
+        {groups.length > 0 && !deleted && (
+          <div className="mt-1 flex flex-wrap gap-1">
+            {groups.map(([emoji, users]) => (
+              <button key={emoji} onClick={() => react.mutate(emoji)} aria-pressed={users.includes(me.id)}
+                className={cn('inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[12px] transition active:scale-95', users.includes(me.id) ? 'border-teal-500/50 bg-teal-500/10 text-teal-700 dark:text-teal-300' : 'border-line bg-card hover:bg-hover')}>
+                <span>{emoji}</span><span className="font-semibold tabular-nums">{users.length}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {!inThread && m.replyCount > 0 && (
+          <button onClick={() => onReply?.(m)} className="mt-1 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[12px] font-medium text-teal-600 hover:bg-teal-500/10">
+            <MessageSquareReply className="h-3.5 w-3.5" />{m.replyCount} {m.replyCount === 1 ? 'reply' : 'replies'}
+            {m.lastReplyAt && <span className="font-normal text-faint">· last {timeAgo(m.lastReplyAt)}</span>}
+          </button>
+        )}
+      </div>
+
+      {/* hover toolbar */}
+      {!deleted && !editing && (
+        <div className="absolute -top-3 right-4 hidden items-center gap-0.5 rounded-lg border border-line bg-card p-0.5 shadow-float group-hover:flex group-focus-within:flex">
+          {QUICK.slice(0, 3).map((e) => (
+            <button key={e} onClick={() => react.mutate(e)} className="flex h-7 w-7 items-center justify-center rounded-md text-[15px] hover:bg-hover" aria-label={`React ${e}`}>{e}</button>
+          ))}
+          <div className="relative">
+            <button onClick={() => setPicker((p) => !p)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Add reaction"><SmilePlus className="h-4 w-4" /></button>
+            {picker && (
+              <div className="absolute right-0 top-8 z-20 grid w-[232px] grid-cols-6 gap-0.5 rounded-xl border border-line bg-card p-2 shadow-float" onMouseLeave={() => setPicker(false)}>
+                {EMOJI_GRID.map((e) => <button key={e} onClick={() => { react.mutate(e); setPicker(false); }} className="flex h-8 w-8 items-center justify-center rounded-md text-[17px] hover:bg-hover">{e}</button>)}
+              </div>
+            )}
+          </div>
+          {!inThread && onReply && <button onClick={() => onReply(m)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Reply in thread" title="Reply in thread"><MessageSquareReply className="h-4 w-4" /></button>}
+          <Menu trigger={<button className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="More actions"><MoreHorizontal className="h-4 w-4" /></button>}>
+            <MenuItem icon={<Pin />} onSelect={() => pin.mutate()}>{m.pinned ? 'Unpin' : 'Pin to channel'}</MenuItem>
+            <MenuItem icon={<MessageSquareReply />} onSelect={() => navigator.clipboard?.writeText(`${location.origin}/chat/${m.channelId}?m=${m.id}`).then(() => toast.success('Link copied'))}>Copy link</MenuItem>
+            {mine && m.kind === 'TEXT' && m.body && <MenuItem icon={<Pencil />} onSelect={() => { setDraft(m.body); onEdit?.(m); }}>Edit</MenuItem>}
+            {(mine || me.role === 'ADMIN') && (
+              <>
+                <MenuSeparator />
+                <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: 'Delete this message?', message: 'It will be removed for everyone in the conversation.', confirmLabel: 'Delete', danger: true })) && del.mutate()}>Delete</MenuItem>
+              </>
+            )}
+          </Menu>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function dayLabel(d: Date) {
+  const today = new Date();
+  const y = new Date(); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}

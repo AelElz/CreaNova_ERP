@@ -29,6 +29,12 @@ export class AssetsService {
     return user.role === Role.ADMIN || a.ownerId === user.id || !!a.submissionId || !!a.projectId;
   }
 
+  /** Chat files: readable by everyone in the conversation (or anyone for public channels). */
+  private async canReadChat(user: AuthUser, messageId: string) {
+    const m = await this.prisma.message.findUnique({ where: { id: messageId }, select: { channel: { select: { type: true, members: { where: { userId: user.id }, select: { userId: true } } } } } });
+    return !!m && (m.channel.type === 'PUBLIC' || m.channel.members.length > 0);
+  }
+
   canWrite(user: AuthUser, a: Pick<Asset, 'ownerId'>) {
     return user.role === Role.ADMIN || a.ownerId === user.id;
   }
@@ -36,6 +42,10 @@ export class AssetsService {
   async getReadable(user: AuthUser, id: string) {
     const asset = await this.prisma.asset.findUnique({ where: { id } });
     if (!asset) throw new NotFoundException('File not found');
+    if (asset.messageId && asset.ownerId !== user.id) {
+      if (!(await this.canReadChat(user, asset.messageId))) throw new ForbiddenException();
+      return asset;
+    }
     if (!this.canRead(user, asset)) throw new ForbiddenException();
     return asset;
   }
@@ -43,7 +53,7 @@ export class AssetsService {
   async createFromUploads(
     user: AuthUser,
     files: Express.Multer.File[],
-    target: { folderId?: string | null; projectId?: string | null; submissionId?: string | null },
+    target: { folderId?: string | null; projectId?: string | null; submissionId?: string | null; origin?: string },
   ) {
     const created = [];
     for (const f of files) {
@@ -59,6 +69,7 @@ export class AssetsService {
           folderId: target.folderId ?? null,
           projectId: target.projectId ?? null,
           submissionId: target.submissionId ?? null,
+          origin: target.origin ?? (target.submissionId ? 'delivery' : 'library'),
         },
         select: assetSelect,
       });
