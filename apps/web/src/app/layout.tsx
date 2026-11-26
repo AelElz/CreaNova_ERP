@@ -19,6 +19,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover', // lets the app draw under the notch / home indicator (we pad with safe-area insets)
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#1f8f97' },
     { media: '(prefers-color-scheme: dark)', color: '#0b0d0e' },

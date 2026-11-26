@@ -189,3 +189,41 @@ body {
 
 /* thin scrollbars */
 * { scrollbar-width: thin; scrollbar-color: var(--c-line) transparent; }
+
+/* ── Mobile ───────────────────────────────────────────────────────────── */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-sheet-up { animation: sheet-up 0.32s cubic-bezier(0.32, 0.72, 0, 1) both; }
+.animate-fade-in { animation: fade-in 0.2s ease both; }
+
+html { -webkit-tap-highlight-color: transparent; }
+
+@media (max-width: 767px) {
+  /* iOS zooms into any field under 16px — keep every field at 16px on phones */
+  input, textarea, select { font-size: 16px !important; }
+  /* comfortable reading size on small screens */
+  body { font-size: 15px; }
+}
+
+/* room for the bottom tab bar + home indicator on phones */
+.pb-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.safe-top { padding-top: env(safe-area-inset-top); }
+
+/* press feedback for touch */
+@media (hover: none) {
+  .touch-press:active { transform: scale(0.96); opacity: 0.85; }
+}
+
+/* touch screens: message actions come from a long-press sheet, not the hover toolbar */
+@media (hover: none) {
+  .hover-toolbar { display: none !important; }
+}
+.no-callout { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (hover: hover) { .no-callout { -webkit-user-select: text; user-select: text; } }

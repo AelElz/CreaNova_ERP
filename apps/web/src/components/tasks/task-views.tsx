@@ -114,14 +114,14 @@ export function TaskBoard({ tasks, showProject, projectId }: { tasks: Task[]; sh
   const [over, setOver] = useState<TaskStatus | null>(null);
   const cols: TaskStatus[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'];
   return (
-    <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 md:mx-0 md:snap-none md:px-0">
       {cols.map((s) => {
         const items = tasks.filter((t) => t.status === s);
         return (
           <section key={s}
             onDragOver={(e) => { e.preventDefault(); setOver(s); }} onDragLeave={() => setOver(null)}
             onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/task'); const t = tasks.find((x) => x.id === id); if (t && t.status !== s) update.mutate({ id, status: s, sortOrder: (items[0]?.sortOrder ?? 1000) - 1000 }); }}
-            className={cn('flex w-[272px] shrink-0 flex-col rounded-xl bg-surface/60 p-2 transition', over === s && 'bg-teal-500/10 ring-1 ring-teal-500/40')}>
+            className={cn('flex w-[85vw] max-w-[320px] shrink-0 snap-start flex-col rounded-xl bg-surface/60 p-2 transition md:w-[272px]', over === s && 'bg-teal-500/10 ring-1 ring-teal-500/40')}>
             <div className="mb-2 flex items-center gap-2 px-1 text-[12px] font-medium">
               <StatusIcon status={s} />{statusMeta[s].label}<span className="text-faint">{items.length}</span><span className="flex-1" />
               <button onClick={() => createTask(projectId, s)} className="rounded p-1 text-faint hover:bg-hover hover:text-ink" aria-label={`New task in ${statusMeta[s].label}`}><Plus className="h-3.5 w-3.5" /></button>

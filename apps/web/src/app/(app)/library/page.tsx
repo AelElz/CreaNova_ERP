@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,6 +42,7 @@ function Library() {
   const [uploading, setUploading] = useState(false);
   const [rename, setRename] = useState<{ kind: 'folder' | 'asset'; id: string; name: string } | null>(null);
   const confirm = useConfirm();
+  useEffect(() => { if (params.get('upload')) setUploading(true); }, [params]);
 
   const qs = new URLSearchParams({ ...(folderId && { folderId }), ...(ownerId && { ownerId }), ...(q && { q }) }).toString();
   const lib = useQuery({ queryKey: ['library', qs], queryFn: () => api<LibraryView>(`/library?${qs}`) });

@@ -47,7 +47,7 @@ export function ChatSidebar({ className }: { className?: string }) {
 
   return (
     <aside className={cn('flex h-full w-full flex-col border-r border-line bg-canvas md:w-[260px]', className)}>
-      <div className="flex h-12 items-center justify-between border-b border-line px-3">
+      <div className="flex h-12 items-center justify-between border-b border-line px-3 max-md:hidden">
         <h1 className="headline text-[15px]">Chat</h1>
         <button onClick={() => newMessage('dm')} className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label="New message (M)" title="New message  M"><Plus className="h-4 w-4" /></button>
       </div>

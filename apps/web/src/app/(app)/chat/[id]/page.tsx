@@ -152,8 +152,8 @@ function Conversation() {
         onDrop={(e) => { e.preventDefault(); setDragging(false); const f = Array.from(e.dataTransfer.files); if (f.length) composer.current?.addFiles(f); }}>
         <title>{`${isDm ? title : '#' + title} · Chat · CreaNova Hub`}</title>
         {/* header */}
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
-          <Link href="/chat" className="rounded-lg p-2 text-muted hover:bg-hover md:hidden" aria-label="Back to conversations"><ChevronLeft className="h-5 w-5" /></Link>
+        <header className="safe-top flex shrink-0 items-center gap-1.5 border-b border-line px-2 md:px-3 [&>*]:shrink-0 [&>div.min-w-0]:shrink" style={{ minHeight: 'calc(48px + env(safe-area-inset-top))' }}>
+          <Link href="/chat" className="touch-press flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-hover md:hidden" aria-label="Back to conversations"><ChevronLeft className="h-6 w-6" /></Link>
           {other ? (
             <span className="relative"><Avatar user={other} size={24} /><span className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-canvas', presence.has(other.id) ? 'bg-emerald-500' : 'bg-faint')} /></span>
           ) : <Icon className="h-4 w-4 text-muted" />}
@@ -173,19 +173,23 @@ function Conversation() {
               <IconBtn label="Start a video call" onClick={() => call.join(true)}><Video className="h-4 w-4" /></IconBtn>
             </>
           )}
-          <IconBtn label="Pinned messages" active={panel?.kind === 'pins'} onClick={() => setPanel(panel?.kind === 'pins' ? null : { kind: 'pins' })}>
+          <IconBtn className="max-md:hidden" label="Pinned messages" active={panel?.kind === 'pins'} onClick={() => setPanel(panel?.kind === 'pins' ? null : { kind: 'pins' })}>
             <Pin className="h-4 w-4" />{ch.pinnedCount > 0 && <span className="ml-0.5 text-[11px] font-semibold">{ch.pinnedCount}</span>}
           </IconBtn>
-          <IconBtn label="Shared files" active={panel?.kind === 'files'} onClick={() => setPanel(panel?.kind === 'files' ? null : { kind: 'files' })}><FileStack className="h-4 w-4" /></IconBtn>
-          <IconBtn label="Members" active={panel?.kind === 'members'} onClick={() => setPanel(panel?.kind === 'members' ? null : { kind: 'members' })}>
+          <IconBtn className="max-md:hidden" label="Shared files" active={panel?.kind === 'files'} onClick={() => setPanel(panel?.kind === 'files' ? null : { kind: 'files' })}><FileStack className="h-4 w-4" /></IconBtn>
+          <IconBtn className="max-sm:hidden" label="Members" active={panel?.kind === 'members'} onClick={() => setPanel(panel?.kind === 'members' ? null : { kind: 'members' })}>
             <Users className="h-4 w-4" /><span className="ml-0.5 text-[11px] font-semibold">{ch.members.length}</span>
           </IconBtn>
           <Menu trigger={<button className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label="Conversation options"><MoreHorizontal className="h-4 w-4" /></button>}>
+            <MenuItem icon={<Pin />} onSelect={() => setPanel({ kind: 'pins' })}>Pinned messages{ch.pinnedCount ? ` · ${ch.pinnedCount}` : ''}</MenuItem>
+            <MenuItem icon={<FileStack />} onSelect={() => setPanel({ kind: 'files' })}>Shared files</MenuItem>
+            <MenuItem icon={<Users />} onSelect={() => setPanel({ kind: 'members' })}>Members · {ch.members.length}</MenuItem>
+            <MenuSeparator />
             <MenuItem icon={<Star />} onSelect={() => prefs.mutate({ starred: !ch.starred })}>{ch.starred ? 'Remove from starred' : 'Star conversation'}</MenuItem>
             <MenuItem icon={<BellOff />} onSelect={() => prefs.mutate({ muted: !ch.muted })}>{ch.muted ? 'Unmute' : 'Mute notifications'}</MenuItem>
             {!isDm && <MenuItem icon={<UserPlus />} onSelect={() => setAddOpen(true)}>Add people</MenuItem>}
             {ch.project && <MenuItem icon={<ExternalLink />} onSelect={() => router.push(`/projects/${ch.project!.slug}`)}>Open project</MenuItem>}
-            {ch.type !== 'PROJECT' && ch.isMember && (<><MenuSeparator /><MenuItem icon={<LogOut />} danger onSelect={() => leave.mutate()}>Leave {isDm ? 'conversation' : 'channel'}</MenuItem></>)}
+            {ch.type !== 'PROJECT' && ch.isMember && !(isDm && ch.members.length <= 2) && (<><MenuSeparator /><MenuItem icon={<LogOut />} danger onSelect={() => leave.mutate()}>Leave {isDm ? 'conversation' : 'channel'}</MenuItem></>)}
           </Menu>
         </header>
 
@@ -245,10 +249,10 @@ function Conversation() {
   );
 }
 
-function IconBtn({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
+function IconBtn({ label, onClick, active, children, className }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode; className?: string }) {
   return (
     <button onClick={onClick} aria-label={label} title={label} aria-pressed={active}
-      className={cn('flex h-8 items-center rounded-lg px-2 text-muted transition hover:bg-hover hover:text-ink max-md:h-10 max-md:px-2.5', active && 'bg-teal-500/10 text-teal-700 dark:text-teal-300')}>
+      className={cn('flex h-8 items-center rounded-lg px-2 text-muted transition hover:bg-hover hover:text-ink max-md:h-11 max-md:px-2.5', active && 'bg-teal-500/10 text-teal-700 dark:text-teal-300', className)}>
       {children}
     </button>
   );

@@ -1,8 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Dialog } from '../ui/dialog';
 import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
-import { Clapperboard, MessageSquareReply, MoreHorizontal, Pencil, Pin, SmilePlus, Trash2 } from 'lucide-react';
+import { Clapperboard, Copy, Link2, MessageSquareReply, MoreHorizontal, Pencil, Pin, SmilePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { ChatMessage } from '@/lib/types';
@@ -26,6 +27,12 @@ export function MessageItem({
   const me = useMe();
   const confirm = useConfirm();
   const [picker, setPicker] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startPress = () => {
+    press.current = setTimeout(() => { navigator.vibrate?.(12); setSheet(true); }, 420);
+  };
+  const endPress = () => { if (press.current) clearTimeout(press.current); };
   const [draft, setDraft] = useState(m.body);
   const mine = m.authorId === me.id;
   const react = useMutation({ mutationFn: (emoji: string) => api(`/chat/messages/${m.id}/reactions`, { method: 'POST', json: { emoji } }) });
@@ -59,7 +66,9 @@ export function MessageItem({
   const deleted = !!m.deletedAt;
 
   return (
-    <div id={`m-${m.id}`} className={cn('group relative flex gap-3 px-5 transition-colors hover:bg-hover/60', compact ? 'py-0.5' : 'mt-2 pt-1.5 pb-0.5', m.pinned && 'bg-amber-500/5', editing && 'bg-teal-500/5')}>
+    <div id={`m-${m.id}`}
+      onTouchStart={deleted || editing ? undefined : startPress} onTouchEnd={endPress} onTouchMove={endPress} onContextMenu={(e) => { if (window.matchMedia('(hover: none)').matches && !deleted) { e.preventDefault(); setSheet(true); } }}
+      className={cn('no-callout group relative flex gap-3 px-4 transition-colors hover:bg-hover/60 md:px-5', compact ? 'py-0.5' : 'mt-2 pt-1.5 pb-0.5', m.pinned && 'bg-amber-500/5', editing && 'bg-teal-500/5')}>
       <div className="w-8 shrink-0">
         {compact ? <span className="invisible block pt-1 text-right text-[10px] tabular-nums text-faint group-hover:visible">{time(m.createdAt)}</span> : <Link href={`/u/${m.author.username}`}><Avatar user={m.author} size={32} /></Link>}
       </div>
@@ -106,7 +115,7 @@ export function MessageItem({
 
       {/* hover toolbar */}
       {!deleted && !editing && (
-        <div className="absolute -top-3 right-4 hidden items-center gap-0.5 rounded-lg border border-line bg-card p-0.5 shadow-float group-hover:flex group-focus-within:flex">
+        <div className="hover-toolbar absolute -top-3 right-4 hidden items-center gap-0.5 rounded-lg border border-line bg-card p-0.5 shadow-float group-hover:flex group-focus-within:flex">
           {QUICK.slice(0, 3).map((e) => (
             <button key={e} onClick={() => react.mutate(e)} className="flex h-7 w-7 items-center justify-center rounded-md text-[15px] hover:bg-hover" aria-label={`React ${e}`}>{e}</button>
           ))}
@@ -132,6 +141,34 @@ export function MessageItem({
           </Menu>
         </div>
       )}
+
+      {/* long-press action sheet (phones) */}
+      <Dialog open={sheet} onOpenChange={setSheet} title="Message">
+        <div className="mb-4 flex justify-between gap-1">
+          {EMOJI_GRID.slice(0, 7).map((e) => (
+            <button key={e} onClick={() => { react.mutate(e); setSheet(false); }} className="touch-press flex h-12 w-12 items-center justify-center rounded-full bg-surface text-[22px]" aria-label={`React ${e}`}>{e}</button>
+          ))}
+        </div>
+        <ul className="-mx-1 overflow-hidden rounded-xl border border-line">
+          {[
+            !inThread && onReply ? { icon: MessageSquareReply, label: 'Reply in thread', run: () => onReply(m) } : null,
+            m.body ? { icon: Copy, label: 'Copy text', run: () => navigator.clipboard?.writeText(m.body).then(() => toast.success('Copied')) } : null,
+            { icon: Link2, label: 'Copy link', run: () => navigator.clipboard?.writeText(`${location.origin}/chat/${m.channelId}?m=${m.id}`).then(() => toast.success('Link copied')) },
+            { icon: Pin, label: m.pinned ? 'Unpin' : 'Pin to channel', run: () => pin.mutate() },
+            mine && m.kind === 'TEXT' && m.body ? { icon: Pencil, label: 'Edit', run: () => { setDraft(m.body); onEdit?.(m); } } : null,
+            mine || me.role === 'ADMIN' ? { icon: Trash2, label: 'Delete', danger: true, run: async () => (await confirm({ title: 'Delete this message?', message: 'It will be removed for everyone in the conversation.', confirmLabel: 'Delete', danger: true })) && del.mutate() } : null,
+          ].filter(Boolean).map((a) => {
+            const A = a as { icon: typeof Pin; label: string; run: () => void; danger?: boolean };
+            return (
+              <li key={A.label} className="border-b border-line/60 last:border-0">
+                <button onClick={() => { setSheet(false); setTimeout(A.run, 150); }} className={cn('touch-press flex w-full items-center gap-3 px-4 py-3.5 text-left text-[15px]', A.danger ? 'text-red-500' : 'text-ink')}>
+                  <A.icon className="h-5 w-5 opacity-70" />{A.label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Dialog>
     </div>
   );
 }

@@ -20,7 +20,16 @@ function iceServers(): RTCIceServer[] {
   return [{ urls: 'stun:stun.l.google.com:19302' }];
 }
 
-/** Mesh WebRTC call bound to one channel. Signaling goes through the Socket.IO gateway. */
+/**
+ * Mesh WebRTC call bound to one channel. Signaling goes through the Socket.IO gateway.
+ *
+ * Media rules (so the Mac camera light is only on when the camera is really used):
+ *  - a voice call opens the microphone only;
+ *  - every connection gets a video "slot" from the start, so the camera (or a shared screen)
+ *    can be plugged in / pulled out with replaceTrack — no renegotiation;
+ *  - turning the camera off STOPS the camera track (hardware released, light off);
+ *  - leaving the call stops every track.
+ */
 export function useCall(channelId: string) {
   const { socket } = useSocketCtx();
   const [participants, setParticipants] = useState<CallParticipant[]>([]);
@@ -30,22 +39,37 @@ export function useCall(channelId: string) {
   const [sharing, setSharing] = useState(false);
   const [local, setLocal] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
-  const peersRef = useRef<Record<string, Peer>>({});
-  const localRef = useRef<MediaStream | null>(null);
+  const peersRef = useRef<Record<string, Peer & { videoSender?: RTCRtpSender }>>({});
+  const localRef = useRef<MediaStream | null>(null); // mic (+ camera when on)
+  const camRef = useRef<MediaStreamTrack | null>(null);
   const screenRef = useRef<MediaStream | null>(null);
+  const mutedRef = useRef(false);
 
   const sync = () => setPeers({ ...peersRef.current });
+  const refreshLocal = () => setLocal(localRef.current ? new MediaStream(localRef.current.getTracks()) : null);
+  /** The track that should go out on the video slot right now. */
+  const outgoingVideo = () => screenRef.current?.getVideoTracks()[0] ?? camRef.current ?? null;
 
   useSocketEvent<{ channelId: string; participants: CallParticipant[] }>('call:participants', (d) => {
     if (d.channelId === channelId) setParticipants(d.participants);
   });
 
-  const makePeer = useCallback((remoteId: string) => {
+  const makePeer = useCallback((remoteId: string, initiator: boolean) => {
     const pc = new RTCPeerConnection({ iceServers: iceServers() });
-    localRef.current?.getTracks().forEach((t) => pc.addTrack(t, localRef.current!));
+    const entry: Peer & { videoSender?: RTCRtpSender } = { pc, stream: null };
+    if (initiator && localRef.current) {
+      localRef.current.getAudioTracks().forEach((t) => pc.addTrack(t, localRef.current!));
+      entry.videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+      const v = outgoingVideo();
+      if (v) entry.videoSender.replaceTrack(v);
+    }
     pc.onicecandidate = (e) => e.candidate && socket?.emit('call:signal', { to: remoteId, channelId, data: { type: 'ice', candidate: e.candidate } });
     pc.ontrack = (e) => {
-      peersRef.current[remoteId] = { ...(peersRef.current[remoteId] ?? { pc }), pc, stream: e.streams[0] };
+      const cur = peersRef.current[remoteId];
+      if (!cur) return;
+      const stream = cur.stream ?? new MediaStream();
+      if (!stream.getTracks().includes(e.track)) stream.addTrack(e.track);
+      cur.stream = stream;
       sync();
     };
     pc.onconnectionstatechange = () => {
@@ -54,21 +78,32 @@ export function useCall(channelId: string) {
         sync();
       }
     };
-    peersRef.current[remoteId] = { pc, stream: null };
+    peersRef.current[remoteId] = entry;
     sync();
-    return pc;
+    return entry;
   }, [socket, channelId]);
 
   useSocketEvent<{ from: string; user: UserMini; channelId: string; data: any }>('call:signal', async ({ from, user, channelId: cid, data }) => {
     if (cid !== channelId || !localRef.current) return;
-    let peer = peersRef.current[from];
+    const peer = peersRef.current[from];
     if (data.type === 'offer') {
-      const pc = peer?.pc ?? makePeer(from);
-      peersRef.current[from].user = user;
+      const entry = peer ?? makePeer(from, false);
+      entry.user = user;
+      const { pc } = entry;
       await pc.setRemoteDescription(data.sdp);
+      // reuse the transceivers the offer created: mic on the audio one, our video slot on the video one
+      localRef.current.getAudioTracks().forEach((t) => pc.addTrack(t, localRef.current!));
+      const vt = pc.getTransceivers().find((t) => t.receiver.track?.kind === 'video');
+      if (vt) {
+        vt.direction = 'sendrecv';
+        entry.videoSender = vt.sender;
+        const v = outgoingVideo();
+        if (v) await vt.sender.replaceTrack(v);
+      }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       socket?.emit('call:signal', { to: from, channelId, data: { type: 'answer', sdp: pc.localDescription } });
+      sync();
     } else if (data.type === 'answer' && peer) {
       peer.user = user;
       await peer.pc.setRemoteDescription(data.sdp);
@@ -84,94 +119,132 @@ export function useCall(channelId: string) {
     sync();
   });
 
+  const pushVideo = () => {
+    const v = outgoingVideo();
+    Object.values(peersRef.current).forEach((p) => p.videoSender?.replaceTrack(v).catch(() => undefined));
+  };
+  const emitState = (m = mutedRef.current, video = !!camRef.current || !!screenRef.current) => socket?.emit('call:state', { channelId, muted: m, video });
+
+  async function cameraOn() {
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 360 } });
+      camRef.current = cam.getVideoTracks()[0];
+      localRef.current?.addTrack(camRef.current);
+      setVideoOn(true);
+      pushVideo();
+      refreshLocal();
+      emitState();
+      return true;
+    } catch {
+      toast.error('Camera access is blocked or no camera was found');
+      return false;
+    }
+  }
+  function cameraOff() {
+    const cam = camRef.current;
+    if (cam) {
+      cam.stop(); // releases the camera — the green light turns off
+      localRef.current?.removeTrack(cam);
+    }
+    camRef.current = null;
+    setVideoOn(false);
+    pushVideo();
+    refreshLocal();
+    emitState();
+  }
+
   const join = useCallback(async (withVideo: boolean) => {
-    if (!socket) return;
+    if (!socket || localRef.current) return;
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { width: 640, height: 360 } });
-      stream.getVideoTracks().forEach((t) => (t.enabled = withVideo));
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        withVideo = false;
-      } catch {
-        toast.error('Microphone access is blocked — allow it in the browser to join the call');
-        return;
-      }
+      toast.error('Microphone access is blocked — allow it in the browser to join the call');
+      return;
     }
     localRef.current = stream;
-    setLocal(stream);
-    setVideoOn(withVideo && stream.getVideoTracks().length > 0);
+    mutedRef.current = false;
     setMuted(false);
-    socket.emit('call:join', { channelId, video: withVideo }, async (res: { ok: boolean; peers?: string[]; error?: string }) => {
+    if (withVideo) await cameraOn();
+    refreshLocal();
+    socket.emit('call:join', { channelId, video: !!camRef.current }, async (res: { ok: boolean; peers?: string[]; error?: string }) => {
       if (!res?.ok) {
         toast.error(res?.error ?? 'Could not join the call');
-        stream.getTracks().forEach((t) => t.stop());
-        localRef.current = null;
-        setLocal(null);
+        stopAll();
         return;
       }
       setInCall(true);
       for (const remote of res.peers ?? []) {
-        const pc = makePeer(remote);
+        const { pc } = makePeer(remote, true);
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         socket.emit('call:signal', { to: remote, channelId, data: { type: 'offer', sdp: pc.localDescription } });
       }
     });
-  }, [socket, channelId, makePeer]);
+  }, [socket, channelId, makePeer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function stopAll() {
+    localRef.current?.getTracks().forEach((t) => t.stop());
+    camRef.current?.stop();
+    screenRef.current?.getTracks().forEach((t) => t.stop());
+    localRef.current = null;
+    camRef.current = null;
+    screenRef.current = null;
+    setLocal(null);
+    setVideoOn(false);
+    setSharing(false);
+  }
 
   const leave = useCallback(() => {
     socket?.emit('call:leave', { channelId });
     Object.values(peersRef.current).forEach((p) => p.pc.close());
     peersRef.current = {};
     sync();
-    localRef.current?.getTracks().forEach((t) => t.stop());
-    screenRef.current?.getTracks().forEach((t) => t.stop());
-    localRef.current = null;
-    setLocal(null);
+    stopAll();
     setInCall(false);
-    setSharing(false);
-  }, [socket, channelId]);
+  }, [socket, channelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => () => { if (localRef.current) leave(); }, [leave]);
+  // leaving the page / closing the tab ends the call and frees mic + camera
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  useEffect(() => {
+    const onUnload = () => leaveRef.current();
+    window.addEventListener('pagehide', onUnload);
+    return () => {
+      window.removeEventListener('pagehide', onUnload);
+      if (localRef.current) leaveRef.current();
+    };
+  }, [channelId]);
 
   const toggleMute = () => {
-    const next = !muted;
+    const next = !mutedRef.current;
     localRef.current?.getAudioTracks().forEach((t) => (t.enabled = !next));
+    mutedRef.current = next;
     setMuted(next);
-    socket?.emit('call:state', { channelId, muted: next, video: videoOn });
+    emitState(next);
   };
-  const toggleVideo = () => {
-    const tracks = localRef.current?.getVideoTracks() ?? [];
-    if (!tracks.length) return toast('No camera found');
-    const next = !videoOn;
-    tracks.forEach((t) => (t.enabled = next));
-    setVideoOn(next);
-    socket?.emit('call:state', { channelId, muted, video: next });
-  };
+  const toggleVideo = () => (camRef.current ? cameraOff() : cameraOn());
   const toggleShare = async () => {
-    const camTrack = localRef.current?.getVideoTracks()[0];
-    if (!camTrack) return toast('Screen sharing needs a camera track — allow the camera first');
-    const replace = (track: MediaStreamTrack) =>
-      Object.values(peersRef.current).forEach((p) => p.pc.getSenders().find((s) => s.track?.kind === 'video')?.replaceTrack(track));
-    if (sharing) {
-      screenRef.current?.getTracks().forEach((t) => t.stop());
-      replace(camTrack);
+    if (screenRef.current) {
+      screenRef.current.getTracks().forEach((t) => t.stop());
+      screenRef.current = null;
       setSharing(false);
+      pushVideo();
+      emitState();
       return;
     }
     try {
       const screen = await navigator.mediaDevices.getDisplayMedia({ video: true });
       screenRef.current = screen;
       const track = screen.getVideoTracks()[0];
-      replace(track);
-      track.onended = () => { replace(camTrack); setSharing(false); };
+      track.onended = () => { screenRef.current = null; setSharing(false); pushVideo(); emitState(); };
       setSharing(true);
+      pushVideo();
+      emitState();
     } catch {}
   };
 
-  return { participants, inCall, join, leave, muted, videoOn, sharing, toggleMute, toggleVideo, toggleShare, local, peers };
+  return { participants, inCall, join, leave, muted, videoOn, sharing, toggleMute, toggleVideo, toggleShare, local, peers, screen: sharing ? screenRef.current : null };
 }
 
 function Tile({ stream, user, isLocal, muted, video }: { stream: MediaStream | null; user: Partial<UserMini> & { name?: string }; isLocal?: boolean; muted?: boolean; video?: boolean }) {
@@ -195,7 +268,7 @@ function Tile({ stream, user, isLocal, muted, video }: { stream: MediaStream | n
     }, 200);
     return () => { clearInterval(t); ctx.close(); };
   }, [stream]);
-  const showVideo = !!stream && stream.getVideoTracks().some((t) => t.enabled) && video !== false;
+  const showVideo = !!stream && video === true && stream.getVideoTracks().some((t) => t.readyState === 'live');
   return (
     <div className={cn('relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-[#111315] ring-2 transition', speaking && !muted ? 'ring-emerald-500' : 'ring-transparent')}>
       <video ref={ref} autoPlay playsInline muted={isLocal} className={cn('h-full w-full object-cover', !showVideo && 'hidden', isLocal && 'scale-x-[-1]')} />
@@ -215,7 +288,7 @@ export function CallStage({ call }: { call: ReturnType<typeof useCall> }) {
   return (
     <div className="border-b border-line bg-[#0b0c0d] p-3">
       <div className={cn('mx-auto grid max-w-5xl gap-2', count <= 1 ? 'max-w-md grid-cols-1' : count === 2 ? 'grid-cols-2' : count <= 4 ? 'grid-cols-2' : 'grid-cols-3')}>
-        <Tile stream={call.local} user={me} isLocal muted={call.muted} video={call.videoOn} />
+        <Tile stream={call.screen ?? call.local} user={me} isLocal={!call.screen} muted={call.muted} video={call.videoOn || call.sharing} />
         {tiles.map(([sid, p]) => {
           const m = meta(sid);
           return <Tile key={sid} stream={p.stream} user={m ?? p.user ?? { name: 'Connecting…' }} muted={m?.muted} video={m?.video} />;

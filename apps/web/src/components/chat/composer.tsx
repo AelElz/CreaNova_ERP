@@ -137,7 +137,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const stopRec = (cancel = false) => { cancelRec.current = cancel; recorder.current?.stop(); };
 
   return (
-    <div className="px-4 pb-4">
+    <div className="px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:px-4 md:pb-4">
       <div className={cn('relative rounded-xl border border-line bg-card shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-teal-500/60 focus-within:ring-2 focus-within:ring-teal-500/15', disabled && 'opacity-60')}>
         {mention && mentionList.length > 0 && (
           <ul className="absolute bottom-full left-2 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-line bg-card p-1 shadow-float" role="listbox" aria-label="Mention someone">

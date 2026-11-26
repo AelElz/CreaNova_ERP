@@ -18,7 +18,7 @@ export function UploadTray() {
   const pct = total ? Math.round((sent / total) * 100) : 0;
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 w-[min(380px,calc(100vw-32px))] overflow-hidden rounded-3xl border border-line/70 bg-card shadow-float animate-fade-up">
+    <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 z-40 w-[min(380px,calc(100vw-24px))] lg:bottom-4 lg:right-4 overflow-hidden rounded-3xl border border-line/70 bg-card shadow-float animate-fade-up">
       <div className="flex items-center gap-3 px-4 py-3">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600"><UploadCloud className="h-[18px] w-[18px]" /></span>
         <div className="min-w-0 flex-1">

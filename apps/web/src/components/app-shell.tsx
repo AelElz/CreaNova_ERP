@@ -27,6 +27,7 @@ import { ShortcutsDialog } from './shortcuts-dialog';
 import { CreateTaskDialog } from './tasks/create-task-dialog';
 import { NewMessageDialog } from './chat/new-message-dialog';
 import { ShellContext } from './shell-context';
+import { CreateSheet, InstallBanner, MobileTabBar } from './mobile-nav';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -69,6 +70,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const [task, setTask] = useState<{ open: boolean; projectId?: string; status?: any }>({ open: false });
   const [message, setMessage] = useState<{ open: boolean; mode?: 'dm' | 'channel' }>({ open: false });
   const [delivery, setDelivery] = useState<{ open: boolean; projectId?: string }>({ open: false });
+  const [createOpen, setCreateOpen] = useState(false);
   const isAdmin = user.role === 'ADMIN';
   useLiveEvents(true);
 
@@ -86,6 +88,10 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
 
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/'));
   const fullBleed = pathname.startsWith('/chat');
+  // inside a conversation on a phone: full screen, no app header / tab bar (the conversation has its own)
+  const inConversation = /^\/chat\/[^/]+/.test(pathname);
+  const titles: Record<string, string> = { '/': 'Feed', '/chat': 'Chat', '/tasks': 'My work', '/inbox': 'Inbox', '/projects': 'Projects', '/calendar': 'Calendar', '/library': 'My library', '/team': 'Team', '/help': 'Help', '/settings': 'Settings', '/admin': 'Dashboard', '/deliveries': 'Review', '/u': 'Profile' };
+  const mobileTitle = titles[pathname] ?? titles['/' + pathname.split('/')[1]] ?? 'CreaNova Hub';
 
   async function logout() {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
@@ -180,16 +186,16 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
           <div className="fixed inset-y-0 left-0 z-30 hidden lg:block">{sidebar}</div>
 
           {/* Mobile top bar */}
-          <header className="glass sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line/60 px-2 lg:hidden">
-            <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2.5 hover:bg-hover" aria-label="Open menu"><MenuIcon className="h-5 w-5" /></button>
-            <span className="flex flex-1 items-center gap-2 font-semibold tracking-tight"><img src="/logo.svg" alt="" className="h-6 w-6" /> CreaNova Hub</span>
-            <button onClick={() => setSearchOpen(true)} className="rounded-lg p-2.5 hover:bg-hover" aria-label="Search"><Search className="h-5 w-5" /></button>
-            <Link href="/inbox" className="relative rounded-lg p-2.5 hover:bg-hover" aria-label="Inbox">
-              <Inbox className="h-5 w-5" />
-              {!!unreadInbox.data?.count && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-orange-500" />}
-            </Link>
-            <button onClick={() => setDelivery({ open: true })} className="rounded-lg bg-orange-500 p-2.5 text-white" aria-label="New delivery"><PenSquare className="h-5 w-5" /></button>
-          </header>
+          {!inConversation && (
+            <header className="glass safe-top sticky top-0 z-20 border-b border-line/60 lg:hidden">
+              <div className="flex h-14 items-center gap-1 px-2">
+                <button onClick={() => setMobileOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label="Open menu"><MenuIcon className="h-5 w-5" /></button>
+                <span className="flex flex-1 items-center gap-2 truncate text-[17px] font-semibold tracking-tight">{mobileTitle}</span>
+                <button onClick={() => setSearchOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label="Search"><Search className="h-5 w-5" /></button>
+                <Link href={`/u/${user.username}`} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl" aria-label="My profile"><Avatar user={user} size={30} /></Link>
+              </div>
+            </header>
+          )}
           {mobileOpen && (
             <div className="fixed inset-0 z-40 lg:hidden">
               <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
@@ -199,7 +205,12 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
           )}
 
           <main className="lg:py-2 lg:pl-[240px] lg:pr-2">
-            <div className={cn('bg-canvas lg:rounded-xl lg:border lg:border-line', fullBleed ? 'h-[calc(100svh-56px)] overflow-hidden lg:h-[calc(100svh-16px)]' : 'min-h-[calc(100svh-56px)] lg:min-h-[calc(100svh-16px)]')}>
+            <div className={cn('bg-canvas lg:rounded-xl lg:border lg:border-line',
+              fullBleed
+                ? inConversation
+                  ? 'h-[100dvh] overflow-hidden lg:h-[calc(100svh-16px)]'
+                  : 'h-[calc(100dvh-56px-64px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden lg:h-[calc(100svh-16px)]'
+                : 'min-h-[calc(100svh-56px)] pb-tabbar lg:min-h-[calc(100svh-16px)] lg:pb-0')}>
               {fullBleed ? children : <div className="mx-auto max-w-[1180px] px-4 py-6 md:px-8 md:py-8">{children}</div>}
             </div>
           </main>
@@ -210,6 +221,18 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
         <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
         <UploadTray />
+        {!inConversation && (
+          <>
+            <MobileTabBar chatUnread={unreadChat.data?.count} inboxUnread={unreadInbox.data?.count} myOpen={myOpen.data} onCreate={() => setCreateOpen(true)} />
+            <InstallBanner />
+          </>
+        )}
+        <CreateSheet open={createOpen} onOpenChange={setCreateOpen} actions={{
+          delivery: () => setDelivery({ open: true }),
+          task: () => setTask({ open: true }),
+          message: () => setMessage({ open: true, mode: 'dm' }),
+          upload: () => router.push('/library?upload=1'),
+        }} />
       </DeliveryContext.Provider>
     </ShellContext.Provider>
   );
