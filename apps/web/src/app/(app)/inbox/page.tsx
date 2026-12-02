@@ -12,6 +12,9 @@ import { Button } from '@/components/ui/button';
 import { typeIcon } from '@/components/notification-bell';
 import { locale, tr } from '@/lib/i18n';
 
+import { SignupApprovals } from '@/components/signup-approvals';
+import { useMe } from '@/lib/session';
+
 const filters = [
   { key: 'all', label: 'All' },
   { key: 'unread', label: 'Unread' },
@@ -21,6 +24,7 @@ const filters = [
 ];
 
 export default function InboxPage() {
+  const me = useMe();
   const router = useRouter();
   const qc = useQueryClient();
   const [filter, setFilter] = useState('all');
@@ -43,6 +47,7 @@ export default function InboxPage() {
     <>
       <PageHeader icon={<Inbox />} title={tr('Inbox')} subtitle={tr('Reviews, mentions, messages and task updates — everything that needs you.')}
         actions={<Button variant="outline" onClick={() => readAll.mutate()}><CheckCheck className="h-4 w-4" />{tr('Mark all read')}</Button>} />
+      {me.role === 'ADMIN' && <SignupApprovals />}
       <div className="mb-4 flex flex-wrap gap-1">
         {filters.map((x) => (
           <button key={x.key} onClick={() => setFilter(x.key)} className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium max-md:py-2', filter === x.key ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300' : 'text-muted hover:bg-hover hover:text-ink')}>

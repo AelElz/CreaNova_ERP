@@ -95,6 +95,8 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   useLiveEvents(true);
 
   const unreadInbox = useQuery({ queryKey: ['notifications', 'count'], queryFn: () => api<{ count: number }>('/notifications/unread-count'), refetchInterval: 120_000 });
+  const approvals = useQuery({ queryKey: ['access', 'count'], queryFn: () => api<{ count: number }>('/access/pending-count'), enabled: isAdmin, refetchInterval: 30_000 });
+  const inboxCount = (unreadInbox.data?.count ?? 0) + (isAdmin ? approvals.data?.count ?? 0 : 0);
   const unreadChat = useQuery({ queryKey: ['chat', 'unread'], queryFn: () => api<{ count: number }>('/chat/unread'), refetchInterval: 120_000 });
   const myOpen = useQuery({ queryKey: ['tasks', 'count-mine'], queryFn: () => api<unknown[]>('/tasks?assignee=me&open=1').then((r) => r.length), refetchInterval: 300_000 });
 
@@ -178,7 +180,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
       </div>
 
       <nav className="space-y-px">
-        <NavLink href="/inbox" label={tr('Inbox')} icon={Inbox} active={isActive('/inbox')} count={unreadInbox.data?.count} accent />
+        <NavLink href="/inbox" label={tr('Inbox')} icon={Inbox} active={isActive('/inbox')} count={inboxCount} accent />
         <NavLink href="/tasks" label={tr('My work')} icon={ListChecks} active={isActive('/tasks')} count={myOpen.data} />
         <NavLink href="/" label={tr('Feed')} icon={Newspaper} active={isActive('/')} />
         <NavLink href="/chat" label={tr('Chat')} icon={MessagesSquare} active={isActive('/chat')} count={unreadChat.data?.count} accent />
@@ -285,7 +287,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         <UploadTray />
         {!inConversation && (
           <>
-            <MobileTabBar chatUnread={unreadChat.data?.count} inboxUnread={unreadInbox.data?.count} myOpen={myOpen.data} onCreate={() => setCreateOpen(true)} />
+            <MobileTabBar chatUnread={unreadChat.data?.count} inboxUnread={inboxCount} myOpen={myOpen.data} onCreate={() => setCreateOpen(true)} />
             <InstallBanner />
           </>
         )}

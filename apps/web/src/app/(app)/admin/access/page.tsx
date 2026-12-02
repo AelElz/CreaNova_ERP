@@ -6,6 +6,8 @@ import { api } from '@/lib/api';
 import { AdminOnly } from '@/components/admin-guard';
 import { Button } from '@/components/ui/button';
 
+import { SignupApprovals } from '@/components/signup-approvals';
+
 type Choice = { key: string; label: string };
 type Access = {
   roles: Choice[];
@@ -23,9 +25,7 @@ function AccessPanel() {
   return <div className="space-y-5">
     <Link href="/admin/members" className="text-teal-700">← Team members</Link>
     <h1 className="headline text-3xl">Studio access</h1>
-    <h2 className="headline text-lg">Awaiting approval · {data.requests.length}</h2>
-    {!data.requests.length && <p className="text-muted">No pending requests.</p>}
-    {data.requests.map(r => <RoleEditor key={r.subject} title={r.name} email={r.email} path={'/access/requests/'+encodeURIComponent(r.subject)} pending options={data.roles} current={[]} />)}
+    <SignupApprovals expanded />
     <h2 className="headline text-lg">Member roles</h2>
     {data.members.map(m => {
       const roles = [...m.studioRoles.map(r => r.key), ...(m.role === 'ADMIN' ? ['admin'] : [])].sort();
@@ -33,16 +33,15 @@ function AccessPanel() {
     })}
   </div>;
 }
-function RoleEditor({title,email,path,pending,options,current}: {title:string; email:string; path:string; pending?:boolean; options:Choice[]; current:string[]}) {
+function RoleEditor({title,email,path,options,current}: {title:string; email:string; path:string; options:Choice[]; current:string[]}) {
   const [selected, setSelected] = useState(current);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const qc = useQueryClient();
-  async function submit(reject = false) {
+  async function submit() {
     setBusy(true);
     try {
-      const suffix = pending ? reject ? '/reject' : '/approve' : '/roles';
-      await api(path+suffix, {method: pending ? 'POST' : 'PUT', json: reject ? {} : {roles:selected}});
+      await api(path+'/roles', {method: 'PUT', json: {roles:selected}});
       await Promise.all(['access','users','me'].map(k => qc.invalidateQueries({queryKey:[k]})));
       setMessage('Saved');
     } catch (err) {setMessage(err instanceof Error ? err.message : 'Save failed');}
@@ -52,7 +51,7 @@ function RoleEditor({title,email,path,pending,options,current}: {title:string; e
     <legend className="px-1 font-semibold">{title}</legend><p className="text-sm text-muted">{email}</p>
     <div className="flex flex-wrap gap-3">{options.map(o => <label key={o.key} className="flex items-center gap-1.5"><input type="checkbox" checked={selected.includes(o.key)} onChange={e=>setSelected(e.target.checked?[...selected,o.key]:selected.filter(k=>k!==o.key))}/>{o.label}</label>)}</div>
     {selected.includes('admin') && <p className="text-sm text-muted">Admin grants full studio administration, including access approvals.</p>}
-    <div className="flex items-center gap-2"><Button disabled={!selected.length || busy} onClick={()=>submit()}>{pending?'Approve access':'Save roles'}</Button>
-    {pending && <Button variant="ghost" onClick={()=>submit(true)}>Reject</Button>}<span role="status">{message}</span></div>
+    <div className="flex items-center gap-2"><Button disabled={!selected.length || busy} onClick={()=>submit()}>Save roles</Button>
+    <span role="status">{message}</span></div>
   </fieldset>;
 }
