@@ -90,6 +90,10 @@ export interface Submission {
   _count: { comments: number };
 }
 
+export interface SubmissionDetail extends Submission {
+  linkedTasks: { id: string; title: string; number: number; project: { key: string | null } }[];
+}
+
 export interface Comment {
   id: string;
   body: string;
@@ -137,6 +141,9 @@ export interface MemberStatRow {
 }
 
 export interface Overview {
+  reviews: { id: string; title: string; version: number; createdAt: string; project: { name: string }; author: { name: string } }[];
+  deadlines: { id: string; title: string; dueDate: string; project: { name: string }; assignee: { name: string } | null }[];
+  timeZone: string;
   today: { submissions: number; videos: number; activeMembers: number; members: number };
   projectsActive: number;
   pendingReview: number;

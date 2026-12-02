@@ -6,6 +6,7 @@ import type { Asset } from '@/lib/types';
 import { bytes, duration } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { AssetViewer, kindIcon } from '../asset-tile';
+import { tr } from '@/lib/i18n';
 
 /** Voice note player: play/pause, progress bar, time. */
 export function VoiceNote({ asset, durationHint }: { asset: Asset; durationHint?: number }) {
@@ -15,7 +16,7 @@ export function VoiceNote({ asset, durationHint }: { asset: Asset; durationHint?
   const d = asset.durationSec || durationHint || 0;
   return (
     <div className="flex w-full max-w-[320px] items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2">
-      <button onClick={() => (playing ? ref.current?.pause() : ref.current?.play())} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-500 text-white" aria-label={playing ? 'Pause voice note' : 'Play voice note'}>
+      <button onClick={() => (playing ? ref.current?.pause() : ref.current?.play())} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-500 text-white" aria-label={playing ? tr('Pause voice note') : tr('Play voice note')}>
         {playing ? <Pause className="h-4 w-4 fill-white" /> : <Play className="ml-0.5 h-4 w-4 fill-white" />}
       </button>
       <div className="min-w-0 flex-1">
@@ -71,7 +72,7 @@ export function Attachments({ items, voiceDuration }: { items: Asset[]; voiceDur
               <span className="block truncate text-[13px] font-medium hover:underline">{a.name}</span>
               <span className="block text-[11px] text-muted">{bytes(a.size)}</span>
             </button>
-            <a href={assetUrl.download(a.id)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink" aria-label={`Download ${a.name}`}><Download className="h-4 w-4" /></a>
+            <a href={assetUrl.download(a.id)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink" aria-label={tr('Download {name}', { name: a.name })}><Download className="h-4 w-4" /></a>
           </div>
         );
       })}

@@ -1,3 +1,5 @@
+import { AccessController } from './access.controller';
+import { GoogleLoginService } from './google-login.service';
 import { Global, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
@@ -13,8 +15,8 @@ import { PasswordService } from './password.service';
       signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '7d') as any },
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, PasswordService],
+  controllers: [AuthController, AccessController],
+  providers: [GoogleLoginService, AuthService, PasswordService],
   exports: [AuthService, PasswordService],
 })
 export class AuthModule {}

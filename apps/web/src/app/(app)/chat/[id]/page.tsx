@@ -7,7 +7,7 @@ import {
   BellOff, ChevronLeft, ExternalLink, FileStack, LogOut, MoreHorizontal, Phone, Pin, Star, UploadCloud, UserPlus, Users, Video, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, friendlyError } from '@/lib/api';
 import type { ChannelDetail, ChatMessage, User } from '@/lib/types';
 import { useMe } from '@/lib/session';
 import { useSocketCtx, useSocketEvent } from '@/lib/socket';
@@ -22,6 +22,7 @@ import { Composer, type ComposerHandle } from '@/components/chat/composer';
 import { channelIcon, dmName } from '@/components/chat/chat-sidebar';
 import { CallStage, useCall } from '@/components/chat/call';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
+import { plural, tr } from '@/lib/i18n';
 
 type Page = { items: ChatMessage[]; hasMore: boolean };
 type Panel = null | { kind: 'thread'; id: string } | { kind: 'members' } | { kind: 'pins' } | { kind: 'files' };
@@ -128,12 +129,12 @@ function Conversation() {
   const leave = useMutation({
     mutationFn: () => api(`/chat/channels/${id}/leave`, { method: 'POST' }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['chat'] }); router.push('/chat'); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(friendlyError(e)),
   });
   const join = useMutation({ mutationFn: () => api(`/chat/channels/${id}/join`, { method: 'POST' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['chat'] }) });
 
   if (detail.isLoading) return <ConversationSkeleton />;
-  if (!ch) return <div className="flex h-full items-center justify-center p-8 text-center text-[13px] text-muted">This conversation doesn’t exist or you’re not in it.</div>;
+  if (!ch) return <div className="flex h-full items-center justify-center p-8 text-center text-[13px] text-muted">{tr('This conversation doesn’t exist or you’re not in it.')}</div>;
 
   const isDm = ch.type === 'DIRECT';
   const title = isDm ? dmName(ch, me.id) : ch.name;
@@ -153,14 +154,14 @@ function Conversation() {
         <title>{`${isDm ? title : '#' + title} · Chat · CreaNova Hub`}</title>
         {/* header */}
         <header className="safe-top flex shrink-0 items-center gap-1.5 border-b border-line px-2 md:px-3 [&>*]:shrink-0 [&>div.min-w-0]:shrink" style={{ minHeight: 'calc(48px + env(safe-area-inset-top))' }}>
-          <Link href="/chat" className="touch-press flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-hover md:hidden" aria-label="Back to conversations"><ChevronLeft className="h-6 w-6" /></Link>
+          <Link href="/chat" className="touch-press flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-hover md:hidden" aria-label={tr('Back to conversations')}><ChevronLeft className="h-6 w-6" /></Link>
           {other ? (
             <span className="relative"><Avatar user={other} size={24} /><span className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-canvas', presence.has(other.id) ? 'bg-emerald-500' : 'bg-faint')} /></span>
           ) : <Icon className="h-4 w-4 text-muted" />}
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-semibold">{title}</p>
             {ch.topic && !isDm && <p className="truncate text-[12px] text-muted">{ch.topic}</p>}
-            {other && <p className="text-[12px] text-muted">{presence.has(other.id) ? 'Online' : 'Offline'}{other.jobTitle ? ` · ${other.jobTitle}` : ''}</p>}
+            {other && <p className="text-[12px] text-muted">{presence.has(other.id) ? tr('Online') : tr('Offline')}{other.jobTitle ? ` · ${other.jobTitle}` : ''}</p>}
           </div>
           {call.participants.length > 0 && !call.inCall && (
             <button onClick={() => call.join(false)} className="hidden items-center gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[12px] font-semibold text-emerald-600 hover:bg-emerald-500/20 sm:flex">
@@ -169,26 +170,26 @@ function Conversation() {
           )}
           {!call.inCall && (
             <>
-              <IconBtn label="Start a voice call" onClick={() => call.join(false)}><Phone className="h-4 w-4" /></IconBtn>
-              <IconBtn label="Start a video call" onClick={() => call.join(true)}><Video className="h-4 w-4" /></IconBtn>
+              <IconBtn label={tr('Start a voice call')} onClick={() => call.join(false)}><Phone className="h-4 w-4" /></IconBtn>
+              <IconBtn label={tr('Start a video call')} onClick={() => call.join(true)}><Video className="h-4 w-4" /></IconBtn>
             </>
           )}
-          <IconBtn className="max-md:hidden" label="Pinned messages" active={panel?.kind === 'pins'} onClick={() => setPanel(panel?.kind === 'pins' ? null : { kind: 'pins' })}>
+          <IconBtn className="max-md:hidden" label={tr('Pinned messages')} active={panel?.kind === 'pins'} onClick={() => setPanel(panel?.kind === 'pins' ? null : { kind: 'pins' })}>
             <Pin className="h-4 w-4" />{ch.pinnedCount > 0 && <span className="ml-0.5 text-[11px] font-semibold">{ch.pinnedCount}</span>}
           </IconBtn>
-          <IconBtn className="max-md:hidden" label="Shared files" active={panel?.kind === 'files'} onClick={() => setPanel(panel?.kind === 'files' ? null : { kind: 'files' })}><FileStack className="h-4 w-4" /></IconBtn>
+          <IconBtn className="max-md:hidden" label={tr('Shared files')} active={panel?.kind === 'files'} onClick={() => setPanel(panel?.kind === 'files' ? null : { kind: 'files' })}><FileStack className="h-4 w-4" /></IconBtn>
           <IconBtn className="max-sm:hidden" label="Members" active={panel?.kind === 'members'} onClick={() => setPanel(panel?.kind === 'members' ? null : { kind: 'members' })}>
             <Users className="h-4 w-4" /><span className="ml-0.5 text-[11px] font-semibold">{ch.members.length}</span>
           </IconBtn>
-          <Menu trigger={<button className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label="Conversation options"><MoreHorizontal className="h-4 w-4" /></button>}>
+          <Menu trigger={<button className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label={tr('Conversation options')}><MoreHorizontal className="h-4 w-4" /></button>}>
             <MenuItem icon={<Pin />} onSelect={() => setPanel({ kind: 'pins' })}>Pinned messages{ch.pinnedCount ? ` · ${ch.pinnedCount}` : ''}</MenuItem>
-            <MenuItem icon={<FileStack />} onSelect={() => setPanel({ kind: 'files' })}>Shared files</MenuItem>
-            <MenuItem icon={<Users />} onSelect={() => setPanel({ kind: 'members' })}>Members · {ch.members.length}</MenuItem>
+            <MenuItem icon={<FileStack />} onSelect={() => setPanel({ kind: 'files' })}>{tr('Shared files')}</MenuItem>
+            <MenuItem icon={<Users />} onSelect={() => setPanel({ kind: 'members' })}>{tr('Members')} · {ch.members.length}</MenuItem>
             <MenuSeparator />
-            <MenuItem icon={<Star />} onSelect={() => prefs.mutate({ starred: !ch.starred })}>{ch.starred ? 'Remove from starred' : 'Star conversation'}</MenuItem>
-            <MenuItem icon={<BellOff />} onSelect={() => prefs.mutate({ muted: !ch.muted })}>{ch.muted ? 'Unmute' : 'Mute notifications'}</MenuItem>
-            {!isDm && <MenuItem icon={<UserPlus />} onSelect={() => setAddOpen(true)}>Add people</MenuItem>}
-            {ch.project && <MenuItem icon={<ExternalLink />} onSelect={() => router.push(`/projects/${ch.project!.slug}`)}>Open project</MenuItem>}
+            <MenuItem icon={<Star />} onSelect={() => prefs.mutate({ starred: !ch.starred })}>{ch.starred ? tr('Remove from starred') : tr('Star conversation')}</MenuItem>
+            <MenuItem icon={<BellOff />} onSelect={() => prefs.mutate({ muted: !ch.muted })}>{ch.muted ? tr('Unmute') : tr('Mute notifications')}</MenuItem>
+            {!isDm && <MenuItem icon={<UserPlus />} onSelect={() => setAddOpen(true)}>{tr('Add people')}</MenuItem>}
+            {ch.project && <MenuItem icon={<ExternalLink />} onSelect={() => router.push(`/projects/${ch.project!.slug}`)}>{tr('Open project')}</MenuItem>}
             {ch.type !== 'PROJECT' && ch.isMember && !(isDm && ch.members.length <= 2) && (<><MenuSeparator /><MenuItem icon={<LogOut />} danger onSelect={() => leave.mutate()}>Leave {isDm ? 'conversation' : 'channel'}</MenuItem></>)}
           </Menu>
         </header>
@@ -196,13 +197,13 @@ function Conversation() {
         {call.inCall && <CallStage call={call} />}
 
         {/* messages */}
-        <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto pb-2" role="log" aria-live="polite" aria-label={`Messages in ${title}`}>
+        <div ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto pb-2" role="log" aria-live="polite" aria-label={tr('Messages in {title}', { title })}>
           {msgs.isFetchingNextPage && <div className="flex justify-center py-3"><Spinner className="h-4 w-4" /></div>}
           {!msgs.hasNextPage && !msgs.isLoading && (
             <div className="px-5 pb-4 pt-10">
               <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600">{other ? <Avatar user={other} size={48} /> : <Icon className="h-6 w-6" />}</span>
-              <h2 className="headline text-xl">{isDm ? title : `Welcome to #${title}`}</h2>
-              <p className="mt-1 text-[13px] text-muted">{isDm ? `This is the beginning of your conversation with ${title}.` : ch.topic ?? 'This is the very beginning of the channel.'}</p>
+              <h2 className="headline text-xl">{isDm ? title : tr('Welcome to #{title}', { title })}</h2>
+              <p className="mt-1 text-[13px] text-muted">{isDm ? tr('This is the beginning of your conversation with {title}.', { title }) : ch.topic ?? tr('This is the very beginning of the channel.')}</p>
             </div>
           )}
           {msgs.isLoading && <div className="space-y-4 p-5">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="flex gap-3"><Skeleton className="h-8 w-8 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3 w-40" /><Skeleton className="h-3 w-3/4" /></div></div>)}</div>}
@@ -214,7 +215,7 @@ function Conversation() {
             return (
               <Fragment key={m.id}>
                 {newDay && <div className="my-3 flex items-center gap-3 px-5"><span className="h-px flex-1 bg-line" /><span className="rounded-full border border-line px-2.5 py-0.5 text-[11px] font-medium text-muted">{dayLabel(new Date(m.createdAt))}</span><span className="h-px flex-1 bg-line" /></div>}
-                {showNew && <div className="my-2 flex items-center gap-2 px-5"><span className="h-px flex-1 bg-orange-500/60" /><span className="text-[11px] font-semibold text-orange-500">New</span></div>}
+                {showNew && <div className="my-2 flex items-center gap-2 px-5"><span className="h-px flex-1 bg-orange-500/60" /><span className="text-[11px] font-semibold text-orange-500">{tr('New')}</span></div>}
                 <MessageItem m={m} compact={compact} editing={editing === m.id} onEdit={(x) => setEditing(x?.id ?? null)} onReply={(x) => setPanel({ kind: 'thread', id: x.id })} />
               </Fragment>
             );
@@ -224,10 +225,10 @@ function Conversation() {
           {typers.length > 0 && <span className="inline-flex items-center gap-1.5"><TypingDots />{typers.slice(0, 3).join(', ')} {typers.length === 1 ? 'is' : 'are'} typing…</span>}
         </div>
         {ch.isMember || ch.type === 'PUBLIC' ? (
-          <Composer ref={composer} channelId={id} placeholder={isDm ? `Message ${title}` : `Message #${title}`} members={ch.members.filter((m) => m.id !== me.id)} disabled={ch.archived}
+          <Composer ref={composer} channelId={id} placeholder={isDm ? tr('Message {title}', { title }) : tr('Message #{title}', { title })} members={ch.members.filter((m) => m.id !== me.id)} disabled={ch.archived}
             onEditLast={() => lastMine && setEditing(lastMine.id)} />
         ) : (
-          <div className="m-4 flex items-center justify-between rounded-xl border border-line bg-surface p-3 text-[13px]">You’re previewing #{ch.name}.<Button size="sm" onClick={() => join.mutate()}>Join channel</Button></div>
+          <div className="m-4 flex items-center justify-between rounded-xl border border-line bg-surface p-3 text-[13px]">You’re previewing #{ch.name}.<Button size="sm" onClick={() => join.mutate()}>{tr('Join channel')}</Button></div>
         )}
         {dragging && (
           <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-teal-500 bg-teal-500/10 backdrop-blur-sm">
@@ -275,7 +276,7 @@ function PanelHeader({ title, onClose, children }: { title: string; onClose: () 
   return (
     <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
       <h3 className="flex-1 text-[14px] font-semibold">{title}</h3>{children}
-      <button onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-hover" aria-label="Close panel"><X className="h-4 w-4" /></button>
+      <button onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-hover" aria-label={tr('Close panel')}><X className="h-4 w-4" /></button>
     </div>
   );
 }
@@ -293,7 +294,7 @@ function ThreadPanel({ id, channelId, members, onClose, typing }: { id: string; 
   }, [onClose, editing]);
   return (
     <>
-      <PanelHeader title="Thread" onClose={onClose} />
+      <PanelHeader title={tr('Thread')} onClose={onClose} />
       <div className="flex-1 overflow-y-auto pb-2">
         {q.isLoading ? <div className="p-5"><Spinner /></div> : q.data && (
           <>
@@ -308,8 +309,8 @@ function ThreadPanel({ id, channelId, members, onClose, typing }: { id: string; 
           </>
         )}
       </div>
-      <div className="h-5 px-5 text-[12px] text-muted">{typing.length > 0 && `${typing.join(', ')} ${typing.length === 1 ? 'is' : 'are'} typing…`}</div>
-      <Composer channelId={channelId} parentId={id} placeholder="Reply in thread…" members={members.filter((m) => m.id !== me.id)} />
+      <div className="h-5 px-5 text-[12px] text-muted">{typing.length > 0 && plural(typing.length, '{names} is typing…', '{names} are typing…', { names: typing.join(', ') })}</div>
+      <Composer channelId={channelId} parentId={id} placeholder={tr('Reply in thread…')} members={members.filter((m) => m.id !== me.id)} />
     </>
   );
 }
@@ -321,15 +322,15 @@ function MembersPanel({ ch, presence, onClose, onAdd }: { ch: ChannelDetail; pre
   const dm = useMutation({ mutationFn: (uid: string) => api<{ id: string }>('/chat/direct', { method: 'POST', json: { userIds: [uid] } }), onSuccess: (c) => router.push(`/chat/${c.id}`) });
   return (
     <>
-      <PanelHeader title={`Members · ${ch.members.length}`} onClose={onClose}>
-        {ch.type !== 'DIRECT' && ch.type !== 'PROJECT' && <Button size="sm" variant="outline" onClick={onAdd}><UserPlus className="h-3.5 w-3.5" />Add</Button>}
+      <PanelHeader title={`${tr('Members')} · ${ch.members.length}`} onClose={onClose}>
+        {ch.type !== 'DIRECT' && ch.type !== 'PROJECT' && <Button size="sm" variant="outline" onClick={onAdd}><UserPlus className="h-3.5 w-3.5" />{tr('Add')}</Button>}
       </PanelHeader>
       <ul className="flex-1 overflow-y-auto p-2">
         {sorted.map((u) => (
           <li key={u.id} className="group flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-hover">
             <span className="relative"><Avatar user={u} size={30} /><span className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-canvas', presence.has(u.id) ? 'bg-emerald-500' : 'bg-faint')} /></span>
             <Link href={`/u/${u.username}`} className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{u.name}{u.id === me.id && ' (you)'}</span><span className="block truncate text-[12px] text-muted">{u.jobTitle ?? '@' + u.username}</span></Link>
-            {u.id !== me.id && <button onClick={() => dm.mutate(u.id)} className="rounded-md px-2 py-1 text-[12px] font-medium text-teal-600 opacity-0 hover:bg-teal-500/10 group-hover:opacity-100 max-md:opacity-100">Message</button>}
+            {u.id !== me.id && <button onClick={() => dm.mutate(u.id)} className="rounded-md px-2 py-1 text-[12px] font-medium text-teal-600 opacity-0 hover:bg-teal-500/10 group-hover:opacity-100 max-md:opacity-100">{tr('Message')}</button>}
           </li>
         ))}
       </ul>
@@ -342,12 +343,12 @@ function PinsPanel({ channelId, onClose, onJump }: { channelId: string; onClose:
   const q = useQuery({ queryKey: ['chat', 'pins', channelId], queryFn: () => api<ChatMessage[]>(`/chat/channels/${channelId}/pins`) });
   return (
     <>
-      <PanelHeader title="Pinned messages" onClose={onClose} />
+      <PanelHeader title={tr('Pinned messages')} onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-3">
-        {!q.data?.length ? <p className="p-6 text-center text-[13px] text-muted">Nothing pinned yet. Hover a message → ⋯ → <b>Pin to channel</b> to keep it handy (briefs, links, addresses…).</p> : q.data.map((m) => (
+        {!q.data?.length ? <p className="p-6 text-center text-[13px] text-muted">Nothing pinned yet. Hover a message → ⋯ → <b>{tr('Pin to channel')}</b> {tr('to keep it handy (briefs, links, addresses…).')}</p> : q.data.map((m) => (
           <button key={m.id} onClick={() => onJump(m.id)} className="mb-2 block w-full rounded-xl border border-line p-3 text-left hover:bg-hover">
             <p className="mb-1 flex items-center gap-2 text-[12px]"><Avatar user={m.author} size={18} /><span className="font-semibold">{m.author.name}</span><span className="text-faint">{timeAgo(m.createdAt)}</span></p>
-            <p className="line-clamp-3 whitespace-pre-wrap text-[13px]">{m.body || `${m.attachments.length} attachment(s)`}</p>
+            <p className="line-clamp-3 whitespace-pre-wrap text-[13px]">{m.body || tr('{n} attachment(s)', { n: m.attachments.length })}</p>
           </button>
         ))}
       </div>
@@ -360,9 +361,9 @@ function FilesPanel({ channelId, onClose }: { channelId: string; onClose: () => 
   const q = useQuery({ queryKey: ['chat', 'files', channelId], queryFn: () => api<any[]>(`/chat/channels/${channelId}/files`) });
   return (
     <>
-      <PanelHeader title="Shared files" onClose={onClose} />
+      <PanelHeader title={tr('Shared files')} onClose={onClose} />
       <div className="flex-1 overflow-y-auto p-3">
-        {!q.data?.length ? <p className="p-6 text-center text-[13px] text-muted">Photos, videos, voice notes and documents shared here will be listed.</p> : (
+        {!q.data?.length ? <p className="p-6 text-center text-[13px] text-muted">{tr('Photos, videos, voice notes and documents shared here will be listed.')}</p> : (
           <div className="grid grid-cols-3 gap-2">
             {q.data.map((a) => (
               <div key={a.id}>
@@ -384,13 +385,13 @@ function AddPeopleDialog({ open, onOpenChange, ch }: { open: boolean; onOpenChan
   const users = useQuery({ queryKey: ['users'], queryFn: () => api<User[]>('/users'), enabled: open });
   const add = useMutation({
     mutationFn: () => api(`/chat/channels/${ch.id}/members`, { method: 'POST', json: { userIds: picked } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['chat'] }); setPicked([]); onOpenChange(false); toast.success('Added'); },
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['chat'] }); setPicked([]); onOpenChange(false); toast.success(tr('Added')); },
+    onError: (e) => toast.error(friendlyError(e)),
   });
   const candidates = (users.data ?? []).filter((u) => !ch.members.some((m) => m.id === u.id));
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={`Add people to #${ch.name}`} icon={<UserPlus className="h-[18px] w-[18px]" />}>
-      {!candidates.length ? <p className="text-[13px] text-muted">Everyone is already here.</p> : (
+    <Dialog open={open} onOpenChange={onOpenChange} title={tr('Add people to #{name}', { name: ch.name })} icon={<UserPlus className="h-[18px] w-[18px]" />}>
+      {!candidates.length ? <p className="text-[13px] text-muted">{tr('Everyone is already here.')}</p> : (
         <ul className="max-h-72 space-y-0.5 overflow-y-auto">
           {candidates.map((u) => (
             <li key={u.id}>
@@ -402,7 +403,7 @@ function AddPeopleDialog({ open, onOpenChange, ch }: { open: boolean; onOpenChan
           ))}
         </ul>
       )}
-      <div className="mt-4 flex justify-end gap-2"><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button onClick={() => add.mutate()} disabled={!picked.length} loading={add.isPending}>Add {picked.length || ''}</Button></div>
+      <div className="mt-4 flex justify-end gap-2"><Button variant="ghost" onClick={() => onOpenChange(false)}>{tr('Cancel')}</Button><Button onClick={() => add.mutate()} disabled={!picked.length} loading={add.isPending}>Add {picked.length || ''}</Button></div>
     </Dialog>
   );
 }

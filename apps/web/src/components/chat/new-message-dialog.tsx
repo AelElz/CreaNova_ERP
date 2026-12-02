@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Hash, Lock, MessageSquarePlus, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, friendlyError } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { useMe } from '@/lib/session';
 import { useSocketCtx } from '@/lib/socket';
@@ -13,6 +13,7 @@ import { Dialog } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Field, Input } from '../ui/input';
 import { Avatar } from '../ui/misc';
+import { tr } from '@/lib/i18n';
 
 /** Start a direct message (1:1 or group) or create a channel. */
 export function NewMessageDialog({ open, onOpenChange, mode: initialMode = 'dm' }: { open: boolean; onOpenChange: (v: boolean) => void; mode?: 'dm' | 'channel' }) {
@@ -42,35 +43,35 @@ export function NewMessageDialog({ open, onOpenChange, mode: initialMode = 'dm' 
       setPicked([]); setName(''); setTopic(''); setQ('');
       router.push(`/chat/${ch.id}`);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(friendlyError(e));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={mode === 'dm' ? 'New message' : 'Create a channel'} icon={<MessageSquarePlus className="h-[18px] w-[18px]" />}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={mode === 'dm' ? tr('New message') : tr('Create a channel')} icon={<MessageSquarePlus className="h-[18px] w-[18px]" />}>
       <div className="mb-4 inline-flex rounded-lg bg-surface p-0.5">
         {(['dm', 'channel'] as const).map((m) => (
           <button key={m} onClick={() => setMode(m)} className={cn('rounded-md px-3 py-1.5 text-[13px] font-medium', mode === m ? 'bg-card text-ink shadow-sm' : 'text-muted')}>
-            {m === 'dm' ? 'Direct message' : 'Channel'}
+            {m === 'dm' ? tr('Direct message') : tr('Channel')}
           </button>
         ))}
       </div>
       {mode === 'channel' && (
         <div className="mb-4 space-y-3">
-          <Field label="Channel name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. shoot-planning" /></Field>
-          <Field label="Topic (optional)"><Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What is this channel about?" /></Field>
+          <Field label={tr('Channel name')}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('e.g. shoot-planning')} /></Field>
+          <Field label={tr('Topic (optional)')}><Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={tr('What is this channel about?')} /></Field>
           <label className="flex cursor-pointer items-center gap-2 text-[13px]">
             <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="accent-teal-500" />
             {priv ? <Lock className="h-3.5 w-3.5" /> : <Hash className="h-3.5 w-3.5" />} Private — only invited people can see it
           </label>
-          <p className="text-[12px] font-medium text-muted">Add people (optional)</p>
+          <p className="text-[12px] font-medium text-muted">{tr('Add people (optional)')}</p>
         </div>
       )}
       <div className="relative mb-2">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-        <Input autoFocus={mode === 'dm'} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" className="pl-9" />
+        <Input autoFocus={mode === 'dm'} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search people')} className="pl-9" />
       </div>
       <ul className="max-h-64 space-y-0.5 overflow-y-auto">
         {people.map((u) => (
@@ -84,9 +85,9 @@ export function NewMessageDialog({ open, onOpenChange, mode: initialMode = 'dm' 
         ))}
       </ul>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button variant="ghost" onClick={() => onOpenChange(false)}>{tr('Cancel')}</Button>
         <Button onClick={go} loading={loading} disabled={mode === 'dm' ? !picked.length : !name.trim()}>
-          {mode === 'dm' ? (picked.length > 1 ? `Start group (${picked.length + 1})` : 'Open conversation') : 'Create channel'}
+          {mode === 'dm' ? (picked.length > 1 ? tr('Start group ({n})', { n: picked.length + 1 }) : tr('Open conversation')) : tr('Create channel')}
         </Button>
       </div>
     </Dialog>

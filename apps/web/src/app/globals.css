@@ -259,3 +259,44 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 .no-callout { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 @media (hover: hover) { .no-callout { -webkit-user-select: text; user-select: text; } }
+
+@media (min-width: 64rem) {
+  .studio-shell { --sidebar-space: var(--sidebar-width); }
+  .studio-shell[data-compact="true"] { --sidebar-space: 60px; }
+  .studio-shell > main {
+    padding-left: var(--sidebar-space);
+    transition: padding-left 190ms ease-out;
+  }
+  .desktop-sidebar {
+    width: var(--sidebar-space);
+    overflow: hidden;
+    background: var(--c-frame);
+    transition: width 190ms ease-out, box-shadow 190ms ease-out;
+  }
+  .desktop-sidebar > aside {
+    width: var(--sidebar-width);
+    overflow-y: auto;
+    white-space: nowrap;
+  }
+  .studio-shell[data-compact="true"] .desktop-sidebar:is(:hover, :focus-within) {
+    width: var(--sidebar-width);
+    box-shadow: 5px 0 16px rgb(0 0 0 / 8%);
+  }
+  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside {
+    width: 60px;
+  }
+  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside :is(nav a > span, aside > p, aside > div:last-child a > span:not(:first-child)) {
+    visibility: hidden;
+  }
+  .desktop-sidebar nav a > svg { flex-shrink: 0; }
+  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside > div:first-child > button:not(:first-child),
+  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside > div:first-child button > svg:last-child {
+    display: none;
+  }
+  .sidebar-resizer::after {
+    content: ''; position: absolute; inset: 0 0 0 auto; width: 2px; background: transparent;
+  }
+  .sidebar-resizer:is(:hover, :focus-visible)::after,
+  .studio-shell[data-dragging="true"] .sidebar-resizer::after { background: var(--color-teal-500); }
+  .studio-shell[data-dragging="true"] > :is(main, .desktop-sidebar) { transition: none; user-select: none; }
+}

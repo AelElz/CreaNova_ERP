@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import Script from 'next/script';
+import { headers } from 'next/headers';
 import { Providers } from '@/components/providers';
 import { themeBootScript } from '@/lib/theme';
 import './globals.css';
@@ -28,11 +29,13 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Per-request CSP nonce from src/proxy.ts — lets this one inline script run, and nothing injected.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html lang="en" className={`${inter.variable} ${amoera.variable}`} suppressHydrationWarning>
       <body>
-        <Script id="theme-boot" strategy="beforeInteractive">{themeBootScript}</Script>
+        <Script id="theme-boot" strategy="beforeInteractive" nonce={nonce}>{themeBootScript}</Script>
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -6,17 +6,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2, ChevronLeft, Circle, Clock, Columns2, Download, ExternalLink, Film, MessageSquarePlus, Pause, Play, RotateCcw, Send, Trash2,
 } from 'lucide-react';
+import { RequestChanges } from '@/components/request-changes';
 import { toast } from 'sonner';
-import { api, assetUrl } from '@/lib/api';
-import type { Asset, Comment, ReviewStatus, Submission, Version } from '@/lib/types';
+import { api, assetUrl, friendlyError } from '@/lib/api';
+import type { Asset, Comment, ReviewStatus, SubmissionDetail, Version } from '@/lib/types';
 import { brandLabel, dateLabel, duration, timeAgo, typeLabel } from '@/lib/format';
 import { useMe } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Avatar, Badge, Card, Empty, Skeleton } from '@/components/ui/misc';
+import { Avatar, Badge, Card, Empty, Skeleton, ErrorState } from '@/components/ui/misc';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
 import { Reactions } from '@/components/submission-card';
 import { useConfirm } from '@/components/confirm';
+import { tr } from '@/lib/i18n';
 
 const tc = (s: number) => duration(s) || '0:00';
 
@@ -46,7 +48,7 @@ function Review() {
   const confirm = useConfirm();
   const isAdmin = me.role === 'ADMIN';
 
-  const sub = useQuery({ queryKey: ['delivery', id], queryFn: () => api<Submission>(`/submissions/${id}`) });
+  const sub = useQuery({ queryKey: ['delivery', id], queryFn: () => api<SubmissionDetail>(`/submissions/${id}`) });
   const versions = useQuery({ queryKey: ['delivery', id, 'versions'], queryFn: () => api<Version[]>(`/submissions/${id}/versions`) });
   const comments = useQuery({ queryKey: ['comments', id], queryFn: () => api<Comment[]>(`/submissions/${id}/comments`) });
 
@@ -75,12 +77,12 @@ function Review() {
 
   const review = useMutation({
     mutationFn: (status: ReviewStatus) => api(`/submissions/${id}/review`, { method: 'PATCH', json: { status } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['delivery', id] }); qc.invalidateQueries({ queryKey: ['feed'] }); toast.success('Review saved'); },
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['delivery', id] }); qc.invalidateQueries({ queryKey: ['feed'] }); toast.success(tr('Review saved')); },
+    onError: (e) => toast.error(friendlyError(e)),
   });
 
   if (sub.isLoading) return <ReviewSkeleton />;
-  if (!s) return <Empty icon={<Film />} title="Delivery not found" text="It may have been deleted." />;
+  if (!s) return sub.isError ? <ErrorState what="delivery" error={sub.error} retry={() => sub.refetch()} /> : <Empty icon={<Film />} title={tr('Delivery not found')} text="It may have been deleted." action={<Link href="/" className="text-sm font-medium text-teal-600 hover:underline">{tr('Back to the feed')}</Link>} />;
 
   const seek = (t: number) => {
     const v = videoRef.current;
@@ -100,10 +102,16 @@ function Review() {
 
   return (
     <>
-      <title>{`${s.title} v${s.version} · Review · CreaNova Hub`}</title>
+      <title>{`${s.title} v${s.version} · ${tr('Review')} · CreaNova Hub`}</title>
       <Link href={`/projects/${s.project.slug}`} className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-teal-600 hover:underline">
         <ChevronLeft className="h-4 w-4" /> {s.project.name}
       </Link>
+
+      {s.linkedTasks?.map((task) => (
+        <Link key={task.id} href={`/tasks/${task.id}`} className="mb-4 ml-3 inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium hover:bg-hover">
+          {task.project.key ?? 'TSK'}-{task.number} · {task.title}
+        </Link>
+      ))}
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
@@ -117,31 +125,38 @@ function Review() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {versionList.length > 1 && (
-            <select value={s.id} onChange={(e) => router.push(`/deliveries/${e.target.value}`)} className="h-10 rounded-full border border-line bg-card px-4 text-sm font-medium" aria-label="Version">
+            <select value={s.id} onChange={(e) => router.push(`/deliveries/${e.target.value}`)} className="h-10 rounded-full border border-line bg-card px-4 text-sm font-medium" aria-label={tr('Version')}>
               {versionList.map((v) => <option key={v.id} value={v.id}>Version {v.version} · {dateLabel(v.createdAt)}</option>)}
             </select>
           )}
           {versionList.length > 1 && current && (
             <Button variant={compareWith ? 'primary' : 'outline'} onClick={() => setCompareWith(compareWith ? null : versionList.find((v) => v.id !== s.id)?.id ?? null)}>
-              <Columns2 className="h-4 w-4" /> {compareWith ? 'Exit compare' : 'Compare versions'}
+              <Columns2 className="h-4 w-4" /> {compareWith ? tr('Exit compare') : tr('Compare versions')}
             </Button>
           )}
           {isAdmin && (
             <>
-              <Button variant={s.reviewStatus === 'CHANGES_REQUESTED' ? 'accent' : 'outline'} onClick={() => review.mutate('CHANGES_REQUESTED')}><RotateCcw className="h-4 w-4" /> Request changes</Button>
-              <Button variant={s.reviewStatus === 'APPROVED' ? 'primary' : 'outline'} onClick={() => review.mutate('APPROVED')}><CheckCircle2 className="h-4 w-4" /> Approve</Button>
+              <RequestChanges delivery={s} trigger={(open) => <Button variant={s.reviewStatus === 'CHANGES_REQUESTED' ? 'accent' : 'outline'} onClick={open}><RotateCcw className="h-4 w-4" /> {tr('Request changes')}</Button>} />
+              <Button variant={s.reviewStatus === 'APPROVED' ? 'primary' : 'outline'} onClick={() => review.mutate('APPROVED')}><CheckCircle2 className="h-4 w-4" /> {tr('Approve')}</Button>
             </>
           )}
           {!isAdmin && (
             <Badge tone={s.reviewStatus === 'APPROVED' ? 'green' : s.reviewStatus === 'CHANGES_REQUESTED' ? 'orange' : 'gray'} className="h-8 px-3 text-sm">
-              {s.reviewStatus === 'APPROVED' ? 'Approved' : s.reviewStatus === 'CHANGES_REQUESTED' ? 'Changes requested' : 'Waiting for review'}
+              {s.reviewStatus === 'APPROVED' ? tr('Approved') : s.reviewStatus === 'CHANGES_REQUESTED' ? tr('Changes requested') : tr('Waiting for review')}
             </Badge>
           )}
         </div>
       </div>
 
+      {s.reviewStatus === 'CHANGES_REQUESTED' && s.reviewNote && (
+        <section className="mb-5 rounded-xl border border-line bg-surface px-4 py-3">
+          <h2 className="text-sm font-semibold">Changes requested by {s.reviewedBy?.name ?? 'reviewer'}</h2>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-2">{s.reviewNote}</p>
+        </section>
+      )}
+
       {compareWith && current && (
-        <Compare left={{ label: `v${s.version} (this)`, asset: current }} right={compareVideo ? { label: `v${compareVersion!.version}`, asset: compareVideo } : null}
+        <Compare left={{ label: `v${s.version} ${tr('(this)')}`, asset: current }} right={compareVideo ? { label: `v${compareVersion!.version}`, asset: compareVideo } : null}
           versions={versionList.filter((v) => v.id !== s.id)} compareWith={compareWith} onPick={setCompareWith} />
       )}
 
@@ -169,7 +184,7 @@ function Review() {
                 {/* Review timeline with comment markers */}
                 <div className="px-5 py-4">
                   <div className="flex items-center gap-3">
-                    <button onClick={() => (playing ? videoRef.current?.pause() : videoRef.current?.play())} className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-500 text-white" aria-label={playing ? 'Pause' : 'Play'}>
+                    <button onClick={() => (playing ? videoRef.current?.pause() : videoRef.current?.play())} className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-500 text-white" aria-label={playing ? tr('Pause') : tr('Play')}>
                       {playing ? <Pause className="h-4 w-4 fill-white" /> : <Play className="ml-0.5 h-4 w-4 fill-white" />}
                     </button>
                     <span className="w-24 text-sm tabular-nums text-muted">{tc(time)} / {tc(dur || current.durationSec || 0)}</span>
@@ -197,7 +212,7 @@ function Review() {
                       })}
                     </div>
                   </div>
-                  <p className="mt-2 text-xs text-muted">Orange dots are open notes, green are resolved. Click a dot to jump there.</p>
+                  <p className="mt-2 text-xs text-muted">{tr('Orange dots are open notes, green are resolved. Click a dot to jump there.')}</p>
                 </div>
               </Card>
             ) : (
@@ -217,10 +232,10 @@ function Review() {
             <Card className="p-5">
               {s.note && <p className="mb-4 whitespace-pre-line text-[15px] leading-relaxed text-ink-2">{s.note}</p>}
               <div className="flex flex-wrap gap-2">
-                {current && <a href={assetUrl.download(current.id)}><Button variant="outline" size="sm"><Download className="h-4 w-4" /> Download video</Button></a>}
-                {current?.driveUrl && <a href={current.driveUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> Open in Drive</Button></a>}
-                {s.externalUrl && <a href={s.externalUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> Open link</Button></a>}
-                {s.project.driveFolderUrl && <a href={s.project.driveFolderUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> Project Drive folder</Button></a>}
+                {current && <a href={assetUrl.download(current.id)}><Button variant="outline" size="sm"><Download className="h-4 w-4" /> {tr('Download video')}</Button></a>}
+                {current?.driveUrl && <a href={current.driveUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> {tr('Open in Drive')}</Button></a>}
+                {s.externalUrl && <a href={s.externalUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> {tr('Open link')}</Button></a>}
+                {s.project.driveFolderUrl && <a href={s.project.driveFolderUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> {tr('Project Drive folder')}</Button></a>}
               </div>
               {others.length > 0 && (
                 <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -239,15 +254,15 @@ function Review() {
           {/* Notes panel */}
           <Card className="flex max-h-[calc(100svh-120px)] flex-col xl:sticky xl:top-8">
             <div className="flex items-center justify-between border-b border-line/60 px-5 py-4">
-              <h2 className="headline text-lg">Notes <span className="text-sm font-medium text-muted">· {openCount} open</span></h2>
-              <button onClick={() => setShowResolved((v) => !v)} className="text-xs font-medium text-teal-600 hover:underline">{showResolved ? 'Hide resolved' : 'Show resolved'}</button>
+              <h2 className="headline text-lg">{tr('Notes')} <span className="text-sm font-medium text-muted">· {openCount} open</span></h2>
+              <button onClick={() => setShowResolved((v) => !v)} className="text-xs font-medium text-teal-600 hover:underline">{showResolved ? tr('Hide resolved') : tr('Show resolved')}</button>
             </div>
             <div className="flex-1 space-y-1 overflow-y-auto p-3">
               {!visible.length && (
                 <div className="px-4 py-10 text-center">
                   <MessageSquarePlus className="mx-auto mb-2 h-7 w-7 text-faint" />
-                  <p className="text-sm font-medium">No notes yet</p>
-                  <p className="mt-0.5 text-xs text-muted">Pause the video and write a note — it’s pinned to that exact moment.</p>
+                  <p className="text-sm font-medium">{tr('No notes yet')}</p>
+                  <p className="mt-0.5 text-xs text-muted">{tr('Pause the video and write a note — it’s pinned to that exact moment.')}</p>
                 </div>
               )}
               {visible.map((c) => (
@@ -291,14 +306,14 @@ function NoteRow({ c, submissionId, authorId, onSeek, confirm }: {
         </div>
         <div className="flex shrink-0 gap-0.5">
           {canResolve && (
-            <button onClick={() => resolve.mutate()} title={c.resolved ? 'Reopen' : 'Mark as done'} className={cn('rounded-full p-1.5', c.resolved ? 'text-emerald-500' : 'text-faint hover:text-emerald-500')}>
+            <button onClick={() => resolve.mutate()} title={c.resolved ? tr('Reopen') : tr('Mark as done')} className={cn('rounded-full p-1.5', c.resolved ? 'text-emerald-500' : 'text-faint hover:text-emerald-500')}>
               {c.resolved ? <CheckCircle2 className="h-[18px] w-[18px]" /> : <Circle className="h-[18px] w-[18px]" />}
             </button>
           )}
           {canDelete && (
             <button
-              onClick={async () => (await confirm({ title: 'Delete this note?', confirmLabel: 'Delete', danger: true })) && remove.mutate()}
-              title="Delete" className="rounded-full p-1.5 text-faint opacity-0 transition hover:text-red-500 group-hover:opacity-100"
+              onClick={async () => (await confirm({ title: tr('Delete this note?'), confirmLabel: tr('Delete'), danger: true })) && remove.mutate()}
+              title={tr('Delete')} className="rounded-full p-1.5 text-faint opacity-0 transition hover:text-red-500 group-hover:opacity-100"
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -324,13 +339,13 @@ function Composer({ submissionId, asset, getTime, pause }: { submissionId: strin
       qc.invalidateQueries({ queryKey: ['comments', submissionId] });
       qc.invalidateQueries({ queryKey: ['feed'] });
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(friendlyError(e)),
   });
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (body.trim()) add.mutate(); }} className="border-t border-line/60 p-3">
       {asset && (
         <button type="button" onClick={() => setPin((p) => !p)} className={cn('mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition', pin ? 'bg-orange-50 text-orange-600 dark:text-orange-300' : 'bg-surface text-muted')}>
-          <Clock className="h-3.5 w-3.5" /> {pin ? `Pinned at ${tc(at)}` : 'General note (not pinned)'}
+          <Clock className="h-3.5 w-3.5" /> {pin ? tr('Pinned at {time}', { time: tc(at) }) : tr('General note (not pinned)')}
         </button>
       )}
       <div className="flex items-end gap-2">
@@ -340,10 +355,10 @@ function Composer({ submissionId, asset, getTime, pause }: { submissionId: strin
           onFocus={() => { if (asset) { pause(); setAt(getTime()); } }}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && body.trim()) add.mutate(); }}
           rows={2}
-          placeholder={asset ? 'Pause where you want and write a note…' : 'Write a note…'}
+          placeholder={asset ? tr('Pause where you want and write a note…') : tr('Write a note…')}
           className="min-h-[44px] flex-1 resize-none rounded-2xl border border-line bg-card px-3.5 py-2.5 text-sm focus:border-teal-500 focus:outline-none"
         />
-        <button type="submit" disabled={!body.trim() || add.isPending} className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-500 text-white disabled:opacity-40" aria-label="Send note">
+        <button type="submit" disabled={!body.trim() || add.isPending} className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-500 text-white disabled:opacity-40" aria-label={tr('Send note')}>
           <Send className="h-4 w-4" />
         </button>
       </div>
@@ -370,15 +385,15 @@ function Compare({ left, right, versions, compareWith, onPick }: {
   return (
     <Card className="p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Both players are locked together — play, pause and scrub at once.</p>
-        <select value={compareWith} onChange={(e) => onPick(e.target.value)} className="h-9 rounded-full border border-line bg-card px-3 text-sm" aria-label="Compare with">
+        <p className="text-sm text-muted">{tr('Both players are locked together — play, pause and scrub at once.')}</p>
+        <select value={compareWith} onChange={(e) => onPick(e.target.value)} className="h-9 rounded-full border border-line bg-card px-3 text-sm" aria-label={tr('Compare with')}>
           {versions.map((v) => <option key={v.id} value={v.id}>Compare with v{v.version}</option>)}
         </select>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {[{ ref: a, side: left }, { ref: b, side: right }].map(({ ref, side }, i) => (
           <div key={i}>
-            <p className="mb-2 text-sm font-semibold">{side?.label ?? 'No video in that version'}</p>
+            <p className="mb-2 text-sm font-semibold">{side?.label ?? tr('No video in that version')}</p>
             <div className="overflow-hidden rounded-2xl bg-black">
               {side && (
                 <video ref={ref} src={assetUrl.content(side.asset.id)} poster={side.asset.thumbnailKey ? assetUrl.thumb(side.asset.id) : undefined} playsInline muted={i === 1} preload="metadata" className="aspect-video w-full"
@@ -391,11 +406,11 @@ function Compare({ left, right, versions, compareWith, onPick }: {
         ))}
       </div>
       <div className="mt-4 flex items-center gap-3">
-        <button onClick={toggle} className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-500 text-white" aria-label={playing ? 'Pause' : 'Play'}>
+        <button onClick={toggle} className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-500 text-white" aria-label={playing ? tr('Pause') : tr('Play')}>
           {playing ? <Pause className="h-4 w-4 fill-white" /> : <Play className="ml-0.5 h-4 w-4 fill-white" />}
         </button>
         <span className="w-24 text-sm tabular-nums text-muted">{tc(t)} / {tc(d)}</span>
-        <input type="range" min={0} max={d || 0} step={0.04} value={t} onChange={(e) => { const v = Number(e.target.value); both((el) => { el.currentTime = v; }); setT(v); }} className="flex-1 accent-teal-500" aria-label="Scrub both videos" />
+        <input type="range" min={0} max={d || 0} step={0.04} value={t} onChange={(e) => { const v = Number(e.target.value); both((el) => { el.currentTime = v; }); setT(v); }} className="flex-1 accent-teal-500" aria-label={tr('Scrub both videos')} />
       </div>
     </Card>
   );

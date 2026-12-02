@@ -61,6 +61,7 @@ enum ReviewStatus {
 }
 
 model User {
+  studioRoles StudioRole[]
   id           String    @id @default(cuid())
   email        String    @unique
   username     String    @unique // used for the personal profile / portfolio URL: /u/<username>
@@ -485,5 +486,19 @@ model TaskComment {
   authorId  String
   author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
   body      String
+  createdAt DateTime @default(now())
+}
+
+model StudioRole {
+  key String @id
+  label String @unique
+  users User[]
+}
+
+model AccessRequest {
+  subject String @id
+  email String
+  name String
+  rejected Boolean @default(false)
   createdAt DateTime @default(now())
 }

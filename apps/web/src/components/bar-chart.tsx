@@ -1,4 +1,5 @@
 /** Minimal 14-day bar chart (SVG-free, CSS bars). Today's bar uses the orange accent. */
+import { locale } from '@/lib/i18n';
 export function BarChart({ data, height = 140 }: { data: { label: string; value: number }[]; height?: number }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
@@ -21,4 +22,4 @@ export function BarChart({ data, height = 140 }: { data: { label: string; value:
   );
 }
 
-export const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', timeZone: 'UTC' });
+export const dayLabel = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', timeZone: 'UTC' });

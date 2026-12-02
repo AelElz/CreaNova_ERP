@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { Clapperboard, Copy, Link2, MessageSquareReply, MoreHorizontal, Pencil, Pin, SmilePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, friendlyError } from '@/lib/api';
 import type { ChatMessage } from '@/lib/types';
 import { timeAgo } from '@/lib/format';
 import { useMe } from '@/lib/session';
@@ -15,11 +15,12 @@ import { Menu, MenuItem, MenuSeparator } from '../ui/menu';
 import { useConfirm } from '../confirm';
 import { RichText } from './rich-text';
 import { Attachments } from './attachments';
+import { locale, tr } from '@/lib/i18n';
 
 export const QUICK = ['👍', '❤️', '😂', '🔥', '👀', '✅'];
 export const EMOJI_GRID = ['👍', '👎', '❤️', '🔥', '😂', '😮', '😢', '😡', '🎉', '👏', '🙏', '💯', '✅', '❌', '👀', '🤝', '💪', '🚀', '⭐', '🎬', '📸', '🎥', '🎨', '✂️', '🎧', '🎵', '☕', '🤔', '😎', '🥳'];
 
-const time = (d: string) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const time = (d: string) => new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 export function MessageItem({
   m, compact, onReply, onEdit, editing, inThread,
@@ -36,8 +37,8 @@ export function MessageItem({
   const [draft, setDraft] = useState(m.body);
   const mine = m.authorId === me.id;
   const react = useMutation({ mutationFn: (emoji: string) => api(`/chat/messages/${m.id}/reactions`, { method: 'POST', json: { emoji } }) });
-  const pin = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}/pin`, { method: 'POST' }), onSuccess: () => toast.success(m.pinned ? 'Unpinned' : 'Pinned to the channel') });
-  const save = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}`, { method: 'PATCH', json: { body: draft } }), onSuccess: () => onEdit?.(null), onError: (e) => toast.error((e as Error).message) });
+  const pin = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}/pin`, { method: 'POST' }), onSuccess: () => toast.success(m.pinned ? tr('Unpinned') : tr('Pinned to the channel')) });
+  const save = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}`, { method: 'PATCH', json: { body: draft } }), onSuccess: () => onEdit?.(null), onError: (e) => toast.error(friendlyError(e)) });
   const del = useMutation({ mutationFn: () => api(`/chat/messages/${m.id}`, { method: 'DELETE' }) });
 
   if (m.kind === 'SYSTEM') {
@@ -76,18 +77,18 @@ export function MessageItem({
         {!compact && (
           <p className="flex items-baseline gap-2 text-[13px]">
             <Link href={`/u/${m.author.username}`} className="font-semibold hover:underline">{m.author.name}</Link>
-            <span className="text-[11px] text-faint" title={new Date(m.createdAt).toLocaleString()}>{time(m.createdAt)}</span>
-            {m.pinned && <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-600"><Pin className="h-3 w-3" />Pinned</span>}
+            <span className="text-[11px] text-faint" title={new Date(m.createdAt).toLocaleString(locale())}>{time(m.createdAt)}</span>
+            {m.pinned && <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-600"><Pin className="h-3 w-3" />{tr('Pinned')}</span>}
           </p>
         )}
         {deleted ? (
-          <p className="text-[13px] italic text-faint">This message was deleted.</p>
+          <p className="text-[13px] italic text-faint">{tr('This message was deleted.')}</p>
         ) : editing ? (
           <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) save.mutate(); }} className="mt-1">
             <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} rows={2}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (draft.trim()) save.mutate(); } if (e.key === 'Escape') onEdit?.(null); }}
               className="w-full resize-none rounded-lg border border-teal-500 bg-card px-3 py-2 text-[14px] outline-none" />
-            <p className="text-[11px] text-muted">Enter to save · Esc to cancel</p>
+            <p className="text-[11px] text-muted">{tr('Enter to save · Esc to cancel')}</p>
           </form>
         ) : (
           <>
@@ -117,25 +118,25 @@ export function MessageItem({
       {!deleted && !editing && (
         <div className="hover-toolbar absolute -top-3 right-4 hidden items-center gap-0.5 rounded-lg border border-line bg-card p-0.5 shadow-float group-hover:flex group-focus-within:flex">
           {QUICK.slice(0, 3).map((e) => (
-            <button key={e} onClick={() => react.mutate(e)} className="flex h-7 w-7 items-center justify-center rounded-md text-[15px] hover:bg-hover" aria-label={`React ${e}`}>{e}</button>
+            <button key={e} onClick={() => react.mutate(e)} className="flex h-7 w-7 items-center justify-center rounded-md text-[15px] hover:bg-hover" aria-label={tr('React {emoji}', { emoji: e })}>{e}</button>
           ))}
           <div className="relative">
-            <button onClick={() => setPicker((p) => !p)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Add reaction"><SmilePlus className="h-4 w-4" /></button>
+            <button onClick={() => setPicker((p) => !p)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label={tr('Add reaction')}><SmilePlus className="h-4 w-4" /></button>
             {picker && (
               <div className="absolute right-0 top-8 z-20 grid w-[232px] grid-cols-6 gap-0.5 rounded-xl border border-line bg-card p-2 shadow-float" onMouseLeave={() => setPicker(false)}>
                 {EMOJI_GRID.map((e) => <button key={e} onClick={() => { react.mutate(e); setPicker(false); }} className="flex h-8 w-8 items-center justify-center rounded-md text-[17px] hover:bg-hover">{e}</button>)}
               </div>
             )}
           </div>
-          {!inThread && onReply && <button onClick={() => onReply(m)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="Reply in thread" title="Reply in thread"><MessageSquareReply className="h-4 w-4" /></button>}
-          <Menu trigger={<button className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label="More actions"><MoreHorizontal className="h-4 w-4" /></button>}>
-            <MenuItem icon={<Pin />} onSelect={() => pin.mutate()}>{m.pinned ? 'Unpin' : 'Pin to channel'}</MenuItem>
-            <MenuItem icon={<MessageSquareReply />} onSelect={() => navigator.clipboard?.writeText(`${location.origin}/chat/${m.channelId}?m=${m.id}`).then(() => toast.success('Link copied'))}>Copy link</MenuItem>
-            {mine && m.kind === 'TEXT' && m.body && <MenuItem icon={<Pencil />} onSelect={() => { setDraft(m.body); onEdit?.(m); }}>Edit</MenuItem>}
+          {!inThread && onReply && <button onClick={() => onReply(m)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label={tr('Reply in thread')} title={tr('Reply in thread')}><MessageSquareReply className="h-4 w-4" /></button>}
+          <Menu trigger={<button className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink" aria-label={tr('More actions')}><MoreHorizontal className="h-4 w-4" /></button>}>
+            <MenuItem icon={<Pin />} onSelect={() => pin.mutate()}>{m.pinned ? tr('Unpin') : tr('Pin to channel')}</MenuItem>
+            <MenuItem icon={<MessageSquareReply />} onSelect={() => navigator.clipboard?.writeText(`${location.origin}/chat/${m.channelId}?m=${m.id}`).then(() => toast.success(tr('Link copied')))}>{tr('Copy link')}</MenuItem>
+            {mine && m.kind === 'TEXT' && m.body && <MenuItem icon={<Pencil />} onSelect={() => { setDraft(m.body); onEdit?.(m); }}>{tr('Edit')}</MenuItem>}
             {(mine || me.role === 'ADMIN') && (
               <>
                 <MenuSeparator />
-                <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: 'Delete this message?', message: 'It will be removed for everyone in the conversation.', confirmLabel: 'Delete', danger: true })) && del.mutate()}>Delete</MenuItem>
+                <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: tr('Delete this message?'), message: tr('It will be removed for everyone in the conversation.'), confirmLabel: tr('Delete'), danger: true })) && del.mutate()}>{tr('Delete')}</MenuItem>
               </>
             )}
           </Menu>
@@ -143,20 +144,20 @@ export function MessageItem({
       )}
 
       {/* long-press action sheet (phones) */}
-      <Dialog open={sheet} onOpenChange={setSheet} title="Message">
+      <Dialog open={sheet} onOpenChange={setSheet} title={tr('Message')}>
         <div className="mb-4 flex justify-between gap-1">
           {EMOJI_GRID.slice(0, 7).map((e) => (
-            <button key={e} onClick={() => { react.mutate(e); setSheet(false); }} className="touch-press flex h-12 w-12 items-center justify-center rounded-full bg-surface text-[22px]" aria-label={`React ${e}`}>{e}</button>
+            <button key={e} onClick={() => { react.mutate(e); setSheet(false); }} className="touch-press flex h-12 w-12 items-center justify-center rounded-full bg-surface text-[22px]" aria-label={tr('React {emoji}', { emoji: e })}>{e}</button>
           ))}
         </div>
         <ul className="-mx-1 overflow-hidden rounded-xl border border-line">
           {[
-            !inThread && onReply ? { icon: MessageSquareReply, label: 'Reply in thread', run: () => onReply(m) } : null,
-            m.body ? { icon: Copy, label: 'Copy text', run: () => navigator.clipboard?.writeText(m.body).then(() => toast.success('Copied')) } : null,
-            { icon: Link2, label: 'Copy link', run: () => navigator.clipboard?.writeText(`${location.origin}/chat/${m.channelId}?m=${m.id}`).then(() => toast.success('Link copied')) },
-            { icon: Pin, label: m.pinned ? 'Unpin' : 'Pin to channel', run: () => pin.mutate() },
-            mine && m.kind === 'TEXT' && m.body ? { icon: Pencil, label: 'Edit', run: () => { setDraft(m.body); onEdit?.(m); } } : null,
-            mine || me.role === 'ADMIN' ? { icon: Trash2, label: 'Delete', danger: true, run: async () => (await confirm({ title: 'Delete this message?', message: 'It will be removed for everyone in the conversation.', confirmLabel: 'Delete', danger: true })) && del.mutate() } : null,
+            !inThread && onReply ? { icon: MessageSquareReply, label: tr('Reply in thread'), run: () => onReply(m) } : null,
+            m.body ? { icon: Copy, label: tr('Copy text'), run: () => navigator.clipboard?.writeText(m.body).then(() => toast.success(tr('Copied'))) } : null,
+            { icon: Link2, label: tr('Copy link'), run: () => navigator.clipboard?.writeText(`${location.origin}/chat/${m.channelId}?m=${m.id}`).then(() => toast.success(tr('Link copied'))) },
+            { icon: Pin, label: m.pinned ? tr('Unpin') : tr('Pin to channel'), run: () => pin.mutate() },
+            mine && m.kind === 'TEXT' && m.body ? { icon: Pencil, label: tr('Edit'), run: () => { setDraft(m.body); onEdit?.(m); } } : null,
+            mine || me.role === 'ADMIN' ? { icon: Trash2, label: tr('Delete'), danger: true, run: async () => (await confirm({ title: tr('Delete this message?'), message: tr('It will be removed for everyone in the conversation.'), confirmLabel: tr('Delete'), danger: true })) && del.mutate() } : null,
           ].filter(Boolean).map((a) => {
             const A = a as { icon: typeof Pin; label: string; run: () => void; danger?: boolean };
             return (
@@ -176,7 +177,7 @@ export function MessageItem({
 export function dayLabel(d: Date) {
   const today = new Date();
   const y = new Date(); y.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (d.toDateString() === today.toDateString()) return tr('Today');
+  if (d.toDateString() === y.toDateString()) return tr('Yesterday');
+  return d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
 }

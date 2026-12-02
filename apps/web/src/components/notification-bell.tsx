@@ -8,6 +8,7 @@ import type { Notification } from '@/lib/types';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Avatar } from './ui/misc';
+import { tr } from '@/lib/i18n';
 
 export const typeIcon = {
   DELIVERY_NEW: Clapperboard,
@@ -46,7 +47,7 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
     <Popover.Root>
       <Popover.Trigger asChild>
         <button
-          aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`}
+          aria-label={`${tr('Notifications')}${unread ? ` (${tr('{n} unread', { n: unread })})` : ''}`}
           className={cn('relative rounded-full p-2 transition', variant === 'sidebar' ? 'text-white/90 hover:bg-white/10' : 'text-ink hover:bg-surface')}
         >
           <Bell className="h-5 w-5" />
@@ -60,10 +61,10 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={8} className="z-50 w-[min(380px,calc(100vw-24px))] origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-hidden rounded-2xl border border-line/70 bg-card shadow-float animate-menu-in">
           <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">
-            <p className="headline text-base">Notifications</p>
+            <p className="headline text-base">{tr('Notifications')}</p>
             {unread > 0 && (
               <button onClick={(e) => { e.preventDefault(); readAll.mutate(); }} className="inline-flex items-center gap-1 text-xs font-medium text-teal-600 hover:underline">
-                <CheckCheck className="h-3.5 w-3.5" /> Mark all read
+                <CheckCheck className="h-3.5 w-3.5" /> {tr('Mark all read')}
               </button>
             )}
           </div>
@@ -71,8 +72,8 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
             {!list.data?.length ? (
               <div className="px-6 py-12 text-center">
                 <Bell className="mx-auto mb-2 h-7 w-7 text-faint" />
-                <p className="text-sm font-medium">You’re all caught up</p>
-                <p className="mt-0.5 text-xs text-muted">Reviews, comments and new deliveries show up here.</p>
+                <p className="text-sm font-medium">{tr('You’re all caught up')}</p>
+                <p className="mt-0.5 text-xs text-muted">{tr('Reviews, comments and new deliveries show up here.')}</p>
               </div>
             ) : (
               list.data.map((n) => {

@@ -2,7 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { api, ApiError, directBase } from './api';
+import { api, ApiError, directBase, friendlyError } from './api';
+import { tr } from '@/lib/i18n';
+import { CSRF_HEADER, csrfToken, isCsrfFailure } from './csrf';
 
 export type UploadTarget = { folderId?: string; submissionId?: string; label: string };
 export type UploadItem = {
@@ -33,11 +35,13 @@ const PARALLEL = 2;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** PUT one chunk; resolves with the server's byte count. */
-export function putChunk(sessionId: string, offset: number, blob: Blob, signal: AbortSignal, onProgress: (loaded: number) => void) {
+export async function putChunk(sessionId: string, offset: number, blob: Blob, signal: AbortSignal, onProgress: (loaded: number) => void) {
+  const csrf = await csrfToken();
   return new Promise<{ received: number; done: boolean }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', `${directBase()}/uploads/${sessionId}?offset=${offset}`);
     xhr.withCredentials = true;
+    xhr.setRequestHeader(CSRF_HEADER, csrf);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     xhr.upload.onprogress = (e) => onProgress(e.loaded);
     xhr.onload = () => {
@@ -45,6 +49,7 @@ export function putChunk(sessionId: string, offset: number, blob: Blob, signal: 
       try { body = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status >= 200 && xhr.status < 300) resolve(body);
       else if (xhr.status === 409 && body?.received != null) resolve({ received: body.received, done: false });
+      else if (isCsrfFailure(xhr.status, body)) reject(new ApiError(0, 'Security token refreshed — retrying'));
       else reject(new ApiError(xhr.status, body?.message ?? 'Upload failed'));
     };
     xhr.onerror = () => reject(new ApiError(0, 'Network error'));
@@ -55,7 +60,7 @@ export function putChunk(sessionId: string, offset: number, blob: Blob, signal: 
 
 export async function postJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${directBase()}${path}`, {
-    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: await csrfToken() }, body: JSON.stringify(body),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, Array.isArray(json.message) ? json.message.join(', ') : json.message ?? 'Upload failed');
@@ -115,7 +120,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
           if (err.status >= 400 && err.status < 500) throw err; // real error, not the network
           failures++;
           if (failures > 8) throw err;
-          patch(item.id, { status: 'retrying', error: 'Connection lost — retrying…' });
+          patch(item.id, { status: 'retrying', error: tr('Connection lost — retrying…') });
           await sleep(Math.min(30_000, 1000 * 2 ** failures));
           const st = await api<{ received: number }>(`/uploads/${sessionId}`).catch(() => null);
           if (st) offset = st.received;
@@ -129,8 +134,8 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       const err = e as ApiError;
       if (err.status === -1) patch(item.id, { status: 'cancelled' });
       else {
-        patch(item.id, { status: 'error', error: err.message });
-        toast.error(`“${item.file.name}” failed: ${err.message}`);
+        patch(item.id, { status: 'error', error: friendlyError(err) });
+        toast.error(tr('“{name}” failed: {reason}', { name: item.file.name, reason: friendlyError(err) }));
       }
     } finally {
       running.current.delete(item.id);
@@ -164,7 +169,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const cancel = useCallback((id: string) => {
     const item = itemsRef.current.find((i) => i.id === id);
     aborts.current.get(id)?.abort();
-    if (item?.sessionId) fetch(`${directBase()}/uploads/${item.sessionId}`, { method: 'DELETE', credentials: 'include' }).catch(() => undefined);
+    if (item?.sessionId) csrfToken().then((t) => fetch(`${directBase()}/uploads/${item.sessionId}`, { method: 'DELETE', credentials: 'include', headers: { [CSRF_HEADER]: t } })).catch(() => undefined);
     patch(id, { status: 'cancelled' });
   }, [patch]);
 

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { NotificationType, Prisma, ReviewStatus, Role, SubmissionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
@@ -60,7 +60,12 @@ export class SubmissionsService {
   async get(id: string) {
     const s = await this.prisma.submission.findUnique({ where: { id }, include: feedInclude });
     if (!s) throw new NotFoundException('Delivery not found');
-    return s;
+    const linkedTasks = await this.prisma.task.findMany({
+      where: { submissionId: id, projectId: s.projectId },
+      select: { id: true, title: true, number: true, project: { select: { key: true } } },
+      orderBy: { number: 'asc' },
+    });
+    return { ...s, linkedTasks };
   }
 
   /** Every version of the same deliverable (same project + author + title). */
@@ -79,23 +84,38 @@ export class SubmissionsService {
     const project = await this.prisma.project.findUnique({ where: { id: dto.projectId }, include: { members: { select: { userId: true } } } });
     if (!project) throw new NotFoundException('Project not found');
 
-    // Same title on the same project by the same person = a new version (v2, v3...)
-    const previous = await this.prisma.submission.findFirst({
-      where: { projectId: project.id, authorId: user.id, title: { equals: dto.title.trim(), mode: 'insensitive' } },
-      orderBy: { version: 'desc' },
-      select: { version: true },
-    });
+    const submission = await this.prisma.$transaction(async (tx) => {
+      // Same title on the same project by the same person = a new version (v2, v3...)
+      const previous = await tx.submission.findFirst({
+        where: { projectId: project.id, authorId: user.id, title: { equals: dto.title.trim(), mode: 'insensitive' } },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
 
-    const submission = await this.prisma.submission.create({
-      data: {
-        title: dto.title.trim(),
-        note: dto.note,
-        type: dto.type ?? SubmissionType.EDIT,
-        externalUrl: dto.externalUrl,
-        version: (previous?.version ?? 0) + 1,
-        authorId: user.id,
-        projectId: project.id,
-      },
+      const submission = await tx.submission.create({
+        data: {
+          title: dto.title.trim(),
+          note: dto.note,
+          type: dto.type ?? SubmissionType.EDIT,
+          externalUrl: dto.externalUrl,
+          version: (previous?.version ?? 0) + 1,
+          authorId: user.id,
+          projectId: project.id,
+        },
+      });
+      if (dto.taskId) {
+        // Compare the link seen by the editor so two open composers cannot replace each other's work.
+        const linked = await tx.task.updateMany({
+          where: {
+            id: dto.taskId, projectId: project.id, submissionId: dto.previousDeliveryId ?? null,
+            status: { notIn: ['DONE', 'CANCELED'] },
+            ...(user.role === Role.ADMIN ? {} : { OR: [{ assigneeId: user.id }, { creatorId: user.id }] }),
+          },
+          data: { submissionId: submission.id, status: 'IN_REVIEW', completedAt: null },
+        });
+        if (!linked.count) throw new ConflictException('The task changed or cannot accept this delivery. Reopen the task to check its project, assignee and latest delivery.');
+      }
+      return submission;
     });
     if (files?.length) await this.assets.createFromUploads(user, files, { projectId: project.id, submissionId: submission.id });
     await this.prisma.projectMember.createMany({ data: [{ projectId: project.id, userId: user.id }], skipDuplicates: true });
@@ -113,6 +133,7 @@ export class SubmissionsService {
       body: project.name,
       link: `/deliveries/${submission.id}`,
     });
+    if (dto.taskId) this.events.broadcast({ type: 'tasks' });
     this.events.broadcast({ type: 'feed', submissionId: submission.id });
     const channel = await this.chat.syncProjectChannel(project.id);
     if (channel) {
@@ -149,7 +170,11 @@ export class SubmissionsService {
     if (!s) throw new NotFoundException();
     if (user.role !== Role.ADMIN && s.authorId !== user.id) throw new ForbiddenException();
     await this.assets.deleteMany(s.assets);
-    await this.prisma.submission.delete({ where: { id } });
+    const [unlinked] = await this.prisma.$transaction([
+      this.prisma.task.updateMany({ where: { submissionId: id }, data: { submissionId: null } }),
+      this.prisma.submission.delete({ where: { id } }),
+    ]);
+    if (unlinked.count) this.events.broadcast({ type: 'tasks' });
     await this.activity.record(user.id, 'submission.deleted', 'submission', id, { title: s.title });
     this.events.broadcast({ type: 'feed' });
     return { ok: true };

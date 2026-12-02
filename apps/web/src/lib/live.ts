@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import type { Task } from './types';
 import { directBase } from './api';
 
 type HubEvent =
@@ -29,6 +30,10 @@ export function useLiveEvents(enabled: boolean) {
           qc.invalidateQueries({ queryKey: ['stats'] });
           qc.invalidateQueries({ queryKey: ['projects'] });
           if (e.submissionId) {
+            qc.invalidateQueries({
+              queryKey: ['tasks', 'one'],
+              predicate: (query) => (query.state.data as Task | undefined)?.submissionId === e.submissionId,
+            });
             qc.invalidateQueries({ queryKey: ['delivery', e.submissionId] });
             qc.invalidateQueries({ queryKey: ['comments', e.submissionId] });
           }

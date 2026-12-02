@@ -9,8 +9,9 @@ import { brandLabel, dateLabel, statusLabel, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Avatar, Badge, Card, Empty, GridSkeleton, PageHeader } from '@/components/ui/misc';
+import { Avatar, Badge, Card, Empty, GridSkeleton, PageHeader, ErrorState } from '@/components/ui/misc';
 import { NewProjectDialog } from '@/components/new-project-dialog';
+import { plural, tr } from '@/lib/i18n';
 
 const statusTone = { ACTIVE: 'teal', IN_REVIEW: 'orange', DELIVERED: 'green', ARCHIVED: 'gray' } as const;
 
@@ -25,25 +26,25 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <PageHeader icon={<FolderKanban />} eyebrow="(02) client work" title="Projects" subtitle="Every client job, its deliveries and where it lives in Drive."
-        actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> New project</Button>} />
+      <PageHeader icon={<FolderKanban />} eyebrow={tr('(02) client work')} title={tr('Projects')} subtitle={tr('Every client job, its deliveries and where it lives in Drive.')}
+        actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> {tr('New project')}</Button>} />
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects or clients" className="pl-10" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search projects or clients')} className="pl-10" />
         </div>
-        {[['', 'All studios'], ['CREANOVA', 'CreaNova'], ['ROLL_STUDIO', 'Roll Studio']].map(([k, l]) => (
+        {[['', tr('All studios')], ['CREANOVA', 'CreaNova'], ['ROLL_STUDIO', 'Roll Studio']].map(([k, l]) => (
           <button key={k} onClick={() => setBrand(k)} className={cn('rounded-full px-4 py-2 text-sm font-medium', brand === k ? 'bg-teal-500 text-white' : 'bg-surface text-ink-2 hover:bg-line/70')}>{l}</button>
         ))}
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 rounded-full border border-line bg-card px-3 text-sm">
-          <option value="">Open projects</option>
+          <option value="">{tr('Open projects')}</option>
           {Object.entries(statusLabel).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
 
-      {projects.isLoading ? <GridSkeleton /> : !projects.data?.length ? (
-        <Empty icon={<FolderKanban />} title="No projects found" text="Create a project so the team can deliver into it." action={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> New project</Button>} />
+      {projects.isLoading ? <GridSkeleton /> : projects.isError && !projects.data ? <ErrorState what="projects" error={projects.error} retry={() => projects.refetch()} /> : !projects.data?.length ? (
+        <Empty icon={<FolderKanban />} title={tr('No projects found')} text={tr('Create a project so the team can deliver into it.')} action={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> {tr('New project')}</Button>} />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {projects.data.map((p) => (
@@ -63,7 +64,7 @@ export default function ProjectsPage() {
                   <p className="flex items-baseline gap-2 text-xs font-medium uppercase tracking-wide text-teal-600">{brandLabel(p.brand)}{p.client && <span className="eyebrow text-[15px] normal-case tracking-normal text-ink-2">{p.client}</span>}</p>
                   <h3 className="headline mt-1 text-lg">{p.name}</h3>
                   <p className="mt-1 text-[13px] text-muted">
-                    {p._count.submissions} deliveries · {p._count.assets} files
+                    {plural(p._count.submissions, '{n} delivery', '{n} deliveries')} · {plural(p._count.assets, '{n} file', '{n} files')}
                     {p.lastDelivery && <> · {timeAgo(p.lastDelivery.createdAt)}</>}
                   </p>
                   <div className="mt-4 flex items-center justify-between">
@@ -74,7 +75,7 @@ export default function ProjectsPage() {
               </Link>
               {p.driveFolderUrl && (
                 <a href={p.driveFolderUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 border-t border-line/60 py-2.5 text-sm font-medium text-teal-600 hover:bg-teal-50">
-                  <ExternalLink className="h-4 w-4" /> Open Drive folder
+                  <ExternalLink className="h-4 w-4" /> {tr('Open Drive folder')}
                 </a>
               )}
             </Card>

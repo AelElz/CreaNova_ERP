@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
+import { getLang } from './i18n';
+import { HELP_FR } from './help-content-fr';
+import { K, type HelpArticle } from './help-kbd';
+
 import {
   BookOpen, CalendarDays, Clapperboard, FolderKanban, HelpCircle, Inbox, Keyboard, ListChecks, MessagesSquare, Rocket, ShieldCheck,
 } from 'lucide-react';
 
-export type HelpArticle = { slug: string; title: string; summary: string; icon: typeof BookOpen; sections: { h: string; body: ReactNode }[] };
+export type { HelpArticle };
 
-const K = ({ children }: { children: ReactNode }) => <kbd className="kbd">{children}</kbd>;
 
-export const HELP: HelpArticle[] = [
+
+const HELP_EN: HelpArticle[] = [
   {
     slug: 'getting-started', title: 'Getting started', icon: Rocket, summary: 'Sign in, set your password and profile, install the app.',
     sections: [
@@ -15,6 +19,7 @@ export const HELP: HelpArticle[] = [
       { h: 'Set up your profile', body: <p>Open <b>Settings</b> (click the CreaNova Hub name at the top-left) to add a photo, your job title and a short bio. Your profile at <code>/u/your-username</code> doubles as your <b>portfolio</b>: everything you deliver appears there automatically.</p> },
       { h: 'Install it like an app', body: <p>On iPhone: open the hub in Safari → Share → <b>Add to Home Screen</b>. On Android/Chrome: menu → <b>Install app</b>. On a Mac in Chrome: the install icon in the address bar.</p> },
       { h: 'Light or dark', body: <p>Workspace menu → Appearance → Light, Dark or <b>Match my device</b>.</p> },
+      { h: 'Language', body: <p>Open <b>Settings → Language</b> and pick English or Français. The choice is yours alone and is remembered on this device.</p> },
       { h: 'Forgot your password?', body: <p>On the sign-in page click <b>Forgot password?</b> and enter your e-mail — you get a link valid for 1 hour. Your manager can also set a new temporary password for you.</p> },
     ],
   },
@@ -94,3 +99,6 @@ export const HELP: HelpArticle[] = [
     ],
   },
 ];
+
+/** The guides in the reader's language (Settings → Language). */
+export const helpArticles = (): HelpArticle[] => (getLang() === 'fr' ? HELP_FR : HELP_EN);

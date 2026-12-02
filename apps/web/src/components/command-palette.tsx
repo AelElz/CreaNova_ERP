@@ -14,6 +14,7 @@ import { useMe } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { Avatar } from './ui/misc';
 import { kindIcon } from './asset-tile';
+import { tr } from '@/lib/i18n';
 
 type Row = { key: string; group: string; label: string; hint?: string; href?: string; run?: () => void; icon: React.ReactNode };
 
@@ -57,34 +58,34 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     if (term.length < 2) {
       const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
       const pages: Row[] = [
-        { key: 'a-task', group: 'Actions', label: 'Create a task', hint: 'C', run: () => shell.createTask(), icon: <ListPlus /> },
-        { key: 'a-delivery', group: 'Actions', label: 'New delivery', hint: 'D', run: () => openDelivery(), icon: <PenSquare /> },
-        { key: 'a-dm', group: 'Actions', label: 'New message', hint: 'M', run: () => shell.newMessage('dm'), icon: <MessageSquarePlus /> },
-        { key: 'a-channel', group: 'Actions', label: 'Create a channel', run: () => shell.newMessage('channel'), icon: <Hash /> },
-        { key: 'a-theme', group: 'Actions', label: isDark ? 'Switch to light mode' : 'Switch to dark mode', run: () => setPref(isDark ? 'light' : 'dark'), icon: <Moon /> },
-        { key: 'p-inbox', group: 'Go to', label: 'Inbox', hint: 'G I', href: '/inbox', icon: <Inbox /> },
-        { key: 'p-work', group: 'Go to', label: 'My work', hint: 'G M', href: '/tasks', icon: <ListChecks /> },
-        { key: 'p-chat', group: 'Go to', label: 'Chat', hint: 'G C', href: '/chat', icon: <MessagesSquare /> },
-        { key: 'p-cal', group: 'Go to', label: 'Calendar', hint: 'G K', href: '/calendar', icon: <CalendarDays /> },
-        { key: 'p-help', group: 'Go to', label: 'Help & docs', href: '/help', icon: <BookOpen /> },
-        { key: 'p-feed', group: 'Go to', label: 'Feed', hint: 'G F', href: '/', icon: <Newspaper /> },
-        { key: 'p-projects', group: 'Go to', label: 'Projects', href: '/projects', icon: <FolderKanban /> },
-        { key: 'p-library', group: 'Go to', label: 'My library', href: '/library', icon: <HardDrive /> },
-        { key: 'p-portfolio', group: 'Go to', label: 'My portfolio', href: `/u/${me.username}`, icon: <UserRound /> },
-        { key: 'p-settings', group: 'Go to', label: 'Settings', href: '/settings', icon: <Settings /> },
+        { key: 'a-task', group: tr('Actions'), label: tr('Create a task'), hint: 'C', run: () => shell.createTask(), icon: <ListPlus /> },
+        { key: 'a-delivery', group: tr('Actions'), label: tr('New delivery'), hint: 'D', run: () => openDelivery(), icon: <PenSquare /> },
+        { key: 'a-dm', group: tr('Actions'), label: tr('New message'), hint: 'M', run: () => shell.newMessage('dm'), icon: <MessageSquarePlus /> },
+        { key: 'a-channel', group: tr('Actions'), label: tr('Create a channel'), run: () => shell.newMessage('channel'), icon: <Hash /> },
+        { key: 'a-theme', group: tr('Actions'), label: isDark ? tr('Switch to light mode') : tr('Switch to dark mode'), run: () => setPref(isDark ? 'light' : 'dark'), icon: <Moon /> },
+        { key: 'p-inbox', group: tr('Go to'), label: tr('Inbox'), hint: 'G I', href: '/inbox', icon: <Inbox /> },
+        { key: 'p-work', group: tr('Go to'), label: tr('My work'), hint: 'G M', href: '/tasks', icon: <ListChecks /> },
+        { key: 'p-chat', group: tr('Go to'), label: tr('Chat'), hint: 'G C', href: '/chat', icon: <MessagesSquare /> },
+        { key: 'p-cal', group: tr('Go to'), label: tr('Calendar'), hint: 'G K', href: '/calendar', icon: <CalendarDays /> },
+        { key: 'p-help', group: tr('Go to'), label: tr('Help & docs'), href: '/help', icon: <BookOpen /> },
+        { key: 'p-feed', group: tr('Go to'), label: tr('Feed'), hint: 'G F', href: '/', icon: <Newspaper /> },
+        { key: 'p-projects', group: tr('Go to'), label: tr('Projects'), href: '/projects', icon: <FolderKanban /> },
+        { key: 'p-library', group: tr('Go to'), label: tr('My library'), href: '/library', icon: <HardDrive /> },
+        { key: 'p-portfolio', group: tr('Go to'), label: tr('My portfolio'), href: `/u/${me.username}`, icon: <UserRound /> },
+        { key: 'p-settings', group: tr('Go to'), label: tr('Settings'), href: '/settings', icon: <Settings /> },
       ];
-      if (me.role === 'ADMIN') pages.push({ key: 'p-admin', group: 'Go to', label: 'Studio dashboard', href: '/admin', icon: <LayoutDashboard /> });
+      if (me.role === 'ADMIN') pages.push({ key: 'p-admin', group: tr('Go to'), label: tr('Studio dashboard'), href: '/admin', icon: <LayoutDashboard /> });
       return pages;
     }
     const d = res.data;
     if (!d) return [];
     return [
-      ...d.projects.map((p) => ({ key: `pr-${p.id}`, group: 'Projects', label: p.name, hint: `${brandLabel(p.brand)}${p.client ? ` · ${p.client}` : ''}`, href: `/projects/${p.slug}`, icon: <FolderKanban /> })),
-      ...d.deliveries.map((s) => ({ key: `de-${s.id}`, group: 'Deliveries', label: `${s.title}${s.version > 1 ? ` v${s.version}` : ''}`, hint: `${s.author.name} · ${s.project.name} · ${timeAgo(s.createdAt)}`, href: `/deliveries/${s.id}`, icon: <Clapperboard /> })),
-      ...d.members.map((u) => ({ key: `me-${u.id}`, group: 'People', label: u.name, hint: u.jobTitle ?? `@${u.username}`, href: `/u/${u.username}`, icon: <Avatar user={u} size={22} /> })),
+      ...d.projects.map((p) => ({ key: `pr-${p.id}`, group: tr('Projects'), label: p.name, hint: `${brandLabel(p.brand)}${p.client ? ` · ${p.client}` : ''}`, href: `/projects/${p.slug}`, icon: <FolderKanban /> })),
+      ...d.deliveries.map((s) => ({ key: `de-${s.id}`, group: tr('Deliveries'), label: `${s.title}${s.version > 1 ? ` v${s.version}` : ''}`, hint: `${s.author.name} · ${s.project.name} · ${timeAgo(s.createdAt)}`, href: `/deliveries/${s.id}`, icon: <Clapperboard /> })),
+      ...d.members.map((u) => ({ key: `me-${u.id}`, group: tr('People'), label: u.name, hint: u.jobTitle ?? `@${u.username}`, href: `/u/${u.username}`, icon: <Avatar user={u} size={22} /> })),
       ...d.files.map((f) => {
         const I = kindIcon[f.kind];
-        return { key: `fi-${f.id}`, group: 'Files', label: f.name, hint: f.owner.name, href: f.submissionId ? `/deliveries/${f.submissionId}` : `/library${f.folderId ? `?folder=${f.folderId}` : ''}`, icon: <I /> };
+        return { key: `fi-${f.id}`, group: tr('Files'), label: f.name, hint: f.owner.name, href: f.submissionId ? `/deliveries/${f.submissionId}` : `/library${f.folderId ? `?folder=${f.folderId}` : ''}`, icon: <I /> };
       }),
     ];
   }, [term, res.data, me, shell, openDelivery, setPref, pref]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -104,8 +105,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px]" />
         <D.Content className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-32px)] max-w-xl -translate-x-1/2 overflow-hidden rounded-3xl border border-line/70 bg-card shadow-float animate-fade-up focus:outline-none">
-          <D.Title className="sr-only">Search</D.Title>
-          <D.Description className="sr-only">Search projects, deliveries, people and files</D.Description>
+          <D.Title className="sr-only">{tr('Search')}</D.Title>
+          <D.Description className="sr-only">{tr('Search projects, deliveries, people and files')}</D.Description>
           <div className="flex items-center gap-3 border-b border-line/60 px-5">
             <Search className="h-5 w-5 text-muted" />
             <input
@@ -117,14 +118,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
                 if (e.key === 'Enter') { e.preventDefault(); go(rows[active]); }
               }}
-              placeholder="Search projects, deliveries, people, files…"
+              placeholder={tr('Search projects, deliveries, people, files…')}
               className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint"
             />
             <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted">esc</kbd>
           </div>
           <div className="max-h-[56vh] overflow-y-auto p-2">
-            {term.length >= 2 && res.isFetching && !rows.length && <p className="px-3 py-8 text-center text-sm text-muted">Searching…</p>}
-            {term.length >= 2 && !res.isFetching && !rows.length && <p className="px-3 py-8 text-center text-sm text-muted">Nothing found for “{term}”</p>}
+            {term.length >= 2 && res.isFetching && !rows.length && <p className="px-3 py-8 text-center text-sm text-muted">{tr('Searching…')}</p>}
+            {term.length >= 2 && !res.isFetching && !rows.length && <p className="px-3 py-8 text-center text-sm text-muted">{tr('Nothing found for “{term}”', { term })}</p>}
             {rows.map((r, i) => {
               const header = r.group !== lastGroup;
               lastGroup = r.group;

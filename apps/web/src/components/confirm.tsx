@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { AlertTriangle } from 'lucide-react';
 import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
+import { tr } from '@/lib/i18n';
 
 interface ConfirmOptions {
   title: string;
@@ -44,9 +45,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       >
         {opts?.message && <div className="text-[15px] leading-relaxed text-ink-2">{opts.message}</div>}
         <div className="mt-6 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => close(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => close(false)}>{tr('Cancel')}</Button>
           <Button variant={opts?.danger ? 'danger' : 'primary'} onClick={() => close(true)} autoFocus>
-            {opts?.confirmLabel ?? 'Confirm'}
+            {opts?.confirmLabel ?? tr('Confirm')}
           </Button>
         </div>
       </Dialog>

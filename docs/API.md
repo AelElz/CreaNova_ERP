@@ -21,6 +21,8 @@ All routes need the session cookie (`cnh_session`) unless marked *public*. In th
 `GET /submissions?cursor&projectId&authorId&type&review`, `GET /submissions/:id`, `GET /submissions/:id/versions`, `POST /submissions` (JSON with `fileCount`, then `/uploads`), `PATCH /submissions/:id/review` (admin), `DELETE /submissions/:id`,
 `GET|POST /submissions/:id/comments` (`{ body, assetId?, timecodeSec? }`), `PATCH|DELETE /submissions/:id/comments/:cid`, `POST /submissions/:id/reactions`.
 
+When posting from an open task, include `taskId` and, when replacing its linked delivery, `previousDeliveryId`. The project must match. The task creator, assignee, or an admin can post. The API links the new delivery and moves the task to `IN_REVIEW` atomically. A stale link or ineligible task returns HTTP 409. Delivery detail includes `linkedTasks` for navigation back to the current task. Review changes accept an optional `note` (up to 2,000 characters). Task completion is a separate decision.
+
 ## Files
 `POST /uploads` `{ name, size, mimeType, folderId?, submissionId?, origin? }` → `{ id, chunkSize }` ·
 `PUT /uploads/:id?offset=N` (octet-stream chunk) · `GET /uploads/:id` (resume) · `DELETE /uploads/:id`.

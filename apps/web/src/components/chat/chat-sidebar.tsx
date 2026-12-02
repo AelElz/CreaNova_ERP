@@ -9,8 +9,9 @@ import type { ChannelList, ChannelSummary } from '@/lib/types';
 import { useMe } from '@/lib/session';
 import { useSocketCtx } from '@/lib/socket';
 import { cn } from '@/lib/utils';
-import { Avatar, Skeleton } from '../ui/misc';
+import { Avatar, Skeleton, ErrorState } from '../ui/misc';
 import { useShell } from '../shell-context';
+import { tr } from '@/lib/i18n';
 
 export function channelIcon(c: Pick<ChannelSummary, 'type'>) {
   return c.type === 'PRIVATE' ? Lock : c.type === 'PROJECT' ? Clapperboard : Hash;
@@ -39,34 +40,35 @@ export function ChatSidebar({ className }: { className?: string }) {
   const starred = all.filter((c) => c.starred);
   const rest = all.filter((c) => !c.starred);
   const sections = [
-    { key: 'starred' as const, title: 'Starred', items: starred },
-    { key: 'channels' as const, title: 'Channels', items: rest.filter((c) => c.type === 'PUBLIC' || c.type === 'PRIVATE'), add: () => newMessage('channel') },
-    { key: 'projects' as const, title: 'Project chats', items: rest.filter((c) => c.type === 'PROJECT') },
-    { key: 'dms' as const, title: 'Direct messages', items: rest.filter((c) => c.type === 'DIRECT'), add: () => newMessage('dm') },
+    { key: 'starred' as const, title: tr('Starred'), items: starred },
+    { key: 'channels' as const, title: tr('Channels'), items: rest.filter((c) => c.type === 'PUBLIC' || c.type === 'PRIVATE'), add: () => newMessage('channel') },
+    { key: 'projects' as const, title: tr('Project chats'), items: rest.filter((c) => c.type === 'PROJECT') },
+    { key: 'dms' as const, title: tr('Direct messages'), items: rest.filter((c) => c.type === 'DIRECT'), add: () => newMessage('dm') },
   ];
 
   return (
     <aside className={cn('flex h-full w-full flex-col border-r border-line bg-canvas md:w-[260px]', className)}>
       <div className="flex h-12 items-center justify-between border-b border-line px-3 max-md:hidden">
-        <h1 className="headline text-[15px]">Chat</h1>
-        <button onClick={() => newMessage('dm')} className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label="New message (M)" title="New message  M"><Plus className="h-4 w-4" /></button>
+        <h1 className="headline text-[15px]">{tr('Chat')}</h1>
+        <button onClick={() => newMessage('dm')} className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label={tr('New message (M)')} title={tr('New message  M')}><Plus className="h-4 w-4" /></button>
       </div>
       <div className="p-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a conversation" aria-label="Find a conversation"
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('Find a conversation')} aria-label={tr('Find a conversation')}
             className="h-8 w-full rounded-lg border border-line bg-surface pl-8 pr-2 text-[13px] outline-none placeholder:text-faint focus:border-teal-500 max-md:h-10" />
         </div>
       </div>
       <nav className="flex-1 overflow-y-auto px-2 pb-4">
         {list.isLoading && <div className="space-y-2 p-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-6" />)}</div>}
+        {list.isError && !list.data && <ErrorState inline what={'channels'} error={list.error} retry={() => list.refetch()} className="m-2" />}
         {sections.map((s) => (s.items.length || s.add) && (s.key !== 'starred' || s.items.length) ? (
           <div key={s.key} className="mt-2">
             <div className="group flex items-center gap-1 px-1.5 py-1">
               <button onClick={() => setOpen((o) => ({ ...o, [s.key]: !o[s.key] }))} className="flex flex-1 items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint hover:text-muted">
                 <ChevronDown className={cn('h-3 w-3 transition-transform', !open[s.key] && '-rotate-90')} />{s.title}
               </button>
-              {s.add && <button onClick={s.add} className="rounded p-1 text-faint opacity-0 hover:bg-hover hover:text-ink group-hover:opacity-100 max-md:opacity-100" aria-label={`Add to ${s.title}`}><Plus className="h-3.5 w-3.5" /></button>}
+              {s.add && <button onClick={s.add} className="rounded p-1 text-faint opacity-0 hover:bg-hover hover:text-ink group-hover:opacity-100 max-md:opacity-100" aria-label={tr('Add to {title}', { title: s.title })}><Plus className="h-3.5 w-3.5" /></button>}
             </div>
             {open[s.key] && s.items.map((c) => <Row key={c.id} c={c} active={c.id === id} meId={me.id} online={presence} />)}
           </div>
@@ -79,7 +81,7 @@ export function ChatSidebar({ className }: { className?: string }) {
             {open.browse && list.data.browse.map((b) => (
               <div key={b.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-muted">
                 <Hash className="h-3.5 w-3.5" /><span className="flex-1 truncate">{b.name}</span>
-                <button onClick={() => join.mutate(b.id)} className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover">Join</button>
+                <button onClick={() => join.mutate(b.id)} className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover">{tr('Join')}</button>
               </div>
             ))}
           </div>

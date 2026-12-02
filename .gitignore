@@ -11,3 +11,9 @@ coverage
 *.tsbuildinfo
 backups/
 .next-build
+
+# Deployment secrets and certificates
+.env.production
+infra/nginx/certs/*
+!infra/nginx/certs/README.md
+.env.docker

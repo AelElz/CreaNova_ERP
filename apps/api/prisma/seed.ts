@@ -2,9 +2,12 @@
 import 'dotenv/config';
 import { PrismaClient, Role, Brand } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { FieldCrypto } from '../src/security/field-crypto';
 
 const prisma = new PrismaClient();
-const hash = (p: string) => argon2.hash(p, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+const fieldCrypto = FieldCrypto.fromEnv();
+// Same as PasswordService: argon2id hash, then sealed with AES-256-GCM.
+const hash = async (p: string) => fieldCrypto.encrypt(await argon2.hash(p, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 }), 'user.passwordHash');
 
 async function upsertUser(data: { email: string; username: string; name: string; role: Role; jobTitle: string; brand: Brand; password: string }) {
   const existing = await prisma.user.findUnique({ where: { email: data.email } });

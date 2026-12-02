@@ -8,7 +8,7 @@ import {
   ChevronRight, Download, ExternalLink, Eye, Folder as FolderIcon, FolderPlus, HardDrive, LayoutGrid, List, MoreHorizontal, Pencil, Search, ShieldCheck, Trash2, UploadCloud,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, assetUrl } from '@/lib/api';
+import { api, assetUrl, friendlyError } from '@/lib/api';
 import { useUploads } from '@/lib/uploads';
 import { useConfirm } from '@/components/confirm';
 import type { Asset, Folder, LibraryView } from '@/lib/types';
@@ -19,10 +19,11 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input } from '@/components/ui/input';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/menu';
-import { Card, Empty, GridSkeleton, PageHeader, Spinner } from '@/components/ui/misc';
+import { Card, Empty, GridSkeleton, PageHeader, Spinner, ErrorState } from '@/components/ui/misc';
 import { AssetThumb, AssetViewer, kindIcon } from '@/components/asset-tile';
 import { DataTable } from '@/components/data-table';
 import { Dropzone } from '@/components/dropzone';
+import { plural, tr } from '@/lib/i18n';
 
 export default function LibraryPage() {
   return <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}><Library /></Suspense>;
@@ -52,37 +53,37 @@ function Library() {
 
   const delFolder = useMutation({
     mutationFn: (f: Folder) => api<{ deletedFiles: number }>(`/library/folders/${f.id}`, { method: 'DELETE' }),
-    onSuccess: (r) => { refresh(); toast.success(`Folder deleted (${r.deletedFiles} files)`); },
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: (r) => { refresh(); toast.success(plural(r.deletedFiles, 'Folder deleted ({n} file)', 'Folder deleted ({n} files)')); },
+    onError: (e) => toast.error(friendlyError(e)),
   });
   const delAsset = useMutation({
     mutationFn: (a: Asset) => api(`/library/assets/${a.id}`, { method: 'DELETE' }),
-    onSuccess: () => { refresh(); toast.success('File deleted'); },
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: () => { refresh(); toast.success(tr('File deleted')); },
+    onError: (e) => toast.error(friendlyError(e)),
   });
 
   const assetMenu = (a: Asset) => (
-    <Menu trigger={<button onClick={(e) => e.stopPropagation()} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label="File actions"><MoreHorizontal className="h-4 w-4" /></button>}>
-      <MenuItem icon={<Eye />} onSelect={() => setViewing(a)}>Open</MenuItem>
-      <MenuItem icon={<Download />} onSelect={() => (window.location.href = assetUrl.download(a.id))}>Download</MenuItem>
-      {a.driveUrl && <MenuItem icon={<ExternalLink />} onSelect={() => window.open(a.driveUrl!, '_blank')}>Open in Drive</MenuItem>}
+    <Menu trigger={<button onClick={(e) => e.stopPropagation()} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label={tr('File actions')}><MoreHorizontal className="h-4 w-4" /></button>}>
+      <MenuItem icon={<Eye />} onSelect={() => setViewing(a)}>{tr('Open')}</MenuItem>
+      <MenuItem icon={<Download />} onSelect={() => (window.location.href = assetUrl.download(a.id))}>{tr('Download')}</MenuItem>
+      {a.driveUrl && <MenuItem icon={<ExternalLink />} onSelect={() => window.open(a.driveUrl!, '_blank')}>{tr('Open in Drive')}</MenuItem>}
       {!readOnly && <>
         <MenuSeparator />
-        <MenuItem icon={<Pencil />} onSelect={() => setRename({ kind: 'asset', id: a.id, name: a.name })}>Rename</MenuItem>
-        <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: 'Delete this file?', message: <>“{a.name}” will be deleted{a.driveUrl ? ' and moved to the Drive trash' : ''}. This can’t be undone from the hub.</>, confirmLabel: 'Delete', danger: true })) && delAsset.mutate(a)}>Delete</MenuItem>
+        <MenuItem icon={<Pencil />} onSelect={() => setRename({ kind: 'asset', id: a.id, name: a.name })}>{tr('Rename')}</MenuItem>
+        <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: tr('Delete this file?'), message: a.driveUrl ? tr('“{name}” will be deleted and moved to the Drive trash. This can’t be undone from the hub.', { name: a.name }) : tr('“{name}” will be deleted. This can’t be undone from the hub.', { name: a.name }), confirmLabel: tr('Delete'), danger: true })) && delAsset.mutate(a)}>{tr('Delete')}</MenuItem>
       </>}
     </Menu>
   );
 
   const columns = useMemo<ColumnDef<Asset, any>[]>(() => [
-    { accessorKey: 'name', header: 'Name', cell: ({ row }) => {
+    { accessorKey: 'name', header: tr('Name'), cell: ({ row }) => {
       const I = kindIcon[row.original.kind];
       return <span className="flex max-w-[380px] items-center gap-2.5 font-medium"><I className="h-4 w-4 shrink-0 text-teal-600" /><span className="truncate">{row.original.name}</span></span>;
     } },
-    { accessorKey: 'kind', header: 'Type', cell: ({ getValue }) => <span className="capitalize text-muted">{String(getValue()).toLowerCase()}</span> },
-    { accessorKey: 'size', header: 'Size', cell: ({ getValue }) => <span className="tabular-nums text-muted">{bytes(getValue())}</span> },
-    { accessorKey: 'createdAt', header: 'Uploaded', cell: ({ getValue }) => <span className="text-muted">{dateLabel(getValue())}</span> },
-    { id: 'where', header: 'Stored', cell: ({ row }) => <span className="text-muted">{row.original.driver === 'GDRIVE' ? 'Google Drive' : 'Hub storage'}</span> },
+    { accessorKey: 'kind', header: tr('Type'), cell: ({ getValue }) => <span className="capitalize text-muted">{String(getValue()).toLowerCase()}</span> },
+    { accessorKey: 'size', header: tr('Size'), cell: ({ getValue }) => <span className="tabular-nums text-muted">{bytes(getValue())}</span> },
+    { accessorKey: 'createdAt', header: tr('Uploaded'), cell: ({ getValue }) => <span className="text-muted">{dateLabel(getValue())}</span> },
+    { id: 'where', header: tr('Stored'), cell: ({ row }) => <span className="text-muted">{row.original.driver === 'GDRIVE' ? tr('Google Drive') : tr('Hub storage')}</span> },
     { id: 'actions', header: '', cell: ({ row }) => assetMenu(row.original) },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [readOnly]);
@@ -92,24 +93,24 @@ function Library() {
     <>
       <PageHeader
         icon={<HardDrive />}
-        eyebrow="(03) footage & documents"
-        tabTitle="Library"
-        title={readOnly && data ? `${data.owner.name}’s library` : 'My library'}
-        subtitle={data ? `${data.usage.files} files · ${bytes(data.usage.bytes)} — footage, photos and documents, organised in folders.` : ' '}
+        eyebrow={tr('(03) footage & documents')}
+        tabTitle={tr('Library')}
+        title={readOnly && data ? tr('{name}’s library', { name: data.owner.name }) : tr('My library')}
+        subtitle={data ? tr('{files} · {size} — footage, photos and documents, organised in folders.', { files: plural(data.usage.files, '{n} file', '{n} files'), size: bytes(data.usage.bytes) }) : ' '}
         actions={!readOnly && <>
-          <Button variant="outline" onClick={() => setNewFolder(true)}><FolderPlus className="h-4 w-4" /> New folder</Button>
-          <Button onClick={() => setUploading(true)}><UploadCloud className="h-4 w-4" /> Upload</Button>
+          <Button variant="outline" onClick={() => setNewFolder(true)}><FolderPlus className="h-4 w-4" /> {tr('New folder')}</Button>
+          <Button onClick={() => setUploading(true)}><UploadCloud className="h-4 w-4" /> {tr('Upload')}</Button>
         </>}
       />
       {readOnly && (
         <div className="mb-5 flex items-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-sm text-orange-600">
-          <ShieldCheck className="h-4 w-4" /> Admin view — you are browsing another member’s files (read-only).
+          <ShieldCheck className="h-4 w-4" /> {tr('Admin view — you are browsing another member’s files (read-only).')}
         </div>
       )}
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <nav className="flex min-w-0 flex-1 items-center gap-1 text-[15px]">
-          <Link href={href()} className={cn('rounded-lg px-2 py-1 font-semibold hover:bg-surface', !folderId && 'text-teal-700')}>Library</Link>
+          <Link href={href()} className={cn('rounded-lg px-2 py-1 font-semibold hover:bg-surface', !folderId && 'text-teal-700')}>{tr('Library')}</Link>
           {data?.breadcrumbs.map((b, i) => (
             <span key={b.id} className="flex min-w-0 items-center gap-1">
               <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
@@ -119,7 +120,7 @@ function Library() {
         </nav>
         <div className="relative w-full sm:w-64">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search all files" className="h-10 pl-10" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search all files')} className="h-10 pl-10" />
         </div>
         <div className="inline-flex rounded-full bg-surface p-1">
           {([['grid', LayoutGrid], ['list', List]] as const).map(([k, I]) => (
@@ -128,7 +129,7 @@ function Library() {
         </div>
       </div>
 
-      {lib.isLoading ? <GridSkeleton count={8} aspect="aspect-square" className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4" /> : !data ? null : (
+      {lib.isLoading ? <GridSkeleton count={8} aspect="aspect-square" className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4" /> : !data ? <ErrorState what={tr('this folder')} error={lib.error} retry={() => lib.refetch()} /> : (
         <>
           {data.folders.length > 0 && (
             <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -138,13 +139,13 @@ function Library() {
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-500"><FolderIcon className="h-5 w-5 fill-teal-500/20" /></span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{f.name}</span>
-                      <span className="block text-xs text-muted">{f._count.assets} files{f._count.children ? ` · ${f._count.children} folders` : ''}</span>
+                      <span className="block text-xs text-muted">{plural(f._count.assets, '{n} file', '{n} files')}{f._count.children ? ` · ${plural(f._count.children, '{n} folder', '{n} folders')}` : ''}</span>
                     </span>
                   </button>
                   {!readOnly && (
-                    <Menu trigger={<button className="rounded-full p-1.5 text-muted opacity-60 hover:bg-surface group-hover:opacity-100" aria-label="Folder actions"><MoreHorizontal className="h-4 w-4" /></button>}>
-                      <MenuItem icon={<Pencil />} onSelect={() => setRename({ kind: 'folder', id: f.id, name: f.name })}>Rename</MenuItem>
-                      <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: `Delete “${f.name}”?`, message: <>The folder, its {f._count.children ? `${f._count.children} sub-folder(s) and ` : ''}{f._count.assets} file(s) will be deleted. This can’t be undone.</>, confirmLabel: 'Delete folder', danger: true })) && delFolder.mutate(f)}>Delete folder</MenuItem>
+                    <Menu trigger={<button className="rounded-full p-1.5 text-muted opacity-60 hover:bg-surface group-hover:opacity-100" aria-label={tr('Folder actions')}><MoreHorizontal className="h-4 w-4" /></button>}>
+                      <MenuItem icon={<Pencil />} onSelect={() => setRename({ kind: 'folder', id: f.id, name: f.name })}>{tr('Rename')}</MenuItem>
+                      <MenuItem icon={<Trash2 />} danger onSelect={async () => (await confirm({ title: tr('Delete “{name}”?', { name: f.name }), message: tr('The folder, its {children}{files} will be deleted. This can’t be undone.', { children: f._count.children ? tr('{n} sub-folder(s) and ', { n: f._count.children }) : '', files: tr('{n} file(s)', { n: f._count.assets }) }), confirmLabel: tr('Delete folder'), danger: true })) && delFolder.mutate(f)}>{tr('Delete folder')}</MenuItem>
                     </Menu>
                   )}
                 </Card>
@@ -153,8 +154,8 @@ function Library() {
           )}
 
           {data.assets.length === 0 && data.folders.length === 0 ? (
-            <Empty icon={<UploadCloud />} title={q ? 'No files match' : 'This folder is empty'} text={readOnly ? undefined : 'Upload footage, photos or documents — or create folders to organise them.'}
-              action={!readOnly && !q && <Button onClick={() => setUploading(true)}><UploadCloud className="h-4 w-4" /> Upload files</Button>} />
+            <Empty icon={<UploadCloud />} title={q ? tr('No files match') : tr('This folder is empty')} text={readOnly ? undefined : tr('Upload footage, photos or documents — or create folders to organise them.')}
+              action={!readOnly && !q && <Button onClick={() => setUploading(true)}><UploadCloud className="h-4 w-4" /> {tr('Upload files')}</Button>} />
           ) : view === 'list' ? (
             <DataTable data={data.assets} columns={columns} onRowClick={setViewing} empty="No files in this folder" />
           ) : (
@@ -188,14 +189,14 @@ function NewFolderDialog({ open, onOpenChange, parentId, onDone }: { open: boole
   const [name, setName] = useState('');
   const create = useMutation({
     mutationFn: () => api('/library/folders', { method: 'POST', json: { name, parentId: parentId || undefined } }),
-    onSuccess: () => { onDone(); onOpenChange(false); setName(''); toast.success('Folder created'); },
-    onError: (e) => toast.error((e as Error).message),
+    onSuccess: () => { onDone(); onOpenChange(false); setName(''); toast.success(tr('Folder created')); },
+    onError: (e) => toast.error(friendlyError(e)),
   });
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="New folder" icon={<FolderPlus className="h-[18px] w-[18px]" />}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={tr('New folder')} icon={<FolderPlus className="h-[18px] w-[18px]" />}>
       <form onSubmit={(e) => { e.preventDefault(); create.mutate(); }} className="space-y-4">
-        <Field label="Folder name"><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Rushes — 08 May shoot" required /></Field>
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" loading={create.isPending}>Create</Button></div>
+        <Field label={tr('Folder name')}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('e.g. Rushes — 08 May shoot')} required /></Field>
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{tr('Cancel')}</Button><Button type="submit" loading={create.isPending}>{tr('Create')}</Button></div>
       </form>
     </Dialog>
   );
@@ -205,17 +206,17 @@ function UploadDialog({ open, onOpenChange, folderId, folderName }: { open: bool
   const [files, setFiles] = useState<File[]>([]);
   const { enqueue } = useUploads();
   function go() {
-    enqueue(files, { folderId: folderId || undefined, label: folderName ?? 'My library' });
-    toast.success(`${files.length} file${files.length > 1 ? 's' : ''} uploading — follow progress in the corner`);
+    enqueue(files, { folderId: folderId || undefined, label: folderName ?? tr('My library') });
+    toast.success(plural(files.length, '{n} file uploading — follow progress in the corner', '{n} files uploading — follow progress in the corner'));
     setFiles([]);
     onOpenChange(false);
   }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Upload files" description={`Into ${folderName ?? 'your library'} · big videos resume if the connection drops`} icon={<UploadCloud className="h-[18px] w-[18px]" />}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={tr('Upload files')} description={tr('Into {place} · big videos resume if the connection drops', { place: folderName ?? tr('your library') })} icon={<UploadCloud className="h-[18px] w-[18px]" />}>
       <div className="space-y-4">
         <Dropzone files={files} onChange={setFiles} compact />
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{tr('Cancel')}</Button>
           <Button onClick={go} disabled={!files.length}>Upload {files.length || ''}</Button>
         </div>
       </div>
@@ -228,13 +229,13 @@ function RenameDialog({ item, onClose, onDone }: { item: { kind: 'folder' | 'ass
   const save = useMutation({
     mutationFn: () => api(item!.kind === 'folder' ? `/library/folders/${item!.id}` : `/library/assets/${item!.id}`, { method: 'PATCH', json: { name } }),
     onSuccess: () => { onDone(); onClose(); },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (e) => toast.error(friendlyError(e)),
   });
   return (
-    <Dialog open={!!item} onOpenChange={(v) => !v && onClose()} title="Rename" icon={<Pencil className="h-[18px] w-[18px]" />}>
+    <Dialog open={!!item} onOpenChange={(v) => !v && onClose()} title={tr('Rename')} icon={<Pencil className="h-[18px] w-[18px]" />}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="space-y-4">
         <Input autoFocus defaultValue={item?.name} key={item?.id} onChange={(e) => setName(e.target.value)} required />
-        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={save.isPending} disabled={!name}>Save</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>{tr('Cancel')}</Button><Button type="submit" loading={save.isPending} disabled={!name}>{tr('Save')}</Button></div>
       </form>
     </Dialog>
   );

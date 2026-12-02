@@ -6,6 +6,7 @@ import { PasswordService } from './password.service';
 import { ActivityService } from '../activity/activity.service';
 import { userPublicSelect } from '../common/selects';
 import { MailService } from '../mail/mail.service';
+import { escapeHtml } from '../security/html';
 
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 
@@ -25,10 +26,12 @@ export class AuthService {
     const id = identifier.trim().toLowerCase();
     const user = await this.prisma.user.findFirst({ where: { OR: [{ email: id }, { username: id }] } });
     // Same error for unknown user / wrong password / disabled account
-    if (!user || !user.passwordHash || !user.isActive || !(await this.passwords.verify(user.passwordHash, password))) {
+    if (!user || user.googleId || !user.passwordHash || !user.isActive || !(await this.passwords.verify(user.passwordHash, password))) {
       throw new UnauthorizedException('Wrong e-mail or password');
     }
-    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    // Rows written before field encryption (or with an older key) are re-sealed now that we have the password.
+    const upgrade = this.passwords.needsUpgrade(user.passwordHash) ? { passwordHash: await this.passwords.hash(password) } : {};
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), ...upgrade } });
     await this.activity.record(user.id, 'auth.login');
     const token = await this.jwt.signAsync({ sub: user.id, role: user.role });
     const publicUser = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: userPublicSelect });
@@ -37,6 +40,7 @@ export class AuthService {
 
   async changePassword(userId: string, current: string, next: string) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (user.googleId) throw new BadRequestException('Manage your password through Google');
     if (user.passwordHash && !(await this.passwords.verify(user.passwordHash, current))) {
       throw new UnauthorizedException('Current password is wrong');
     }
@@ -48,7 +52,7 @@ export class AuthService {
   /** Always answers the same way, so nobody can probe which e-mails have an account. */
   async forgot(email: string) {
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-    if (!user || !user.isActive) return;
+    if (!user || user.googleId || !user.isActive) return;
     const token = randomBytes(32).toString('hex');
     await this.prisma.passwordResetToken.create({
       data: { tokenHash: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
@@ -58,14 +62,14 @@ export class AuthService {
       user.email,
       'Reset your CreaNova Hub password',
       `Hi ${user.name},\n\nSomeone (hopefully you) asked to reset your CreaNova Hub password.\nOpen this link within 1 hour to choose a new one:\n\n${link}\n\nIf it wasn't you, ignore this e-mail — your password stays the same.`,
-      `<p>Hi ${user.name},</p><p>Someone (hopefully you) asked to reset your CreaNova Hub password.</p><p><a href="${link}" style="background:#1f8f97;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;display:inline-block">Choose a new password</a></p><p style="color:#6e6e73">The link works for 1 hour. If it wasn't you, ignore this e-mail.</p>`,
+      `<p>Hi ${escapeHtml(user.name)},</p><p>Someone (hopefully you) asked to reset your CreaNova Hub password.</p><p><a href="${escapeHtml(link)}" style="background:#1f8f97;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;display:inline-block">Choose a new password</a></p><p style="color:#6e6e73">The link works for 1 hour. If it wasn't you, ignore this e-mail.</p>`,
     ).catch((e) => this.log.error(`Reset e-mail failed: ${(e as Error).message}`));
     await this.activity.record(user.id, 'auth.reset_requested');
   }
 
   async reset(token: string, password: string) {
-    const row = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash: sha256(token) } });
-    if (!row || row.usedAt || row.expiresAt < new Date()) throw new BadRequestException('This link is invalid or has expired. Ask for a new one.');
+    const row = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash: sha256(token) }, include: { user: { select: { googleId: true, isActive: true } } } });
+    if (!row || row.user.googleId || !row.user.isActive || row.usedAt || row.expiresAt < new Date()) throw new BadRequestException('This link is invalid or has expired. Ask for a new one.');
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: row.userId }, data: { passwordHash: await this.passwords.hash(password), mustChangePassword: false } }),
       this.prisma.passwordResetToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { FileText, Film, Image as ImageIcon, Music, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { bytes } from '@/lib/format';
+import { tr } from '@/lib/i18n';
 
 export function fileIcon(type: string) {
   if (type.startsWith('video/')) return Film;
@@ -39,8 +40,8 @@ export function Dropzone({ files, onChange, compact }: { files: File[]; onChange
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-card text-teal-500 shadow-card">
           <UploadCloud className="h-6 w-6" />
         </div>
-        <p className="text-[15px] font-semibold">Drop videos, photos or documents</p>
-        <p className="mt-0.5 text-[13px] text-muted">or click to browse — up to 50 files</p>
+        <p className="text-[15px] font-semibold">{tr('Drop videos, photos or documents')}</p>
+        <p className="mt-0.5 text-[13px] text-muted">{tr('or click to browse — up to 50 files')}</p>
         <input ref={input} type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </div>
       {files.length > 0 && (
@@ -52,7 +53,7 @@ export function Dropzone({ files, onChange, compact }: { files: File[]; onChange
                 <Icon className="h-4 w-4 shrink-0 text-teal-600" />
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
                 <span className="text-xs text-muted">{bytes(f.size)}</span>
-                <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted hover:bg-card hover:text-ink" aria-label="Remove">
+                <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted hover:bg-card hover:text-ink" aria-label={tr('Remove')}>
                   <X className="h-3.5 w-3.5" />
                 </button>
               </li>

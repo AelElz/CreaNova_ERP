@@ -3,28 +3,32 @@ import Link from 'next/link';
 import type { Activity } from '@/lib/types';
 import { timeAgo } from '@/lib/format';
 import { Avatar } from './ui/misc';
+import { plural, tr } from '@/lib/i18n';
 
 const verbs: Record<string, (m: Record<string, unknown>) => string> = {
-  'auth.login': () => 'signed in',
-  'auth.password_changed': () => 'changed their password',
-  'auth.reset_requested': () => 'asked for a password reset e-mail',
-  'auth.password_reset_done': () => 'reset their password from the e-mail link',
-  'submission.created': (m) => `delivered “${m.title}” to ${m.project}${m.files ? ` (${m.files} files)` : ''}`,
-  'submission.reviewed': (m) => `reviewed a delivery: ${String(m.status).toLowerCase().replace('_', ' ')}`,
-  'submission.deleted': (m) => `deleted the delivery “${m.title}”`,
-  'asset.uploaded': (m) => `uploaded ${m.count} file${Number(m.count) > 1 ? 's' : ''}`,
-  'asset.deleted': (m) => `deleted the file “${m.name}”`,
-  'folder.created': (m) => `created the folder “${m.name}”`,
-  'folder.deleted': (m) => `deleted the folder “${m.name}”`,
-  'project.created': (m) => `created the project “${m.name}”`,
-  'project.updated': (m) => `updated the project “${m.name}”`,
-  'comment.created': () => 'commented on a delivery',
-  'user.created': (m) => `created the account @${m.username}`,
-  'user.updated': () => 'updated a member',
-  'user.password_reset': () => 'reset a member’s password',
+  'auth.login': () => tr('signed in'),
+  'auth.password_changed': () => tr('changed their password'),
+  'auth.reset_requested': () => tr('asked for a password reset e-mail'),
+  'auth.password_reset_done': () => tr('reset their password from the e-mail link'),
+  'submission.created': (m) => `${tr('delivered “{title}” to {project}', { title: String(m.title), project: String(m.project) })}${m.files ? ` (${plural(Number(m.files), '{n} file', '{n} files')})` : ''}`,
+  'submission.reviewed': (m) => tr('reviewed a delivery: {status}', { status: tr(({ PENDING: 'Waiting for review', APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested' } as Record<string, string>)[String(m.status)] ?? String(m.status)).toLowerCase() }),
+  'submission.deleted': (m) => tr('deleted the delivery “{title}”', { title: String(m.title) }),
+  'asset.uploaded': (m) => plural(Number(m.count), 'uploaded {n} file', 'uploaded {n} files'),
+  'asset.deleted': (m) => tr('deleted the file “{name}”', { name: String(m.name) }),
+  'folder.created': (m) => tr('created the folder “{name}”', { name: String(m.name) }),
+  'folder.deleted': (m) => tr('deleted the folder “{name}”', { name: String(m.name) }),
+  'task.created': (m) => tr('created task {id} · {title}', { id: String(m.id), title: String(m.title) }),
+  'task.status': (m) => tr('moved {id} to {status}', { id: String(m.id), status: String(m.status) }),
+  'project.created': (m) => tr('created the project “{name}”', { name: String(m.name) }),
+  'project.updated': (m) => tr('updated the project “{name}”', { name: String(m.name) }),
+  'comment.created': () => tr('commented on a delivery'),
+  'user.created': (m) => tr('created the account @{username}', { username: String(m.username) }),
+  'user.updated': () => tr('updated a member'),
+  'user.password_reset': () => tr('reset a member’s password'),
 };
 
 export function ActivityList({ items }: { items: Activity[] }) {
+  if (!items.length) return <p className="py-6 text-sm text-muted">{tr('No activity to show.')}</p>;
   return (
     <ul className="divide-y divide-line/60">
       {items.map((a) => (

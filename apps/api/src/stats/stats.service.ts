@@ -17,7 +17,7 @@ export class StatsService {
 
   /** Admin dashboard: today's output per member + 14-day trend. Cached 30 s in Redis. */
   overview() {
-    return this.redis.cached('stats:overview', 30, async () => {
+    return this.redis.cached('stats:overview:v2', 30, async () => {
       const t = tz();
       const members = await this.prisma.$queryRaw<MemberRow[]>`
         WITH today AS (SELECT (now() AT TIME ZONE ${t})::date AS d)
@@ -47,11 +47,32 @@ export class StatsService {
           (SELECT count(*) FROM "Asset" a WHERE a.kind = 'VIDEO' AND (a."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${t})::date = d.day)::int AS videos
         FROM days d ORDER BY d.day`;
 
-      const [projectsActive, pendingReview, totalFiles, storage] = await Promise.all([
+      const [projectsActive, pendingReview, totalFiles, storage, reviews, deadlines] = await Promise.all([
         this.prisma.project.count({ where: { status: { in: ['ACTIVE', 'IN_REVIEW'] } } }),
         this.prisma.submission.count({ where: { reviewStatus: 'PENDING' } }),
         this.prisma.asset.count(),
         this.prisma.asset.aggregate({ _sum: { size: true } }),
+        this.prisma.submission.findMany({
+          where: { reviewStatus: 'PENDING' },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          take: 5,
+          select: {
+            id: true, title: true, version: true, createdAt: true,
+            project: { select: { name: true } }, author: { select: { name: true } },
+          },
+        }),
+        this.prisma.task.findMany({
+          where: {
+            dueDate: { not: null }, status: { notIn: ['DONE', 'CANCELED'] },
+            project: { status: { in: ['ACTIVE', 'IN_REVIEW'] } },
+          },
+          orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+          take: 5,
+          select: {
+            id: true, title: true, dueDate: true,
+            project: { select: { name: true } }, assignee: { select: { name: true } },
+          },
+        }),
       ]);
       const today = trend[trend.length - 1];
       return {
@@ -61,6 +82,9 @@ export class StatsService {
           activeMembers: members.filter((m) => m.files_today > 0 || m.submissions_today > 0).length,
           members: members.length,
         },
+        reviews,
+        deadlines,
+        timeZone: t,
         projectsActive,
         pendingReview,
         totalFiles,

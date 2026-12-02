@@ -7,6 +7,7 @@ import { useMe } from '@/lib/session';
 import type { UserMini } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Avatar } from '../ui/misc';
+import { tr } from '@/lib/i18n';
 
 export type CallParticipant = { socketId: string; id: string; name: string; username: string; avatarKey: string | null; muted?: boolean; video?: boolean };
 type Peer = { pc: RTCPeerConnection; stream: MediaStream | null; user?: Partial<UserMini> };
@@ -136,7 +137,7 @@ export function useCall(channelId: string) {
       emitState();
       return true;
     } catch {
-      toast.error('Camera access is blocked or no camera was found');
+      toast.error(tr('Camera access is blocked or no camera was found'));
       return false;
     }
   }
@@ -159,7 +160,7 @@ export function useCall(channelId: string) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      toast.error('Microphone access is blocked — allow it in the browser to join the call');
+      toast.error(tr('Microphone access is blocked — allow it in the browser to join the call'));
       return;
     }
     localRef.current = stream;
@@ -169,7 +170,7 @@ export function useCall(channelId: string) {
     refreshLocal();
     socket.emit('call:join', { channelId, video: !!camRef.current }, async (res: { ok: boolean; peers?: string[]; error?: string }) => {
       if (!res?.ok) {
-        toast.error(res?.error ?? 'Could not join the call');
+        toast.error(res?.error ?? tr('Could not join the call'));
         stopAll();
         return;
       }
@@ -291,14 +292,14 @@ export function CallStage({ call }: { call: ReturnType<typeof useCall> }) {
         <Tile stream={call.screen ?? call.local} user={me} isLocal={!call.screen} muted={call.muted} video={call.videoOn || call.sharing} />
         {tiles.map(([sid, p]) => {
           const m = meta(sid);
-          return <Tile key={sid} stream={p.stream} user={m ?? p.user ?? { name: 'Connecting…' }} muted={m?.muted} video={m?.video} />;
+          return <Tile key={sid} stream={p.stream} user={m ?? p.user ?? { name: tr('Connecting…') }} muted={m?.muted} video={m?.video} />;
         })}
       </div>
       <div className="mt-3 flex items-center justify-center gap-2">
-        <CallBtn onClick={call.toggleMute} active={!call.muted} label={call.muted ? 'Unmute' : 'Mute'}>{call.muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</CallBtn>
-        <CallBtn onClick={call.toggleVideo} active={call.videoOn} label={call.videoOn ? 'Turn camera off' : 'Turn camera on'}>{call.videoOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}</CallBtn>
-        <CallBtn onClick={call.toggleShare} active={call.sharing} label={call.sharing ? 'Stop sharing' : 'Share screen'}><MonitorUp className="h-5 w-5" /></CallBtn>
-        <button onClick={call.leave} className="flex h-11 items-center gap-2 rounded-full bg-red-600 px-5 text-[13px] font-semibold text-white hover:bg-red-700" aria-label="Leave call"><PhoneOff className="h-5 w-5" />Leave</button>
+        <CallBtn onClick={call.toggleMute} active={!call.muted} label={call.muted ? tr('Unmute') : tr('Mute')}>{call.muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</CallBtn>
+        <CallBtn onClick={call.toggleVideo} active={call.videoOn} label={call.videoOn ? tr('Turn camera off') : tr('Turn camera on')}>{call.videoOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}</CallBtn>
+        <CallBtn onClick={call.toggleShare} active={call.sharing} label={call.sharing ? tr('Stop sharing') : tr('Share screen')}><MonitorUp className="h-5 w-5" /></CallBtn>
+        <button onClick={call.leave} className="flex h-11 items-center gap-2 rounded-full bg-red-600 px-5 text-[13px] font-semibold text-white hover:bg-red-700" aria-label={tr('Leave call')}><PhoneOff className="h-5 w-5" />{tr('Leave')}</button>
       </div>
     </div>
   );

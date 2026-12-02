@@ -5,6 +5,7 @@ import { useUploads } from '@/lib/uploads';
 import { bytes } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { fileIcon } from './dropzone';
+import { plural, tr } from '@/lib/i18n';
 
 /** Google-Drive-style tray, bottom-right, visible while files upload. */
 export function UploadTray() {
@@ -22,13 +23,13 @@ export function UploadTray() {
       <div className="flex items-center gap-3 px-4 py-3">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600"><UploadCloud className="h-[18px] w-[18px]" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{active.length ? `Uploading ${active.length} file${active.length > 1 ? 's' : ''} · ${pct}%` : `${done} upload${done === 1 ? '' : 's'} complete`}</p>
-          <p className="text-xs text-muted">{bytes(sent)} of {bytes(total)}{active.length ? ' — you can keep working' : ''}</p>
+          <p className="text-sm font-semibold">{active.length ? `${plural(active.length, 'Uploading {n} file', 'Uploading {n} files')} · ${pct}%` : plural(done, '{n} upload complete', '{n} uploads complete')}</p>
+          <p className="text-xs text-muted">{tr('{a} of {b}', { a: bytes(sent), b: bytes(total) })}{active.length ? tr(' — you can keep working') : ''}</p>
         </div>
-        <button onClick={() => setOpen((o) => !o)} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label={open ? 'Collapse' : 'Expand'}>
+        <button onClick={() => setOpen((o) => !o)} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label={open ? tr('Collapse') : tr('Expand')}>
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
         </button>
-        {!active.length && <button onClick={clearFinished} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label="Close"><X className="h-4 w-4" /></button>}
+        {!active.length && <button onClick={clearFinished} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label={tr('Close')}><X className="h-4 w-4" /></button>}
       </div>
       {active.length > 0 && <div className="h-1 bg-teal-50"><div className="h-full bg-teal-500 transition-all" style={{ width: `${pct}%` }} /></div>}
       {open && (
@@ -42,7 +43,7 @@ export function UploadTray() {
                   <p className="truncate text-[13px] font-medium">{i.file.name}</p>
                   <p className={cn('truncate text-xs', i.status === 'error' ? 'text-red-500' : i.status === 'retrying' ? 'text-orange-500' : 'text-muted')}>
                     {i.status === 'retrying' && <WifiOff className="mr-1 inline h-3 w-3" />}
-                    {i.status === 'done' ? `Done · ${i.target.label}` : i.status === 'error' ? i.error : i.status === 'cancelled' ? 'Cancelled' : i.status === 'queued' ? `Waiting · ${i.target.label}` : i.error ?? `${i.progress}% · ${bytes(i.file.size)}`}
+                    {i.status === 'done' ? `${tr('Done')} · ${i.target.label}` : i.status === 'error' ? i.error : i.status === 'cancelled' ? tr('Cancelled') : i.status === 'queued' ? `${tr('Waiting')} · ${i.target.label}` : i.error ?? `${i.progress}% · ${bytes(i.file.size)}`}
                   </p>
                   {['uploading', 'retrying'].includes(i.status) && (
                     <div className="mt-1 h-1 overflow-hidden rounded-full bg-teal-50"><div className="h-full rounded-full bg-teal-500 transition-all" style={{ width: `${i.progress}%` }} /></div>
@@ -50,10 +51,10 @@ export function UploadTray() {
                 </div>
                 {i.status === 'done' && <CheckCircle2 className="h-5 w-5 text-emerald-500" />}
                 {i.status === 'error' && (
-                  <button onClick={() => retry(i.id)} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label="Retry"><RotateCw className="h-4 w-4" /></button>
+                  <button onClick={() => retry(i.id)} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label={tr('Retry')}><RotateCw className="h-4 w-4" /></button>
                 )}
                 {['queued', 'uploading', 'retrying'].includes(i.status) && (
-                  <button onClick={() => cancel(i.id)} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label="Cancel"><XCircle className="h-4 w-4" /></button>
+                  <button onClick={() => cancel(i.id)} className="rounded-full p-1.5 text-muted hover:bg-surface" aria-label={tr('Cancel')}><XCircle className="h-4 w-4" /></button>
                 )}
               </li>
             );

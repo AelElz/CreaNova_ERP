@@ -1,0 +1,88 @@
+name: CD — publish images and deploy
+
+# Runs after CI passes on main (or by hand). Images go to GitHub Container Registry,
+# then the server pulls them and restarts the stack. The "production" environment can
+# require a manual approval in GitHub → Settings → Environments.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      prefix: ${{ steps.vars.outputs.prefix }}
+      tag: ${{ steps.vars.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - id: vars
+        run: |
+          echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/creanova-hub" >> "$GITHUB_OUTPUT"
+          echo "tag=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push api / migrate / web / postgres
+        env:
+          IMAGE_PREFIX: ${{ steps.vars.outputs.prefix }}
+          IMAGE_TAG: ${{ steps.vars.outputs.tag }}
+        run: |
+          set -euo pipefail
+          docker buildx build --push -f apps/api/Dockerfile --target runtime -t "$IMAGE_PREFIX/api:$IMAGE_TAG" -t "$IMAGE_PREFIX/api:latest" .
+          docker buildx build --push -f apps/api/Dockerfile --target build   -t "$IMAGE_PREFIX/migrate:$IMAGE_TAG" -t "$IMAGE_PREFIX/migrate:latest" .
+          docker buildx build --push -f apps/web/Dockerfile                  -t "$IMAGE_PREFIX/web:$IMAGE_TAG" -t "$IMAGE_PREFIX/web:latest" .
+          docker buildx build --push infra/postgres                          -t "$IMAGE_PREFIX/postgres:$IMAGE_TAG" -t "$IMAGE_PREFIX/postgres:latest"
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    # Needs these repository secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS,
+    # DEPLOY_PATH (folder on the server with the repo checkout and .env.production), GHCR_READ_TOKEN.
+    steps:
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          GHCR_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          IMAGE_PREFIX: ${{ needs.publish.outputs.prefix }}
+          IMAGE_TAG: ${{ needs.publish.outputs.tag }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts   # pinned host key: no blind trust-on-first-use
+          ssh -i ~/.ssh/id_deploy "$USER@$HOST" \
+            "DEPLOY_PATH='$DEPLOY_PATH' IMAGE_PREFIX='$IMAGE_PREFIX' IMAGE_TAG='$IMAGE_TAG' SHA='$SHA' GHCR_TOKEN='$GHCR_TOKEN' GHCR_USER='${{ github.actor }}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          git fetch --quiet origin && git checkout --quiet "$SHA"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          export IMAGE_PREFIX IMAGE_TAG
+          c="docker compose -f docker-compose.prod.yml --env-file .env.production"
+          $c pull --quiet
+          $c up -d --no-build --wait --wait-timeout 300
+          ./infra/scripts/smoke-test.sh "https://$(grep ^SERVER_NAME= .env.production | cut -d= -f2)" "http://$(grep ^SERVER_NAME= .env.production | cut -d= -f2)"
+          docker image prune -f
+          REMOTE

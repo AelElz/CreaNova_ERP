@@ -1,3 +1,5 @@
+import { getLang, locale, tr } from './i18n';
+
 export function bytes(n: number | null | undefined) {
   const v = Number(n ?? 0);
   if (v < 1024) return `${v} B`;
@@ -20,13 +22,13 @@ export function duration(sec: number | null | undefined) {
   return h ? `${h}:${pad(m % 60)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
-const rtf = typeof Intl !== 'undefined' ? new Intl.RelativeTimeFormat('en', { numeric: 'auto' }) : null;
 
 export function timeAgo(date: string | Date | null | undefined) {
+  const rtf = typeof Intl !== 'undefined' ? new Intl.RelativeTimeFormat(getLang(), { numeric: 'auto' }) : null;
   if (!date || !rtf) return "—";
   const diff = (new Date(date).getTime() - Date.now()) / 1000;
   const abs = Math.abs(diff);
-  if (abs < 45) return "just now";
+  if (abs < 45) return tr("just now");
   const steps: [number, number, Intl.RelativeTimeFormatUnit][] = [
     [3600, 60, "minute"], [86400, 3600, "hour"], [604800, 86400, "day"], [2629800, 604800, "week"], [31557600, 2629800, "month"],
   ];
@@ -35,22 +37,25 @@ export function timeAgo(date: string | Date | null | undefined) {
 }
 
 export function dateLabel(date: string | Date) {
-  return new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(date).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export const brandLabel = (b: string) => (b === 'ROLL_STUDIO' ? 'Roll Studio' : 'CreaNova');
 
-export const typeLabel: Record<string, string> = {
+/** Labels are looked up at render time, so they follow the chosen language. */
+const translated = (labels: Record<string, string>) => new Proxy(labels, { get: (o, k: string) => (k in o ? tr(o[k]) : undefined) });
+
+export const typeLabel: Record<string, string> = translated({
   EDIT: 'Edited video',
   FOOTAGE: 'Raw footage',
   DESIGN: 'Design',
   DOCUMENT: 'Document',
   OTHER: 'Other',
-};
+});
 
-export const statusLabel: Record<string, string> = {
+export const statusLabel: Record<string, string> = translated({
   ACTIVE: 'Active',
   IN_REVIEW: 'In review',
   DELIVERED: 'Delivered',
   ARCHIVED: 'Archived',
-};
+});

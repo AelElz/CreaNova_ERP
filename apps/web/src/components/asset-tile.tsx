@@ -6,6 +6,7 @@ import { assetUrl } from '@/lib/api';
 import type { Asset } from '@/lib/types';
 import { bytes, duration } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 export const kindIcon = { VIDEO: Film, IMAGE: ImageIcon, AUDIO: Music, DOCUMENT: FileText, OTHER: FileText } as const;
 
@@ -34,7 +35,7 @@ export function AssetThumb({ asset, className, onClick, showMeta = true }: { ass
         <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">{duration(asset.durationSec)}</span>
       ) : null}
       {asset.driver === 'GDRIVE' && (
-        <span title="Saved in Google Drive" className="absolute left-2 top-2 rounded-full bg-white/90 p-1 text-teal-600 shadow-sm"><CloudUpload className="h-3 w-3" /></span>
+        <span title={tr('Saved in Google Drive')} className="absolute left-2 top-2 rounded-full bg-white/90 p-1 text-teal-600 shadow-sm"><CloudUpload className="h-3 w-3" /></span>
       )}
     </button>
   );
@@ -51,7 +52,7 @@ export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: 
             <>
               <div className="flex items-center gap-3 px-5 py-4 text-white">
                 <D.Title className="min-w-0 flex-1 truncate text-[15px] font-medium">{asset.name}</D.Title>
-                <D.Description className="sr-only">File preview</D.Description>
+                <D.Description className="sr-only">{tr('File preview')}</D.Description>
                 <span className="hidden text-sm text-white/60 sm:block">{bytes(asset.size)}</span>
                 {asset.driveUrl && (
                   <a href={asset.driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
@@ -59,9 +60,9 @@ export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: 
                   </a>
                 )}
                 <a href={assetUrl.download(asset.id)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
-                  <Download className="h-4 w-4" /> Download
+                  <Download className="h-4 w-4" /> {tr('Download')}
                 </a>
-                <D.Close className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Close"><X className="h-5 w-5" /></D.Close>
+                <D.Close className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label={tr('Close')}><X className="h-5 w-5" /></D.Close>
               </div>
               <div className="flex min-h-0 flex-1 items-center justify-center px-4 pb-6" onClick={(e) => e.target === e.currentTarget && onClose()}>
                 {asset.kind === 'VIDEO' ? (
@@ -76,9 +77,9 @@ export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: 
                 ) : (
                   <div className="rounded-3xl bg-card p-10 text-center">
                     <FileText className="mx-auto mb-3 h-10 w-10 text-teal-500" />
-                    <p className="font-medium">No preview for this file type</p>
+                    <p className="font-medium">{tr('No preview for this file type')}</p>
                     <a href={assetUrl.download(asset.id)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-teal-500 px-4 py-2 text-sm font-medium text-white">
-                      <Download className="h-4 w-4" /> Download
+                      <Download className="h-4 w-4" /> {tr('Download')}
                     </a>
                   </div>
                 )}

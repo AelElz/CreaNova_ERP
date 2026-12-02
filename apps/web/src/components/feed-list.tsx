@@ -5,7 +5,8 @@ import { Clapperboard } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Submission } from '@/lib/types';
 import { SubmissionCard } from './submission-card';
-import { Empty, FeedSkeleton, Spinner } from './ui/misc';
+import { Empty, ErrorState, FeedSkeleton, Spinner } from './ui/misc';
+import { tr } from '@/lib/i18n';
 
 /** Infinite, auto-refreshing list of deliveries. */
 export function FeedList({ params, emptyAction }: { params: Record<string, string | undefined>; emptyAction?: React.ReactNode }) {
@@ -28,7 +29,9 @@ export function FeedList({ params, emptyAction }: { params: Record<string, strin
 
   if (q.isLoading) return <FeedSkeleton />;
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
-  if (!items.length) return <Empty icon={<Clapperboard />} title="No deliveries yet" text="When someone posts an edit or footage, it shows up here." action={emptyAction} />;
+  if (q.isError && !items.length) return <ErrorState what="deliveries" error={q.error} retry={() => q.refetch()} homeLink={false} />;
+  if (!items.length && params.review === 'PENDING') return <Empty icon={<Clapperboard />} title={tr('Review queue is clear')} text={tr('New deliveries appear here when they need a review.')} />;
+  if (!items.length) return <Empty icon={<Clapperboard />} title={tr('No deliveries yet')} text={tr('When someone posts an edit or footage, it shows up here.')} action={emptyAction} />;
   return (
     <div className="space-y-5">
       {items.map((s) => <SubmissionCard key={s.id} s={s} />)}

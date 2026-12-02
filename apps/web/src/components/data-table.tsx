@@ -5,10 +5,11 @@ import {
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 /** Apple-style table on top of TanStack Table (sorting + global filter). */
 export function DataTable<T>({
-  data, columns, filter, onRowClick, empty = 'Nothing here yet', mobileCard,
+  data, columns, filter, onRowClick, empty = tr('Nothing here yet'), mobileCard,
 }: {
   data: T[];
   columns: ColumnDef<T, any>[];

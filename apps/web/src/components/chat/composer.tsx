@@ -2,7 +2,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Loader2, Mic, Paperclip, SendHorizontal, Smile, Square, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, friendlyError } from '@/lib/api';
 import type { Asset, ChatMessage, UserMini } from '@/lib/types';
 import { uploadFileChunked } from '@/lib/upload-file';
 import { useSocketCtx } from '@/lib/socket';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { Avatar } from '../ui/misc';
 import { fileIcon } from '../dropzone';
 import { EMOJI_GRID } from './message-item';
+import { tr } from '@/lib/i18n';
 
 type Pending = { key: string; file: File; progress: number; asset?: Asset; error?: string; preview?: string };
 export type ComposerHandle = { addFiles: (files: File[]) => void; focus: () => void };
@@ -59,19 +60,19 @@ export const Composer = forwardRef<ComposerHandle, {
   useImperativeHandle(ref, () => ({ addFiles, focus: () => ta.current?.focus() }));
 
   const uploading = pending.some((p) => !p.asset && !p.error);
-  const mentionList = mention ? [{ id: 'channel', username: 'channel', name: 'Everyone in this conversation', avatarKey: null, jobTitle: null, role: 'MEMBER' as const }, ...members]
+  const mentionList = mention ? [{ id: 'channel', username: 'channel', name: tr('Everyone in this conversation'), avatarKey: null, jobTitle: null, role: 'MEMBER' as const }, ...members]
     .filter((u) => (u.username + u.name).toLowerCase().includes(mention.q.toLowerCase())).slice(0, 6) : [];
 
   async function send(extra?: { attachmentIds: string[]; meta?: Record<string, unknown> }) {
     const ids = extra?.attachmentIds ?? pending.filter((p) => p.asset).map((p) => p.asset!.id);
     if (!text.trim() && !ids.length) return;
-    if (!extra && uploading) return toast('Wait for the files to finish uploading');
+    if (!extra && uploading) return toast(tr('Wait for the files to finish uploading'));
     setSending(true);
     try {
       await api<ChatMessage>(`/chat/channels/${channelId}/messages`, { method: 'POST', json: { body: extra ? '' : text, parentId, attachmentIds: ids, meta: extra?.meta } });
       if (!extra) { setText(''); setPending([]); }
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(friendlyError(e));
     } finally {
       setSending(false);
       ta.current?.focus();
@@ -117,7 +118,7 @@ export const Composer = forwardRef<ComposerHandle, {
           const asset = await uploadFileChunked(file, { origin: 'chat' });
           await send({ attachmentIds: [asset.id], meta: { voice: true, duration: dur || secs } });
         } catch (e) {
-          toast.error(`Voice note failed: ${(e as Error).message}`);
+          toast.error(tr('Voice note failed: {error}', { error: friendlyError(e) }));
         }
       };
       recorder.current = r;
@@ -125,7 +126,7 @@ export const Composer = forwardRef<ComposerHandle, {
       r.start(250);
       setRec({ start: Date.now(), elapsed: 0 });
     } catch {
-      toast.error('Microphone access is blocked — allow it in the browser to record voice notes');
+      toast.error(tr('Microphone access is blocked — allow it in the browser to record voice notes'));
     }
   }
   const startedAt = useRef(0);
@@ -140,7 +141,7 @@ export const Composer = forwardRef<ComposerHandle, {
     <div className="px-2 pb-[max(8px,env(safe-area-inset-bottom))] md:px-4 md:pb-4">
       <div className={cn('relative rounded-xl border border-line bg-card shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-teal-500/60 focus-within:ring-2 focus-within:ring-teal-500/15', disabled && 'opacity-60')}>
         {mention && mentionList.length > 0 && (
-          <ul className="absolute bottom-full left-2 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-line bg-card p-1 shadow-float" role="listbox" aria-label="Mention someone">
+          <ul className="absolute bottom-full left-2 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-line bg-card p-1 shadow-float" role="listbox" aria-label={tr('Mention someone')}>
             {mentionList.map((u, i) => (
               <li key={u.id}>
                 <button onMouseDown={(e) => { e.preventDefault(); pickMention(u); }} className={cn('flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px]', i === mention.index && 'bg-hover')}>
@@ -160,10 +161,10 @@ export const Composer = forwardRef<ComposerHandle, {
                   {p.preview ? <img src={p.preview} alt="" className="h-9 w-9 rounded object-cover" /> : <span className="flex h-9 w-9 items-center justify-center rounded bg-card text-teal-600"><I className="h-4 w-4" /></span>}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12px] font-medium">{p.file.name}</span>
-                    <span className={cn('block text-[11px]', p.error ? 'text-red-500' : 'text-muted')}>{p.error ? 'Failed' : p.asset ? bytes(p.file.size) : `${p.progress}%`}</span>
+                    <span className={cn('block text-[11px]', p.error ? 'text-red-500' : 'text-muted')}>{p.error ? tr('Failed') : p.asset ? bytes(p.file.size) : `${p.progress}%`}</span>
                   </span>
                   {!p.asset && !p.error && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-teal-500 transition-all" style={{ width: `${p.progress}%` }} />}
-                  <button onClick={() => setPending((l) => l.filter((x) => x.key !== p.key))} className="absolute right-1 top-1 rounded p-0.5 text-muted hover:bg-hover" aria-label={`Remove ${p.file.name}`}><X className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => setPending((l) => l.filter((x) => x.key !== p.key))} className="absolute right-1 top-1 rounded p-0.5 text-muted hover:bg-hover" aria-label={tr('Remove {name}', { name: p.file.name })}><X className="h-3.5 w-3.5" /></button>
                 </div>
               );
             })}
@@ -174,8 +175,8 @@ export const Composer = forwardRef<ComposerHandle, {
             <span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-red-500" /></span>
             <span className="text-[13px] font-medium tabular-nums">Recording · {Math.floor(rec.elapsed / 60)}:{String(rec.elapsed % 60).padStart(2, '0')}</span>
             <span className="flex-1" />
-            <button onClick={() => stopRec(true)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] text-muted hover:bg-hover" aria-label="Cancel recording"><Trash2 className="h-4 w-4" />Cancel</button>
-            <button onClick={() => stopRec(false)} className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500 px-3 py-1.5 text-[13px] font-medium text-white" aria-label="Stop and send voice note"><Square className="h-3.5 w-3.5 fill-white" />Send</button>
+            <button onClick={() => stopRec(true)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] text-muted hover:bg-hover" aria-label={tr('Cancel recording')}><Trash2 className="h-4 w-4" />{tr('Cancel')}</button>
+            <button onClick={() => stopRec(false)} className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500 px-3 py-1.5 text-[13px] font-medium text-white" aria-label={tr('Stop and send voice note')}><Square className="h-3.5 w-3.5 fill-white" />{tr('Send')}</button>
           </div>
         ) : (
           <textarea
@@ -205,20 +206,20 @@ export const Composer = forwardRef<ComposerHandle, {
         )}
         {!rec && (
           <div className="flex items-center gap-0.5 px-2 pb-2">
-            <button onClick={() => fileInput.current?.click()} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink max-md:h-10 max-md:w-10" aria-label="Attach files"><Paperclip className="h-4 w-4" /></button>
+            <button onClick={() => fileInput.current?.click()} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink max-md:h-10 max-md:w-10" aria-label={tr('Attach files')}><Paperclip className="h-4 w-4" /></button>
             <div className="relative">
-              <button onClick={() => setEmoji((v) => !v)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink max-md:h-10 max-md:w-10" aria-label="Insert emoji"><Smile className="h-4 w-4" /></button>
+              <button onClick={() => setEmoji((v) => !v)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink max-md:h-10 max-md:w-10" aria-label={tr('Insert emoji')}><Smile className="h-4 w-4" /></button>
               {emoji && (
                 <div className="absolute bottom-10 left-0 z-20 grid w-[232px] grid-cols-6 gap-0.5 rounded-xl border border-line bg-card p-2 shadow-float" onMouseLeave={() => setEmoji(false)}>
                   {EMOJI_GRID.map((em) => <button key={em} onClick={() => { setText((t) => t + em); setEmoji(false); ta.current?.focus(); }} className="flex h-8 w-8 items-center justify-center rounded-md text-[17px] hover:bg-hover">{em}</button>)}
                 </div>
               )}
             </div>
-            <button onClick={startRec} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink max-md:h-10 max-md:w-10" aria-label="Record a voice note" title="Record a voice note"><Mic className="h-4 w-4" /></button>
-            <span className="ml-2 hidden text-[11px] text-faint sm:block"><kbd className="kbd">Enter</kbd> send · <kbd className="kbd">Shift</kbd>+<kbd className="kbd">Enter</kbd> new line · <kbd className="kbd">@</kbd> mention</span>
+            <button onClick={startRec} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink max-md:h-10 max-md:w-10" aria-label={tr('Record a voice note')} title={tr('Record a voice note')}><Mic className="h-4 w-4" /></button>
+            <span className="ml-2 hidden text-[11px] text-faint sm:block"><kbd className="kbd">{tr('Enter')}</kbd> {tr('send')} · <kbd className="kbd">{tr('Shift')}</kbd>+<kbd className="kbd">{tr('Enter')}</kbd> {tr('new line')} · <kbd className="kbd">@</kbd> {tr('mention')}</span>
             <span className="flex-1" />
             <button onClick={() => send()} disabled={sending || uploading || (!text.trim() && !pending.some((p) => p.asset))}
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500 text-white transition disabled:bg-surface disabled:text-faint max-md:h-10 max-md:w-10" aria-label="Send message">
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500 text-white transition disabled:bg-surface disabled:text-faint max-md:h-10 max-md:w-10" aria-label={tr('Send message')}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
             </button>
           </div>

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Clapperboard, Download, Inbox, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, Newspaper, Plus, Share, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog } from './ui/dialog';
+import { tr } from '@/lib/i18n';
 
 type Tab = { href: string; label: string; icon: typeof Newspaper; badge?: number };
 
@@ -13,12 +14,12 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
   const pathname = usePathname();
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/'));
   const left: Tab[] = [
-    { href: '/', label: 'Feed', icon: Newspaper },
-    { href: '/chat', label: 'Chat', icon: MessagesSquare, badge: chatUnread },
+    { href: '/', label: tr('Feed'), icon: Newspaper },
+    { href: '/chat', label: tr('Chat'), icon: MessagesSquare, badge: chatUnread },
   ];
   const right: Tab[] = [
-    { href: '/tasks', label: 'My work', icon: ListChecks, badge: myOpen },
-    { href: '/inbox', label: 'Inbox', icon: Inbox, badge: inboxUnread },
+    { href: '/tasks', label: tr('My work'), icon: ListChecks, badge: myOpen },
+    { href: '/inbox', label: tr('Inbox'), icon: Inbox, badge: inboxUnread },
   ];
   const item = (t: Tab) => {
     const active = isActive(t.href);
@@ -38,11 +39,11 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
     );
   };
   return (
-    <nav aria-label="Main" className="glass-bar fixed inset-x-0 bottom-0 z-30 safe-bottom lg:hidden">
+    <nav aria-label={tr('Main')} className="glass-bar fixed inset-x-0 bottom-0 z-30 safe-bottom lg:hidden">
       <div className="mx-auto flex max-w-lg items-stretch px-1">
         {left.map(item)}
         <div className="flex flex-1 items-center justify-center">
-          <button onClick={onCreate} aria-label="Create" className="touch-press flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-lg shadow-orange-500/30 transition active:scale-95">
+          <button onClick={onCreate} aria-label={tr('Create')} className="touch-press flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-lg shadow-orange-500/30 transition active:scale-95">
             <Plus className="h-6 w-6" strokeWidth={2.4} />
           </button>
         </div>
@@ -58,13 +59,13 @@ export function CreateSheet({ open, onOpenChange, actions }: {
   actions: { delivery: () => void; task: () => void; message: () => void; upload: () => void };
 }) {
   const items = [
-    { label: 'New delivery', hint: 'Post an edit, footage or design', icon: Clapperboard, run: actions.delivery, accent: true },
-    { label: 'New task', hint: 'Plan who does what, by when', icon: ListPlus, run: actions.task },
-    { label: 'New message', hint: 'Direct message or group', icon: MessageSquarePlus, run: actions.message },
-    { label: 'Upload to my library', hint: 'Rushes, photos, documents', icon: UploadCloud, run: actions.upload },
+    { label: tr('New delivery'), hint: tr('Post an edit, footage or design'), icon: Clapperboard, run: actions.delivery, accent: true },
+    { label: tr('New task'), hint: tr('Plan who does what, by when'), icon: ListPlus, run: actions.task },
+    { label: tr('New message'), hint: tr('Direct message or group'), icon: MessageSquarePlus, run: actions.message },
+    { label: tr('Upload to my library'), hint: tr('Rushes, photos, documents'), icon: UploadCloud, run: actions.upload },
   ];
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Create" icon={<Plus className="h-[18px] w-[18px]" />}>
+    <Dialog open={open} onOpenChange={onOpenChange} title={tr('Create')} icon={<Plus className="h-[18px] w-[18px]" />}>
       <ul className="-mx-1 space-y-1">
         {items.map((it) => (
           <li key={it.label}>
@@ -103,13 +104,13 @@ export function InstallBanner() {
     <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-float animate-fade-up lg:hidden">
       <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold">Install CreaNova Hub</p>
-        <p className="text-[12px] text-muted">{ios ? <>Tap <Share className="inline h-3.5 w-3.5" /> then “Add to Home Screen”</> : 'Open it like an app, full screen'}</p>
+        <p className="text-[14px] font-semibold">{tr('Install CreaNova Hub')}</p>
+        <p className="text-[12px] text-muted">{ios ? <>{tr('Tap')} <Share className="inline h-3.5 w-3.5" /> {tr('then “Add to Home Screen”')}</> : tr('Open it like an app, full screen')}</p>
       </div>
       {!ios && prompt && (
-        <button onClick={async () => { prompt.prompt(); await prompt.userChoice.catch(() => null); close(); }} className="flex h-10 items-center gap-1.5 rounded-xl bg-teal-500 px-3 text-[13px] font-semibold text-white"><Download className="h-4 w-4" />Install</button>
+        <button onClick={async () => { prompt.prompt(); await prompt.userChoice.catch(() => null); close(); }} className="flex h-10 items-center gap-1.5 rounded-xl bg-teal-500 px-3 text-[13px] font-semibold text-white"><Download className="h-4 w-4" />{tr('Install')}</button>
       )}
-      <button onClick={close} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-hover" aria-label="Dismiss"><X className="h-4 w-4" /></button>
+      <button onClick={close} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-hover" aria-label={tr('Dismiss')}><X className="h-4 w-4" /></button>
     </div>
   );
 }

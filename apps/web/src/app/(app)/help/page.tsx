@@ -2,18 +2,20 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, Search } from 'lucide-react';
-import { HELP } from '@/lib/help-content';
+import { helpArticles } from '@/lib/help-content';
 import { PageHeader } from '@/components/ui/misc';
+import { tr } from '@/lib/i18n';
 
 export default function HelpHome() {
   const [q, setQ] = useState('');
+  const HELP = helpArticles();
   const items = HELP.filter((a) => (a.title + a.summary).toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <PageHeader icon={<BookOpen />} eyebrow="documentation" title="Help & docs" subtitle="Guides for everything in CreaNova Hub. Press ? for keyboard shortcuts." />
+      <PageHeader icon={<BookOpen />} eyebrow={tr('documentation')} title={tr('Help & docs')} subtitle={tr('Guides for everything in CreaNova Hub. Press ? for keyboard shortcuts.')} />
       <div className="relative mb-6 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the guides" aria-label="Search the guides" className="h-10 w-full rounded-lg border border-line bg-card pl-9 pr-3 text-[14px] outline-none focus:border-teal-500" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search the guides')} aria-label={tr('Search the guides')} className="h-10 w-full rounded-lg border border-line bg-card pl-9 pr-3 text-[14px] outline-none focus:border-teal-500" />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((a) => (

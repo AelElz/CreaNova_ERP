@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { assetUrl } from '@/lib/api';
+import { AlertTriangle, CloudOff, RotateCw, SearchX } from 'lucide-react';
+import { ApiError, assetUrl, friendlyError } from '@/lib/api';
 import type { UserMini } from '@/lib/types';
+import { tr } from '@/lib/i18n';
 
 export function Avatar({ user, size = 36, className }: { user: Pick<UserMini, 'id' | 'name' | 'avatarKey'>; size?: number; className?: string }) {
   const src = assetUrl.avatar(user.id, user.avatarKey);
@@ -71,6 +73,36 @@ export function Empty({ icon, title, text, action }: { icon: ReactNode; title: s
       <p className="headline text-lg">{title}</p>
       {text && <p className="mt-1 max-w-sm text-sm text-muted">{text}</p>}
       {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * The one pattern for "this couldn't load". Never fall through to an empty or not-found state on
+ * error — that tells people the data is gone when it's only the request that failed.
+ * `inline` is the compact version for sidebars, panels and "refresh failed, showing older data".
+ */
+export function ErrorState({ what, error, retry, inline, homeLink = true, className }: { what: string; error?: unknown; retry?: () => void; inline?: boolean; homeLink?: boolean; className?: string }) {
+  const message = friendlyError(error);
+  const notFound = error instanceof ApiError && error.status === 404;
+  if (inline) {
+    return (
+      <div role="alert" className={cn('flex items-start gap-2.5 rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2.5 text-[13px] text-orange-800 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200', className)}>
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <p className="min-w-0 flex-1"><span className="font-semibold">{tr('Couldn’t load {what}.', { what: tr(what) })}</span> {message}</p>
+        {retry && <button onClick={retry} className="inline-flex shrink-0 items-center gap-1 font-semibold underline-offset-2 hover:underline"><RotateCw className="h-3.5 w-3.5" />{tr('Retry')}</button>}
+      </div>
+    );
+  }
+  return (
+    <div role="alert" className={cn('flex flex-col items-center justify-center rounded-3xl border border-dashed border-line bg-surface/50 px-6 py-16 text-center', className)}>
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-card text-orange-500 shadow-card">{notFound ? <SearchX className="h-7 w-7" /> : <CloudOff className="h-7 w-7" />}</div>
+      <p className="headline text-lg">{notFound ? tr('This {what} isn’t here', { what: tr(what) }) : tr('Couldn’t load {what}', { what: tr(what) })}</p>
+      <p className="mt-1 max-w-sm text-sm text-muted">{message}</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        {retry && !notFound && <button onClick={retry} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal-500 px-4 text-[13px] font-medium text-white transition hover:bg-teal-600"><RotateCw className="h-3.5 w-3.5" />{tr('Try again')}</button>}
+        {homeLink && <a href="/" className="inline-flex h-9 items-center rounded-full bg-card px-4 text-[13px] font-medium text-ink-2 ring-1 ring-line transition hover:bg-hover">{tr('Back to the feed')}</a>}
+      </div>
     </div>
   );
 }

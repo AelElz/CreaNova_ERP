@@ -7,9 +7,10 @@ import { api } from '@/lib/api';
 import type { Notification } from '@/lib/types';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { Avatar, Empty, PageHeader, Skeleton } from '@/components/ui/misc';
+import { Avatar, Empty, PageHeader, Skeleton, ErrorState } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
 import { typeIcon } from '@/components/notification-bell';
+import { locale, tr } from '@/lib/i18n';
 
 const filters = [
   { key: 'all', label: 'All' },
@@ -40,17 +41,18 @@ export default function InboxPage() {
 
   return (
     <>
-      <PageHeader icon={<Inbox />} title="Inbox" subtitle="Reviews, mentions, messages and task updates — everything that needs you."
-        actions={<Button variant="outline" onClick={() => readAll.mutate()}><CheckCheck className="h-4 w-4" />Mark all read</Button>} />
+      <PageHeader icon={<Inbox />} title={tr('Inbox')} subtitle={tr('Reviews, mentions, messages and task updates — everything that needs you.')}
+        actions={<Button variant="outline" onClick={() => readAll.mutate()}><CheckCheck className="h-4 w-4" />{tr('Mark all read')}</Button>} />
       <div className="mb-4 flex flex-wrap gap-1">
         {filters.map((x) => (
           <button key={x.key} onClick={() => setFilter(x.key)} className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium max-md:py-2', filter === x.key ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300' : 'text-muted hover:bg-hover hover:text-ink')}>
-            {x.label}{x.key === 'unread' && list.data ? ` · ${list.data.filter((n) => !n.readAt).length}` : ''}
+            {tr(x.label)}{x.key === 'unread' && list.data ? ` · ${list.data.filter((n) => !n.readAt).length}` : ''}
           </button>
         ))}
       </div>
       {list.isLoading ? <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
-        : !items.length ? <Empty icon={<Inbox />} title="Inbox zero" text="You’re all caught up. New reviews, mentions and assignments will land here." />
+        : list.isError && !list.data ? <ErrorState what="your inbox" error={list.error} retry={() => list.refetch()} />
+        : !items.length ? <Empty icon={<Inbox />} title={tr('Inbox zero')} text={tr('You’re all caught up. New reviews, mentions and assignments will land here.')} />
         : (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <ul className="overflow-hidden rounded-xl border border-line">
@@ -69,7 +71,7 @@ export default function InboxPage() {
                         {n.body && <span className="block truncate text-[12px] text-muted">{n.body}</span>}
                       </span>
                       <span className="shrink-0 text-[11px] text-faint">{timeAgo(n.createdAt)}</span>
-                      {!n.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" aria-label="Unread" />}
+                      {!n.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" aria-label={tr('Not read yet')} />}
                     </button>
                   </li>
                 );
@@ -78,12 +80,12 @@ export default function InboxPage() {
             <div className="hidden rounded-xl border border-line p-6 lg:block lg:sticky lg:top-6 lg:self-start">
               {current ? (
                 <>
-                  <div className="mb-4 flex items-center gap-3">{current.actor && <Avatar user={current.actor} size={40} />}<div><p className="text-[13px] font-semibold">{current.actor?.name ?? 'CreaNova Hub'}</p><p className="text-[12px] text-muted">{new Date(current.createdAt).toLocaleString()}</p></div></div>
+                  <div className="mb-4 flex items-center gap-3">{current.actor && <Avatar user={current.actor} size={40} />}<div><p className="text-[13px] font-semibold">{current.actor?.name ?? 'CreaNova Hub'}</p><p className="text-[12px] text-muted">{new Date(current.createdAt).toLocaleString(locale())}</p></div></div>
                   <h2 className="headline text-lg">{current.title}</h2>
                   {current.body && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-surface p-3 text-[14px] text-ink-2">{current.body}</p>}
-                  {current.link && <Button className="mt-5" onClick={() => router.push(current.link!)}>Open <ArrowRight className="h-4 w-4" /></Button>}
+                  {current.link && <Button className="mt-5" onClick={() => router.push(current.link!)}>{tr('Open')} <ArrowRight className="h-4 w-4" /></Button>}
                 </>
-              ) : <p className="py-16 text-center text-[13px] text-muted">Select a notification to preview it.<br />Double-click to open it directly.</p>}
+              ) : <p className="py-16 text-center text-[13px] text-muted">{tr('Select a notification to preview it.')}<br />{tr('Double-click to open it directly.')}</p>}
             </div>
           </div>
         )}

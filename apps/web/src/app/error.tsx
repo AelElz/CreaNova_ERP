@@ -1,20 +1,36 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { tr } from '@/lib/i18n';
 
-export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
+  const digest = error instanceof Error ? (error as Error & { digest?: string }).digest : undefined;
+  // A short reference people can pass to the studio admin, matching the server log when there is one.
+  const [ref] = useState(() => digest?.slice(0, 8) ?? Math.random().toString(36).slice(2, 8).toUpperCase());
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
-    console.error(error);
-  }, [error]);
+    console.error(`[ref ${ref}]`, error);
+  }, [error, ref]);
+
+  const copy = () => {
+    const page = typeof window !== 'undefined' ? window.location.pathname : '';
+    navigator.clipboard?.writeText(`CreaNova Hub error · ref ${ref} · page ${page} · ${new Date().toISOString()}`).then(() => setCopied(true));
+  };
+
   return (
     <main className="flex min-h-[70svh] flex-col items-center justify-center px-6 text-center">
-      <title>Something went wrong · CreaNova Hub</title>
-      <p className="eyebrow text-xl text-orange-500">(oops)</p>
-      <h1 className="headline mt-1 text-3xl">Something went wrong</h1>
-      <p className="mt-2 max-w-sm text-[15px] text-muted">The page hit an error. Try again — if it keeps happening, tell your studio manager what you were doing.</p>
-      <div className="mt-8 flex gap-2">
-        <button onClick={reset} className="inline-flex h-11 items-center rounded-full bg-teal-500 px-6 text-[15px] font-medium text-white transition hover:bg-teal-600">Try again</button>
-        <a href="/" className="inline-flex h-11 items-center rounded-full bg-surface px-6 text-[15px] font-medium text-ink transition hover:bg-line">Back to the feed</a>
+      <title>{`${tr('Something went wrong')} · CreaNova Hub`}</title>
+      <p className="eyebrow text-xl text-orange-500">{tr('(oops)')}</p>
+      <h1 className="headline mt-1 text-3xl">{tr('This page hit a snag')}</h1>
+      <p className="mt-2 max-w-sm text-[15px] text-muted">
+        {tr('Anything already saved is safe — deliveries, files and messages aren’t affected. Try again, and if it keeps happening send the reference below to your studio admin.')}
+      </p>
+      <div className="mt-8 flex flex-wrap justify-center gap-2">
+        <button onClick={() => retry()} className="inline-flex h-11 items-center rounded-full bg-teal-500 px-6 text-[15px] font-medium text-white transition hover:bg-teal-600">{tr('Try again')}</button>
+        <a href="/" className="inline-flex h-11 items-center rounded-full bg-surface px-6 text-[15px] font-medium text-ink transition hover:bg-line">{tr('Back to the feed')}</a>
       </div>
+      <button onClick={copy} className="mt-6 rounded-full px-3 py-1 text-[13px] text-muted transition hover:bg-surface hover:text-ink">
+        {tr('Reference')} <span className="font-mono font-semibold text-ink-2">{ref}</span> · {copied ? tr('copied') : tr('copy details')}
+      </button>
     </main>
   );
 }

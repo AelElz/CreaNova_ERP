@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { haptic, project, rubberband, spring, VelocityTracker, type SpringHandle } from '@/lib/spring';
+import { tr } from '@/lib/i18n';
 
 const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
@@ -139,7 +140,7 @@ export function Dialog({
                 <D.Title className="headline text-[17px]">{title}</D.Title>
                 {description ? <D.Description className="mt-0.5 text-[13px] text-muted">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
               </div>
-              <D.Close className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted transition-colors hover:bg-hover hover:text-ink md:h-8 md:w-8 md:bg-transparent md:rounded-lg" aria-label="Close">
+              <D.Close className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted transition-colors hover:bg-hover hover:text-ink md:h-8 md:w-8 md:bg-transparent md:rounded-lg" aria-label={tr('Close')}>
                 <X className="h-[18px] w-[18px]" />
               </D.Close>
             </div>

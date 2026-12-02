@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 export const userPublicSelect = {
   id: true,
   email: true,
+  studioRoles: { select: { key: true, label: true } },
   username: true,
   name: true,
   role: true,

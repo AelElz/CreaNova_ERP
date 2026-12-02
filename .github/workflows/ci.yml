@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  api:
+    name: API — typecheck, unit & security tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npx -w apps/api prisma generate
+      - run: npm run typecheck -w apps/api
+      - run: npm run test:cov -w apps/api -- --ci
+      - run: npm run build -w apps/api
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: api-coverage, path: apps/api/coverage, if-no-files-found: ignore }
+
+  web:
+    name: Web — typecheck, tests & production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm run typecheck -w apps/web
+      - run: npm test -w apps/web
+      - run: npm run build -w apps/web
+        env: { NEXT_TELEMETRY_DISABLED: 1 }
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      # Blocks on critical advisories in production packages. High ones are reported here;
+      # the remaining ones need major upgrades (Prisma 7, nodemailer 10, sharp 0.35) — tighten
+      # this to --audit-level=high once those are done.
+      - run: npm audit --omit=dev --audit-level=critical
+      - run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+
+  stack:
+    name: Containers — build, image scan & end-to-end smoke test
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Throwaway secrets and certificate
+        run: |
+          {
+            echo "SERVER_NAME=localhost"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "REDIS_PASSWORD=$(openssl rand -hex 24)"
+            echo "JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
+            echo "CSRF_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
+            echo "FIELD_ENCRYPTION_KEYS=v1:$(openssl rand -base64 32)"
+          } > .env.ci
+          ./infra/nginx/gen-selfsigned.sh localhost
+      - name: Build and start the full stack
+        run: docker compose -f docker-compose.prod.yml --env-file .env.ci up -d --build --wait --wait-timeout 300
+      - name: Smoke test (TLS 1.3 only, headers, CSRF, cookies, health)
+        run: ./infra/scripts/smoke-test.sh https://localhost http://localhost
+      - name: Database is encrypted at rest (TDE) and requires TLS
+        run: |
+          c="docker compose -f docker-compose.prod.yml --env-file .env.ci exec -T postgres"
+          $c psql -U creanova -d creanova_hub -tAc "SELECT bool_and(pg_tde_is_encrypted(c.oid)) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname='public'" | grep -qx t
+          $c psql -U creanova -d creanova_hub -tAc "SHOW pg_tde.wal_encrypt" | grep -qx on
+          ! $c sh -c "PGPASSWORD=x psql 'host=127.0.0.1 dbname=creanova_hub user=creanova sslmode=disable' -c 'select 1'"
+      - name: Scan images for known vulnerabilities
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: creanova-hub/api:local
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: creanova-hub/web:local
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml --env-file .env.ci logs --tail 200
+      - if: always()
+        run: docker compose -f docker-compose.prod.yml --env-file .env.ci down -v

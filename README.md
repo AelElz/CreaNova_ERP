@@ -4,9 +4,27 @@ Team platform for deliveries, projects and footage. Members post their work to a
 
 **Stack:** Next.js 16 (TypeScript) · NestJS 11 · PostgreSQL 16 + Prisma · Redis + BullMQ · Tailwind (shadcn-style) + TanStack Table
 
-## Run it locally
+## Run everything with one command (Docker)
 
-PostgreSQL and Redis run as Homebrew services on this Mac (they start at login).
+```bash
+make dev
+```
+
+Builds and starts nginx, the web app, the API, PostgreSQL and Redis in Docker, then opens
+https://localhost. The first run creates `.env.docker` (git-ignored) with random secrets and the first
+admin's password — keep that file, the encryption keys in it are needed to read the data. The local
+certificate is self-signed, so accept the browser warning once. `make logs`, `make ps`, `make smoke`
+(security checks), `make down`.
+
+What the stack enforces: TLS 1.3 only on 443/tcp (80/tcp just redirects), HttpOnly + Secure +
+SameSite cookies, CSRF token on every change request (`GET /auth/csrf`), a nonce-based
+Content-Security-Policy against XSS, PostgreSQL with Transparent Data Encryption (pg_tde: tables and
+WAL encrypted on disk) reachable only over TLS, Redis only over TLS with a password, and password
+hashes (argon2id) additionally encrypted with AES-256-GCM using a key that never sits in the database.
+
+## Run it locally (hot reload, no Docker)
+
+`make local` — PostgreSQL and Redis run as Homebrew services on this Mac (they start at login).
 
 ```bash
 npm install            # once
@@ -99,4 +117,14 @@ Placeholders are already in `apps/api/.env`: `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIE
 
 ## Moving to the VPS
 
-`docker-compose.yml` runs Postgres + Redis. Put nginx in front: `/` → Next (3000) and `/api` → Nest (4000). Then set `NODE_ENV=production`, `WEB_ORIGIN=https://your-domain`, and `NEXT_PUBLIC_UPLOAD_URL=/api`, and raise `client_max_body_size` in nginx for big videos.
+1. On the server: Docker, a checkout of this repo, `cp deploy.env.example .env.production` and fill it
+   (`openssl rand …` for every secret), Let's Encrypt certificates in `infra/nginx/certs/`.
+2. Firewall: allow only 22, 80 and 443 over TCP (e.g. `ufw default deny incoming; ufw allow 22/tcp; ufw allow 80/tcp; ufw allow 443/tcp`).
+3. `docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build`
+4. **Back up `.env.production` and the `pg-keyring` volume somewhere else** — without them the
+   encrypted database and password hashes can't be read.
+
+CI/CD (`.github/workflows`): every push runs typecheck, unit + security tests, a dependency audit, a
+secret scan, CodeQL, and builds the full container stack and runs `infra/scripts/smoke-test.sh` against
+it. On `main`, `deploy.yml` pushes the images to GHCR and deploys over SSH (secrets: `DEPLOY_HOST`,
+`DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_PATH`, `GHCR_READ_TOKEN`).

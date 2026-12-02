@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { tr } from '@/lib/i18n';
 
 /** Centered card used by the forgot / reset password pages. */
 export function AuthCard({ title, eyebrow, children }: { title: string; eyebrow: string; children: ReactNode }) {
@@ -16,7 +17,7 @@ export function AuthCard({ title, eyebrow, children }: { title: string; eyebrow:
           <h1 className="headline text-[26px]">{title}</h1>
           {children}
         </div>
-        <p className="mt-6 text-center text-[13px] text-muted"><Link href="/login" className="font-medium text-teal-600 hover:underline">Back to sign in</Link></p>
+        <p className="mt-6 text-center text-[13px] text-muted"><Link href="/login" className="font-medium text-teal-600 hover:underline">{tr('Back to sign in')}</Link></p>
       </div>
     </main>
   );

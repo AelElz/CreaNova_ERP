@@ -57,7 +57,7 @@ export class TasksService {
     });
     if (!t) throw new NotFoundException('Task not found');
     const submission = t.submissionId
-      ? await this.prisma.submission.findUnique({ where: { id: t.submissionId }, select: { id: true, title: true, version: true, reviewStatus: true } })
+      ? await this.prisma.submission.findUnique({ where: { id: t.submissionId, projectId: t.projectId }, select: { id: true, title: true, version: true, reviewStatus: true } })
       : null;
     return { ...t, submission };
   }
@@ -96,6 +96,17 @@ export class TasksService {
   async update(user: AuthUser, id: string, dto: Partial<{ title: string; description: string | null; status: TaskStatus; priority: TaskPriority; assigneeId: string | null; dueDate: string | null; sortOrder: number; submissionId: string | null; projectId: string }>) {
     const before = await this.prisma.task.findUnique({ where: { id }, include: { project: { select: { key: true } } } });
     if (!before) throw new NotFoundException();
+    if (dto.submissionId !== undefined && dto.submissionId !== before.submissionId) {
+      if (user.role !== Role.ADMIN && before.assigneeId !== user.id && before.creatorId !== user.id) {
+        throw new ForbiddenException('Only the task assignee, creator or an admin can change the linked delivery');
+      }
+      if (dto.submissionId !== null) {
+        const delivery = await this.prisma.submission.findUnique({
+          where: { id: dto.submissionId, projectId: before.projectId }, select: { id: true },
+        });
+        if (!delivery) throw new NotFoundException('Delivery not found in this project');
+      }
+    }
     const data: Prisma.TaskUncheckedUpdateInput = { ...dto } as Prisma.TaskUncheckedUpdateInput;
     if (dto.dueDate !== undefined) data.dueDate = dto.dueDate ? new Date(dto.dueDate) : null;
     if (dto.status && dto.status !== before.status) data.completedAt = dto.status === TaskStatus.DONE ? new Date() : null;

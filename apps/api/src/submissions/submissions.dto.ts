@@ -4,6 +4,8 @@ import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl, Max, Max
 
 export class CreateSubmissionDto {
   @IsString() projectId: string;
+  @IsOptional() @IsString() @MinLength(1) taskId?: string;
+  @IsOptional() @IsString() @MinLength(1) previousDeliveryId?: string;
   @IsString() @MinLength(2) @MaxLength(160) title: string;
   @IsOptional() @IsString() @MaxLength(4000) note?: string;
   @IsOptional() @IsIn(Object.values(SubmissionType)) type?: SubmissionType;
