@@ -1,5 +1,18 @@
 /* French interface text, keyed by the exact English source string. Generated and hand-edited. */
 export const fr: Record<string, string> = {
+  "Signup approvals": "Demandes d’inscription",
+  "View profile": "Voir le profil",
+  "Could not load approvals. Try again": "Impossible de charger les demandes. Réessayer",
+  "No signups awaiting approval.": "Aucune inscription en attente.",
+  "Profile created.": "Profil créé.",
+  "Request rejected.": "Demande refusée.",
+  "Profile username (optional)": "Identifiant du profil (facultatif)",
+  "Job title (optional)": "Poste (facultatif)",
+  "Assign roles": "Attribuer les rôles",
+  "Admin can approve signups and manage studio access.": "Un administrateur peut approuver les inscriptions et gérer les accès au studio.",
+  "Approve and create profile": "Approuver et créer le profil",
+  "Reject": "Refuser",
+  "3–30 lowercase letters, digits, dots, underscores or hyphens": "3 à 30 lettres minuscules, chiffres, points, tirets bas ou traits d’union",
   " — you can keep working": " — vous pouvez continuer à travailler",
   "(01) studio feed": "(01) fil du studio",
   "(02) client work": "(02) projets clients",
