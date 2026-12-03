@@ -97,14 +97,14 @@ jobs:
           $c psql -U creanova -d creanova_hub -tAc "SHOW pg_tde.wal_encrypt" | grep -qx on
           ! $c sh -c "PGPASSWORD=x psql 'host=127.0.0.1 dbname=creanova_hub user=creanova sslmode=disable' -c 'select 1'"
       - name: Scan images for known vulnerabilities
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: creanova-hub/api:local
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: creanova-hub/web:local
