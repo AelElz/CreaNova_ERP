@@ -29,7 +29,7 @@ jobs:
       - run: npm run typecheck -w apps/api
       - run: npm run test:cov -w apps/api -- --ci
       - run: npm run build -w apps/api
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: api-coverage, path: apps/api/coverage, if-no-files-found: ignore }
 
