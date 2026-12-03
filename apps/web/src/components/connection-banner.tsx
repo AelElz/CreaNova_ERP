@@ -59,7 +59,7 @@ export function ConnectionBanner() {
   if (!down) return null;
   return (
     <div role="status" aria-live="polite"
-      className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-50 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl bg-ink py-2 pl-3 pr-4 text-[13px] text-canvas shadow-float animate-fade-up lg:top-4">
+      className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-50 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl bg-ink py-2 pl-3 pr-4 text-sm text-canvas shadow-float animate-fade-up lg:top-4">
       {offline ? (
         <>
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white"><WifiOff className="h-3.5 w-3.5" /></span>

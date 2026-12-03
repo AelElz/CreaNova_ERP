@@ -44,9 +44,9 @@ export function PageHeader({
       <div className="flex min-w-0 items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-600 ring-1 ring-teal-500/20 [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</div>
         <div className="min-w-0">
-          {eyebrow && <p className="eyebrow text-[13px] leading-none text-teal-600">{eyebrow}</p>}
+          {eyebrow && <p className="eyebrow text-sm leading-none text-teal-600">{eyebrow}</p>}
           <h1 className="headline text-[22px] leading-tight">{title}</h1>
-          {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -57,7 +57,7 @@ export function PageHeader({
 export function SectionTitle({ icon, children, action }: { icon?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="headline flex items-center gap-2 text-[15px] [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-teal-500">
+      <h2 className="headline flex items-center gap-2 text-base [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-teal-500">
         {icon}
         {children}
       </h2>
@@ -87,7 +87,7 @@ export function ErrorState({ what, error, retry, inline, homeLink = true, classN
   const notFound = error instanceof ApiError && error.status === 404;
   if (inline) {
     return (
-      <div role="alert" className={cn('flex items-start gap-2.5 rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2.5 text-[13px] text-orange-800 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200', className)}>
+      <div role="alert" className={cn('flex items-start gap-2.5 rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2.5 text-sm text-orange-800 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200', className)}>
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <p className="min-w-0 flex-1"><span className="font-semibold">{tr('Couldn’t load {what}.', { what: tr(what) })}</span> {message}</p>
         {retry && <button onClick={retry} className="inline-flex shrink-0 items-center gap-1 font-semibold underline-offset-2 hover:underline"><RotateCw className="h-3.5 w-3.5" />{tr('Retry')}</button>}
@@ -100,8 +100,8 @@ export function ErrorState({ what, error, retry, inline, homeLink = true, classN
       <p className="headline text-lg">{notFound ? tr('This {what} isn’t here', { what: tr(what) }) : tr('Couldn’t load {what}', { what: tr(what) })}</p>
       <p className="mt-1 max-w-sm text-sm text-muted">{message}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {retry && !notFound && <button onClick={retry} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal-500 px-4 text-[13px] font-medium text-white transition hover:bg-teal-600"><RotateCw className="h-3.5 w-3.5" />{tr('Try again')}</button>}
-        {homeLink && <a href="/" className="inline-flex h-9 items-center rounded-full bg-card px-4 text-[13px] font-medium text-ink-2 ring-1 ring-line transition hover:bg-hover">{tr('Back to the feed')}</a>}
+        {retry && !notFound && <button onClick={retry} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal-500 px-4 text-sm font-medium text-white transition hover:bg-teal-600"><RotateCw className="h-3.5 w-3.5" />{tr('Try again')}</button>}
+        {homeLink && <a href="/" className="inline-flex h-9 items-center rounded-full bg-card px-4 text-sm font-medium text-ink-2 ring-1 ring-line transition hover:bg-hover">{tr('Back to the feed')}</a>}
       </div>
     </div>
   );
@@ -115,7 +115,7 @@ export function StatTile({ icon, label, value, hint, accent }: { icon: ReactNode
   return (
     <Card className="p-4">
       <div className={cn('mb-2.5 flex h-8 w-8 items-center justify-center rounded-lg [&>svg]:h-[18px] [&>svg]:w-[18px]', accent ? 'bg-orange-50 text-orange-500' : 'bg-teal-50 text-teal-600')}>{icon}</div>
-      <div className="text-[12px] font-medium text-muted">{label}</div>
+      <div className="text-xs font-medium text-muted">{label}</div>
       <div className="headline mt-0.5 text-2xl tabular-nums">{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </Card>

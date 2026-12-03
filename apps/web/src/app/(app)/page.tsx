@@ -46,7 +46,6 @@ function Feed() {
     <>
       <PageHeader
         icon={<Newspaper />}
-        eyebrow={tr('(01) studio feed')}
         tabTitle={tr('Feed')}
         title={`${greet}, ${me.name.split(' ')[0]}`}
         subtitle={tr('The latest work pushed by the studio — live.')}
@@ -70,10 +69,10 @@ function Feed() {
           <Card className="brand-gradient border-0 p-5 text-white">
             <p className="flex items-center gap-2 text-sm font-medium text-white/85"><Sparkles className="h-4 w-4" /> {tr('Your day')}</p>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <div><div className="headline text-4xl tabular-nums">{stats.data?.today ?? '–'}</div><div className="text-[13px] text-white/80">{tr('deliveries today')}</div></div>
-              <div><div className="headline text-4xl tabular-nums">{stats.data?.videos_today ?? '–'}</div><div className="text-[13px] text-white/80">{tr('videos uploaded')}</div></div>
+              <div><div className="headline text-4xl tabular-nums">{stats.data?.today ?? '–'}</div><div className="text-sm text-white/80">{tr('deliveries today')}</div></div>
+              <div><div className="headline text-4xl tabular-nums">{stats.data?.videos_today ?? '–'}</div><div className="text-sm text-white/80">{tr('videos uploaded')}</div></div>
             </div>
-            <p className="mt-4 text-[13px] text-white/80">{tr('{w} this week · {t} all time', { w: stats.data?.week ?? 0, t: stats.data?.total ?? 0 })}</p>
+            <p className="mt-4 text-sm text-white/80">{tr('{w} this week · {t} all time', { w: stats.data?.week ?? 0, t: stats.data?.total ?? 0 })}</p>
           </Card>
 
           <Card className="p-5">
@@ -97,6 +96,7 @@ function Feed() {
           </Card>
         </aside>
       </div>
+      <div className="hidden lg:block lg:h-40" aria-hidden="true" />
     </>
   );
 }
@@ -120,7 +120,7 @@ function GetStarted({ stats }: { stats?: MemberStats }) {
   return (
     <Card className="p-4">
       <div className="mb-3 flex items-center gap-2">
-        <p className="flex-1 text-[13px] font-semibold">{tr('Get started')} · {steps.length - left}/{steps.length}</p>
+        <p className="flex-1 text-sm font-semibold">{tr('Get started')} · {steps.length - left}/{steps.length}</p>
         <button onClick={() => { setHidden(true); try { localStorage.setItem('cnh-onboarding-hidden', '1'); } catch {} }} className="rounded p-1 text-faint hover:bg-hover" aria-label={tr('Hide checklist')}><X className="h-3.5 w-3.5" /></button>
       </div>
       <div className="mb-3 h-1 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-teal-500 transition-all" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
@@ -129,7 +129,7 @@ function GetStarted({ stats }: { stats?: MemberStats }) {
           const inner = (
             <>
               <span className={cn('flex h-5 w-5 items-center justify-center rounded-full border', s.done ? 'border-teal-500 bg-teal-500 text-white' : 'border-line text-faint')}>{s.done ? <Check className="h-3 w-3" /> : <s.icon className="h-3 w-3" />}</span>
-              <span className={cn('text-[13px]', s.done && 'text-muted line-through')}>{tr(s.label)}</span>
+              <span className={cn('text-sm', s.done && 'text-muted line-through')}>{tr(s.label)}</span>
             </>
           );
           return (

@@ -2,7 +2,7 @@ import {
   BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, NotFoundException, Param, Post, Put, Query, Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -11,7 +11,7 @@ import { CurrentUser, type AuthUser } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { AssetsService } from '../library/assets.service';
-import { safeFileName } from '../common/util';
+import { kindFromMime, safeFileName } from '../common/util';
 
 export const CHUNK_SIZE = 8 * 1024 * 1024;
 
@@ -21,8 +21,7 @@ class InitDto {
   @IsOptional() @IsString() mimeType?: string;
   @IsOptional() @IsString() folderId?: string;
   @IsOptional() @IsString() submissionId?: string;
-  /** 'chat' = attachment for a message (kept out of the personal library) */
-  @IsOptional() @IsString() origin?: 'chat';
+  @IsOptional() @IsIn(['chat', 'portfolio']) origin?: 'chat' | 'portfolio';
 }
 
 /**
@@ -44,6 +43,15 @@ export class UploadsController {
   @Post()
   async init(@CurrentUser() me: AuthUser, @Body() dto: InitDto) {
     if (dto.size > this.maxBytes()) throw new BadRequestException(`File is larger than ${process.env.MAX_UPLOAD_MB ?? 20480} MB`);
+    if (dto.origin === 'portfolio') {
+      if (dto.folderId || dto.submissionId) throw new BadRequestException('Choose one upload destination');
+      const mime = dto.mimeType || 'application/octet-stream';
+      const kind = kindFromMime(mime, dto.name);
+      const mediaMime = /^(image|video)\/[a-z0-9.+-]+$/i.test(mime) && !/svg|xml/i.test(mime);
+      if ((!mediaMime && mime !== 'application/octet-stream') || (kind !== 'IMAGE' && kind !== 'VIDEO')) {
+        throw new BadRequestException('Choose a photo or video for your portfolio');
+      }
+    }
     let projectId: string | null = null;
     if (dto.folderId) {
       const f = await this.prisma.folder.findUnique({ where: { id: dto.folderId } });
@@ -67,7 +75,7 @@ export class UploadsController {
         folderId: dto.folderId ?? null,
         submissionId: dto.submissionId ?? null,
         projectId,
-        origin: dto.origin === 'chat' ? 'chat' : dto.submissionId ? 'delivery' : 'library',
+        origin: dto.origin ?? (dto.submissionId ? 'delivery' : 'library'),
       },
     });
     return { id: session.id, received: 0, chunkSize: CHUNK_SIZE };

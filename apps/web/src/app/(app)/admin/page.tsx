@@ -110,9 +110,9 @@ function Dashboard() {
               <span className="text-xs text-muted">{m.last_delivery ? timeAgo(m.last_delivery) : tr('No delivery')}</span>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-orange-50 py-2"><div className="headline text-lg tabular-nums text-orange-600 dark:text-orange-300">{m.submissions_today}</div><div className="text-[11px] text-muted">{tr('deliveries today')}</div></div>
-              <div className="rounded-xl bg-teal-50 py-2"><div className="headline text-lg tabular-nums text-teal-700">{m.videos_today}</div><div className="text-[11px] text-muted">{tr('videos today')}</div></div>
-              <div className="rounded-xl bg-surface py-2"><div className="headline text-lg tabular-nums">{m.submissions_week}</div><div className="text-[11px] text-muted">{tr('this week')}</div></div>
+              <div className="rounded-xl bg-orange-50 py-2"><div className="headline text-lg tabular-nums text-orange-600 dark:text-orange-300">{m.submissions_today}</div><div className="text-[.75rem] text-muted">{tr('deliveries today')}</div></div>
+              <div className="rounded-xl bg-teal-50 py-2"><div className="headline text-lg tabular-nums text-teal-700">{m.videos_today}</div><div className="text-[.75rem] text-muted">{tr('videos today')}</div></div>
+              <div className="rounded-xl bg-surface py-2"><div className="headline text-lg tabular-nums">{m.submissions_week}</div><div className="text-[.75rem] text-muted">{tr('this week')}</div></div>
             </div>
           </div>
         )} />

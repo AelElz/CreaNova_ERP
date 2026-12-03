@@ -38,18 +38,18 @@ function Reset() {
 
   if (!token) {
     return (
-      <AuthCard title={tr('Link incomplete')} eyebrow={tr('reset password')}>
-        <p className="mt-4 text-[15px] text-muted">{tr('Open the full link from your e-mail, or')} <Link href="/forgot-password" className="font-medium text-teal-600 hover:underline">{tr('ask for a new one')}</Link>.</p>
+      <AuthCard title={tr('Link incomplete')}>
+        <p className="mt-4 text-base text-muted">{tr('Open the full link from your e-mail, or')} <Link href="/forgot-password" className="font-medium text-teal-600 hover:underline">{tr('ask for a new one')}</Link>.</p>
       </AuthCard>
     );
   }
 
   return (
-    <AuthCard title={done ? tr('Password changed') : tr('Choose a new password')} eyebrow={tr('reset password')}>
+    <AuthCard title={done ? tr('Password changed') : tr('Choose a new password')}>
       {done ? (
         <div className="mt-4">
           <CheckCircle2 className="mb-3 h-10 w-10 text-emerald-500" />
-          <p className="text-[15px] text-ink-2">{tr('You can sign in with your new password now.')}</p>
+          <p className="text-base text-ink-2">{tr('You can sign in with your new password now.')}</p>
           <Link href="/login"><Button size="lg" className="mt-5 w-full justify-center">{tr('Sign in')}</Button></Link>
         </div>
       ) : (

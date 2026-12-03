@@ -3,8 +3,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Clapperboard, Hash, Lock, Plus, Search, Star } from 'lucide-react';
-import { api } from '@/lib/api';
+import { ListFilter, SquarePen, Clapperboard, Hash, Lock, Plus, Search, Star } from 'lucide-react';
+import { toast } from 'sonner';
+import { Menu, MenuItem } from '../ui/menu';
+import { locale } from '@/lib/i18n';
+import { api, friendlyError } from '@/lib/api';
 import type { ChannelList, ChannelSummary } from '@/lib/types';
 import { useMe } from '@/lib/session';
 import { useSocketCtx } from '@/lib/socket';
@@ -29,64 +32,55 @@ export function ChatSidebar({ className }: { className?: string }) {
   const qc = useQueryClient();
   const list = useChannels();
   const [filter, setFilter] = useState('');
-  const [open, setOpen] = useState({ starred: true, channels: true, projects: true, dms: true, browse: false });
+  const [view, setView] = useState('All');
+  const [browse, setBrowse] = useState(false);
   const join = useMutation({
     mutationFn: (cid: string) => api(`/chat/channels/${cid}/join`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['chat'] }),
+    onError: error => toast.error(friendlyError(error)),
   });
-
   const presence = new Set([...(list.data?.online ?? []), ...online]);
-  const all = (list.data?.channels ?? []).filter((c) => (c.type === 'DIRECT' ? dmName(c, me.id) : c.name).toLowerCase().includes(filter.toLowerCase()));
-  const starred = all.filter((c) => c.starred);
-  const rest = all.filter((c) => !c.starred);
-  const sections = [
-    { key: 'starred' as const, title: tr('Starred'), items: starred },
-    { key: 'channels' as const, title: tr('Channels'), items: rest.filter((c) => c.type === 'PUBLIC' || c.type === 'PRIVATE'), add: () => newMessage('channel') },
-    { key: 'projects' as const, title: tr('Project chats'), items: rest.filter((c) => c.type === 'PROJECT') },
-    { key: 'dms' as const, title: tr('Direct messages'), items: rest.filter((c) => c.type === 'DIRECT'), add: () => newMessage('dm') },
-  ];
-
+  const query = filter.trim().toLowerCase();
+  const rows = (list.data?.channels ?? []).filter(c => {
+    const name = c.type === 'DIRECT' ? dmName(c, me.id) : c.name;
+    return name.toLowerCase().includes(query) && (view === 'All' ||
+      (view === 'Unread' && c.unread > 0) || (view === 'Starred' && c.starred) ||
+      (view === 'Direct messages' && c.type === 'DIRECT') || (view === 'Project chats' && c.type === 'PROJECT') ||
+      (view === 'Channels' && (c.type === 'PUBLIC' || c.type === 'PRIVATE')));
+  });
   return (
-    <aside className={cn('flex h-full w-full flex-col border-r border-line bg-canvas md:w-[260px]', className)}>
-      <div className="flex h-12 items-center justify-between border-b border-line px-3 max-md:hidden">
-        <h1 className="headline text-[15px]">{tr('Chat')}</h1>
-        <button onClick={() => newMessage('dm')} className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label={tr('New message (M)')} title={tr('New message  M')}><Plus className="h-4 w-4" /></button>
+    <aside className={cn('flex h-full w-full shrink-0 flex-col border-r border-line bg-card md:w-64 2xl:w-80', className)}>
+      <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-5">
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Conversations')}</h1>
+        <Menu trigger={<button className="grid size-9 place-items-center rounded-full bg-ink text-card" aria-label={tr('New conversation')}><SquarePen size={16} /></button>}>
+          <MenuItem onSelect={() => newMessage('dm')}>{tr('New message')}</MenuItem>
+          <MenuItem onSelect={() => newMessage('channel')}>{tr('Create channel')}</MenuItem>
+        </Menu>
       </div>
-      <div className="p-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr('Find a conversation')} aria-label={tr('Find a conversation')}
-            className="h-8 w-full rounded-lg border border-line bg-surface pl-8 pr-2 text-[13px] outline-none placeholder:text-faint focus:border-teal-500 max-md:h-10" />
+      <div className="px-4 pb-3">
+        <label className="flex items-center gap-2 rounded-lg bg-surface px-3 text-muted">
+          <Search size={16} aria-hidden="true" />
+          <input value={filter} onChange={e => setFilter(e.target.value)} aria-label={tr('Find a conversation')} placeholder={tr('Find a conversation')} className="h-10 min-w-0 flex-1 bg-transparent text-sm text-ink" />
+        </label>
+        <div className="mt-3 flex items-center gap-1">
+          {['All', 'Unread', 'Starred'].map(v => <button key={v} aria-pressed={v === view} onClick={() => setView(v)}
+            className={cn('min-h-9 rounded-full px-2.5 text-xs font-medium', view === v ? 'bg-ink text-card' : 'text-muted hover:bg-hover')}>{tr(v)}</button>)}
+          <Menu trigger={<button className="ml-auto grid size-9 place-items-center rounded-lg text-muted hover:bg-hover" aria-label={tr('Filter conversations')}><ListFilter size={16} /></button>}>
+            {['All','Direct messages','Channels','Project chats'].map(v => <MenuItem key={v} onSelect={() => setView(v)}>{tr(v)}</MenuItem>)}
+          </Menu>
         </div>
+        {!['All','Unread','Starred'].includes(view) && <p className="mt-2 text-sm font-semibold">{tr(view)}</p>}
       </div>
-      <nav className="flex-1 overflow-y-auto px-2 pb-4">
-        {list.isLoading && <div className="space-y-2 p-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-6" />)}</div>}
-        {list.isError && !list.data && <ErrorState inline what={'channels'} error={list.error} retry={() => list.refetch()} className="m-2" />}
-        {sections.map((s) => (s.items.length || s.add) && (s.key !== 'starred' || s.items.length) ? (
-          <div key={s.key} className="mt-2">
-            <div className="group flex items-center gap-1 px-1.5 py-1">
-              <button onClick={() => setOpen((o) => ({ ...o, [s.key]: !o[s.key] }))} className="flex flex-1 items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-faint hover:text-muted">
-                <ChevronDown className={cn('h-3 w-3 transition-transform', !open[s.key] && '-rotate-90')} />{s.title}
-              </button>
-              {s.add && <button onClick={s.add} className="rounded p-1 text-faint opacity-0 hover:bg-hover hover:text-ink group-hover:opacity-100 max-md:opacity-100" aria-label={tr('Add to {title}', { title: s.title })}><Plus className="h-3.5 w-3.5" /></button>}
-            </div>
-            {open[s.key] && s.items.map((c) => <Row key={c.id} c={c} active={c.id === id} meId={me.id} online={presence} />)}
-          </div>
-        ) : null)}
-        {!!list.data?.browse.length && (
-          <div className="mt-3">
-            <button onClick={() => setOpen((o) => ({ ...o, browse: !o.browse }))} className="flex w-full items-center gap-1 px-1.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-faint hover:text-muted">
-              <ChevronDown className={cn('h-3 w-3 transition-transform', !open.browse && '-rotate-90')} />Browse channels · {list.data.browse.length}
-            </button>
-            {open.browse && list.data.browse.map((b) => (
-              <div key={b.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-muted">
-                <Hash className="h-3.5 w-3.5" /><span className="flex-1 truncate">{b.name}</span>
-                <button onClick={() => join.mutate(b.id)} className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-hover">{tr('Join')}</button>
-              </div>
-            ))}
-          </div>
-        )}
+      <nav aria-label={tr('Conversations')} className="min-h-0 flex-1 overflow-y-auto">
+        {list.isLoading && <div className="space-y-2 p-3">{[1,2,3].map(i => <Skeleton key={i} className="h-14" />)}</div>}
+        {list.isError && !list.data && <ErrorState inline what="channels" error={list.error} retry={() => list.refetch()} />}
+        {rows.map(c => <Row key={c.id} c={c} active={c.id === id} meId={me.id} online={presence} />)}
+        {list.data && !rows.length && <p className="px-4 py-6 text-sm text-muted">{tr('No matching conversations')}</p>}
       </nav>
+      {!!list.data?.browse.length && <div className="border-t border-line p-3">
+        <button onClick={() => setBrowse(!browse)} aria-expanded={browse} className="flex min-h-10 items-center gap-2 text-sm font-medium"><Plus size={16} />{tr('Browse channels')} · {list.data.browse.length}</button>
+        <div className="channel-disclosure" data-open={browse} inert={!browse}><div className="min-h-0 overflow-hidden"><ul className="max-h-40 overflow-y-auto">{list.data.browse.map(b => <li key={b.id} className="flex items-center gap-2 py-1"><span className="flex-1 truncate text-sm">{b.name}</span><button disabled={join.isPending} className="rounded-lg bg-surface px-3 py-2 text-xs font-medium" onClick={() => join.mutate(b.id)}>{tr('Join')}</button></li>)}</ul></div></div>
+      </div>}
     </aside>
   );
 }
@@ -103,20 +97,24 @@ function Row({ c, active, meId, online }: { c: ChannelSummary; active: boolean; 
   const unread = c.unread > 0 && !c.muted;
   return (
     <Link href={`/chat/${c.id}`} aria-current={active ? 'page' : undefined}
-      className={cn('flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] transition-colors max-md:py-2.5',
-        active ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300' : unread ? 'font-semibold text-ink hover:bg-hover' : 'text-ink-2 hover:bg-hover', c.muted && 'opacity-60')}>
+      className={cn('flex min-h-[74px] items-center gap-3 border-t border-line/70 px-4 py-3 text-sm transition-colors',
+        active ? 'bg-emerald-50 text-ink dark:bg-teal-50' : unread ? 'font-semibold text-ink hover:bg-hover' : 'text-ink-2 hover:bg-hover', c.muted && 'opacity-60')}>
       {isDm ? (
         <span className="relative shrink-0">
-          {others[0] ? <Avatar user={others[0]} size={18} className="ring-0" /> : <Hash className="h-3.5 w-3.5" />}
+          {others[0] ? <Avatar user={others[0]} size={38} className="ring-0" /> : <Hash className="h-3.5 w-3.5" />}
           {others.length === 1 && <span className={cn('absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-canvas', online.has(others[0].id) ? 'bg-emerald-500' : 'bg-faint')} />}
         </span>
-      ) : <Icon className={cn('h-3.5 w-3.5 shrink-0', active ? '' : 'text-faint')} />}
-      <span className="min-w-0 flex-1 truncate">{isDm ? dmName(c, meId) : c.name}</span>
+      ) : <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-surface text-muted"><Icon size={17} /></span>}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2"><span className="flex-1 truncate font-semibold">{isDm ? dmName(c, meId) : c.name}</span>
+          {c.lastMessage && <time dateTime={c.lastMessage.createdAt} className="shrink-0 text-xs font-normal text-muted">{new Date(c.lastMessage.createdAt).toLocaleDateString() === new Date().toLocaleDateString() ? new Date(c.lastMessage.createdAt).toLocaleTimeString(locale(), { hour:'2-digit', minute:'2-digit' }) : new Date(c.lastMessage.createdAt).toLocaleDateString(locale(), {month:'short', day:'numeric'})}</time>}</span>
+        <span className="mt-1 block truncate text-sm font-normal text-muted">{c.lastMessage ? c.lastMessage.body || tr('Attachment') : c.topic || tr('No messages yet')}</span>
+      </span>
       {c.starred && !active && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />}
       {c.mentions > 0 && !c.muted ? (
-        <span className="rounded-full bg-orange-500 px-1.5 text-[10px] font-bold text-white">@{c.mentions}</span>
+        <span className="rounded-full bg-orange-500 px-1.5 text-[.6875rem] font-bold text-white">@{c.mentions}</span>
       ) : unread ? (
-        <span className="rounded-full bg-teal-500 px-1.5 text-[10px] font-bold text-white tabular-nums">{c.unread > 99 ? '99+' : c.unread}</span>
+        <span className="rounded-full bg-teal-500 px-1.5 text-[.6875rem] font-bold text-white tabular-nums">{c.unread > 99 ? '99+' : c.unread}</span>
       ) : null}
     </Link>
   );

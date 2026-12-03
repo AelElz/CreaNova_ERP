@@ -26,7 +26,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <PageHeader icon={<FolderKanban />} eyebrow={tr('(02) client work')} title={tr('Projects')} subtitle={tr('Every client job, its deliveries and where it lives in Drive.')}
+      <PageHeader icon={<FolderKanban />} title={tr('Projects')} subtitle={tr('Every client job, its deliveries and where it lives in Drive.')}
         actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> {tr('New project')}</Button>} />
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -61,9 +61,9 @@ export default function ProjectsPage() {
                   </div>
                 </div>
                 <div className="p-5">
-                  <p className="flex items-baseline gap-2 text-xs font-medium uppercase tracking-wide text-teal-600">{brandLabel(p.brand)}{p.client && <span className="eyebrow text-[15px] normal-case tracking-normal text-ink-2">{p.client}</span>}</p>
+                  <p className="flex items-baseline gap-2 text-xs font-medium uppercase tracking-wide text-teal-600">{brandLabel(p.brand)}{p.client && <span className="eyebrow text-base normal-case tracking-normal text-ink-2">{p.client}</span>}</p>
                   <h3 className="headline mt-1 text-lg">{p.name}</h3>
-                  <p className="mt-1 text-[13px] text-muted">
+                  <p className="mt-1 text-sm text-muted">
                     {plural(p._count.submissions, '{n} delivery', '{n} deliveries')} · {plural(p._count.assets, '{n} file', '{n} files')}
                     {p.lastDelivery && <> · {timeAgo(p.lastDelivery.createdAt)}</>}
                   </p>

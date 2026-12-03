@@ -37,9 +37,9 @@ export function PasswordGate({ user }: { user: User }) {
       <title>{`${tr('Choose your password')} · CreaNova Hub`}</title>
       <Card className="w-full max-w-md p-8 animate-fade-up">
         <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-500 text-white shadow-lg shadow-teal-500/25"><ShieldCheck className="h-6 w-6" /></div>
-        <p className="eyebrow text-[15px] text-teal-600">{tr('welcome, {name}', { name: user.name.split(' ')[0] })}</p>
+        <p className="eyebrow text-base text-teal-600">{tr('welcome, {name}', { name: user.name.split(' ')[0] })}</p>
         <h1 className="headline text-[28px]">{tr('Choose your own password')}</h1>
-        <p className="mt-1 text-[15px] text-muted">{tr('Your account was set up with a temporary password. Pick a personal one to continue — nobody else, admins included, will ever see it.')}</p>
+        <p className="mt-1 text-base text-muted">{tr('Your account was set up with a temporary password. Pick a personal one to continue — nobody else, admins included, will ever see it.')}</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <Field label={tr('Temporary password')}><Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" /></Field>
           <Field label={tr('New password')} hint={tr('At least 8 characters.')}><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>

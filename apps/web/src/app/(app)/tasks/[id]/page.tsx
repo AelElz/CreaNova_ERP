@@ -48,7 +48,7 @@ export default function TaskPage() {
   return (
     <>
       <title>{`${taskId(t)} ${t.title} · CreaNova Hub`}</title>
-      <div className="mb-4 flex items-center gap-2 text-[13px] text-muted">
+      <div className="mb-4 flex items-center gap-2 text-sm text-muted">
         <Link href="/tasks" className="inline-flex items-center gap-1 hover:text-ink"><ChevronLeft className="h-4 w-4" />{tr('My work')}</Link>
         <span>/</span><Link href={`/projects/${t.project.slug}`} className="hover:text-ink">{t.project.name}</Link><span>/</span><span className="tabular-nums">{taskId(t)}</span>
       </div>
@@ -58,15 +58,15 @@ export default function TaskPage() {
             className="headline w-full bg-transparent text-[24px] outline-none" aria-label={tr('Task title')} />
           <textarea value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={() => desc !== (t.description ?? '') && save({ description: desc || null })}
             placeholder={tr('Add a description — references, links, shot list…')} rows={6} aria-label={tr('Description')}
-            className="mt-3 w-full resize-y rounded-lg border border-transparent bg-transparent p-2 -ml-2 text-[14px] leading-relaxed outline-none hover:border-line focus:border-teal-500/60" />
+            className="mt-3 w-full resize-y rounded-lg border border-transparent bg-transparent p-2 -ml-2 text-base leading-relaxed outline-none hover:border-line focus:border-teal-500/60" />
 
-          <h2 className="mb-3 mt-8 text-[13px] font-semibold">{tr('Activity')}</h2>
+          <h2 className="mb-3 mt-8 text-sm font-semibold">{tr('Activity')}</h2>
           <ol className="space-y-4">
-            <li className="flex items-center gap-2 text-[13px] text-muted"><Avatar user={t.creator} size={20} /><b className="font-medium text-ink-2">{t.creator.name}</b> {tr('created the task')} · {timeAgo(t.createdAt)}</li>
+            <li className="flex items-center gap-2 text-sm text-muted"><Avatar user={t.creator} size={20} /><b className="font-medium text-ink-2">{t.creator.name}</b> {tr('created the task')} · {timeAgo(t.createdAt)}</li>
             {t.comments?.map((c) => (
               <li key={c.id} className="flex gap-3">
                 <Avatar user={c.author} size={28} />
-                <Card className="flex-1 px-4 py-3"><p className="text-[12px]"><b className="font-semibold">{c.author.name}</b> <span className="text-faint">· {timeAgo(c.createdAt)}</span></p><p className="mt-0.5 whitespace-pre-wrap text-[14px]">{c.body}</p></Card>
+                <Card className="flex-1 px-4 py-3"><p className="text-xs"><b className="font-semibold">{c.author.name}</b> <span className="text-faint">· {timeAgo(c.createdAt)}</span></p><p className="mt-0.5 whitespace-pre-wrap text-base">{c.body}</p></Card>
               </li>
             ))}
           </ol>
@@ -74,22 +74,22 @@ export default function TaskPage() {
             <Avatar user={me} size={28} />
             <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} placeholder={tr('Leave a comment…')} aria-label={tr('Comment')}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && comment.trim()) addComment.mutate(); }}
-              className="flex-1 resize-none rounded-lg border border-line bg-card px-3 py-2 text-[14px] outline-none focus:border-teal-500" />
+              className="flex-1 resize-none rounded-lg border border-line bg-card px-3 py-2 text-base outline-none focus:border-teal-500" />
             <Button type="submit" size="icon" disabled={!comment.trim()} aria-label={tr('Send comment')}><Send className="h-4 w-4" /></Button>
           </form>
         </div>
 
         <aside className="space-y-1 lg:sticky lg:top-6 lg:self-start">
-          <Prop label={tr('Status')}><StatusMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-hover"><StatusIcon status={t.status} />{statusMeta[t.status].label}</button></StatusMenu></Prop>
-          <Prop label={tr('Priority')}><PriorityMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-hover"><PriorityIcon priority={t.priority} />{priorityMeta[t.priority].label}</button></PriorityMenu></Prop>
-          <Prop label={tr('Assignee')}><AssigneeMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-hover">{t.assignee ? <><Avatar user={t.assignee} size={18} className="ring-0" />{t.assignee.name}</> : <><UserCircle2 className="h-[18px] w-[18px] text-faint" />{tr('Unassigned')}</>}</button></AssigneeMenu></Prop>
+          <Prop label={tr('Status')}><StatusMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover"><StatusIcon status={t.status} />{statusMeta[t.status].label}</button></StatusMenu></Prop>
+          <Prop label={tr('Priority')}><PriorityMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover"><PriorityIcon priority={t.priority} />{priorityMeta[t.priority].label}</button></PriorityMenu></Prop>
+          <Prop label={tr('Assignee')}><AssigneeMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover">{t.assignee ? <><Avatar user={t.assignee} size={18} className="ring-0" />{t.assignee.name}</> : <><UserCircle2 className="h-[18px] w-[18px] text-faint" />{tr('Unassigned')}</>}</button></AssigneeMenu></Prop>
           <Prop label={tr('Due date')}>
-            <label className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-hover">
+            <label className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover">
               <CalendarDays className="h-4 w-4 text-muted" />
               <input type="date" value={t.dueDate?.slice(0, 10) ?? ''} onChange={(e) => save({ dueDate: e.target.value || null } as any)} className="flex-1 bg-transparent outline-none" aria-label={tr('Due date')} />
             </label>
           </Prop>
-          <Prop label={tr('Project')}><Link href={`/projects/${t.project.slug}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-hover"><FolderKanban className="h-4 w-4 text-muted" />{t.project.name}</Link></Prop>
+          <Prop label={tr('Project')}><Link href={`/projects/${t.project.slug}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover"><FolderKanban className="h-4 w-4 text-muted" />{t.project.name}</Link></Prop>
           <Prop label={tr('Delivery')}>
             {t.submission && (
               <Link href={`/deliveries/${t.submission.id}`} className="block rounded-lg px-2 py-1.5 text-sm font-medium text-teal-700 hover:bg-hover">
@@ -106,10 +106,10 @@ export default function TaskPage() {
             )}
             {!t.submission && !canDeliver && <span className="px-2 text-sm text-muted">{tr('No linked delivery')}</span>}
           </Prop>
-          <div className="!mt-4 border-t border-line pt-3 text-[12px] text-faint">{tr('Created {date} by {name}', { date: dateLabel(t.createdAt), name: t.creator.name })}{t.completedAt && ` · ${tr('done {when}', { when: timeAgo(t.completedAt) })}`}</div>
+          <div className="!mt-4 border-t border-line pt-3 text-xs text-faint">{tr('Created {date} by {name}', { date: dateLabel(t.createdAt), name: t.creator.name })}{t.completedAt && ` · ${tr('done {when}', { when: timeAgo(t.completedAt) })}`}</div>
           {(me.role === 'ADMIN' || me.id === t.creator.id) && (
             <button onClick={async () => (await confirm({ title: tr('Delete {id}?', { id: taskId(t) }), message: tr('The task and its comments will be removed.'), confirmLabel: tr('Delete'), danger: true })) && remove.mutate()}
-              className="!mt-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-red-500 hover:bg-red-500/10"><Trash2 className="h-4 w-4" />{tr('Delete task')}</button>
+              className="!mt-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-red-500 hover:bg-red-500/10"><Trash2 className="h-4 w-4" />{tr('Delete task')}</button>
           )}
         </aside>
       </div>
@@ -120,7 +120,7 @@ export default function TaskPage() {
 function Prop({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[84px_1fr] items-center">
-      <span className="text-[12px] text-muted">{label}</span>
+      <span className="text-xs text-muted">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );

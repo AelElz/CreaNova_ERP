@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordService } from '../auth/password.service';
-import { userPublicSelect } from '../common/selects';
+import { assetSelect, userPublicSelect } from '../common/selects';
 import { AdminUpdateUserDto, CreateUserDto, UpdateProfileDto } from './users.dto';
 
 @Injectable()
@@ -24,6 +24,23 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException('Member not found');
     return user;
+  }
+
+  async portfolio(ownerId: string, cursor?: string) {
+    const pageSize = 24;
+    const assets = await this.prisma.asset.findMany({
+      where: {
+        kind: { in: ['IMAGE', 'VIDEO'] },
+        messageId: null,
+        OR: [{ ownerId, origin: 'portfolio' }, { submission: { authorId: ownerId } }],
+      },
+      select: { ...assetSelect, submission: { select: { title: true, project: { select: { name: true } } } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: pageSize + 1,
+      ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+    });
+    const items = assets.slice(0, pageSize);
+    return { items, nextCursor: assets.length > pageSize ? items[pageSize - 1].id : null };
   }
 
   async create(dto: CreateUserDto) {

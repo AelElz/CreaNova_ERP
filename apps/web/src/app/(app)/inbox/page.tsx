@@ -50,7 +50,7 @@ export default function InboxPage() {
       {me.role === 'ADMIN' && <SignupApprovals />}
       <div className="mb-4 flex flex-wrap gap-1">
         {filters.map((x) => (
-          <button key={x.key} onClick={() => setFilter(x.key)} className={cn('rounded-lg px-3 py-1.5 text-[13px] font-medium max-md:py-2', filter === x.key ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300' : 'text-muted hover:bg-hover hover:text-ink')}>
+          <button key={x.key} onClick={() => setFilter(x.key)} className={cn('rounded-lg px-3 py-1.5 text-sm font-medium max-md:py-2', filter === x.key ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300' : 'text-muted hover:bg-hover hover:text-ink')}>
             {tr(x.label)}{x.key === 'unread' && list.data ? ` · ${list.data.filter((n) => !n.readAt).length}` : ''}
           </button>
         ))}
@@ -72,10 +72,10 @@ export default function InboxPage() {
                         <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-card text-teal-600 shadow-sm"><Icon className="h-2.5 w-2.5" /></span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={cn('block truncate text-[13px]', !n.readAt ? 'font-semibold' : 'text-ink-2')}>{n.title}</span>
-                        {n.body && <span className="block truncate text-[12px] text-muted">{n.body}</span>}
+                        <span className={cn('block truncate text-sm', !n.readAt ? 'font-semibold' : 'text-ink-2')}>{n.title}</span>
+                        {n.body && <span className="block truncate text-xs text-muted">{n.body}</span>}
                       </span>
-                      <span className="shrink-0 text-[11px] text-faint">{timeAgo(n.createdAt)}</span>
+                      <span className="shrink-0 text-[.75rem] text-faint">{timeAgo(n.createdAt)}</span>
                       {!n.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" aria-label={tr('Not read yet')} />}
                     </button>
                   </li>
@@ -85,12 +85,12 @@ export default function InboxPage() {
             <div className="hidden rounded-xl border border-line p-6 lg:block lg:sticky lg:top-6 lg:self-start">
               {current ? (
                 <>
-                  <div className="mb-4 flex items-center gap-3">{current.actor && <Avatar user={current.actor} size={40} />}<div><p className="text-[13px] font-semibold">{current.actor?.name ?? 'CreaNova Hub'}</p><p className="text-[12px] text-muted">{new Date(current.createdAt).toLocaleString(locale())}</p></div></div>
+                  <div className="mb-4 flex items-center gap-3">{current.actor && <Avatar user={current.actor} size={40} />}<div><p className="text-sm font-semibold">{current.actor?.name ?? 'CreaNova Hub'}</p><p className="text-xs text-muted">{new Date(current.createdAt).toLocaleString(locale())}</p></div></div>
                   <h2 className="headline text-lg">{current.title}</h2>
-                  {current.body && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-surface p-3 text-[14px] text-ink-2">{current.body}</p>}
+                  {current.body && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-surface p-3 text-base text-ink-2">{current.body}</p>}
                   {current.link && <Button className="mt-5" onClick={() => router.push(current.link!)}>{tr('Open')} <ArrowRight className="h-4 w-4" /></Button>}
                 </>
-              ) : <p className="py-16 text-center text-[13px] text-muted">{tr('Select a notification to preview it.')}<br />{tr('Double-click to open it directly.')}</p>}
+              ) : <p className="py-16 text-center text-sm text-muted">{tr('Select a notification to preview it.')}<br />{tr('Double-click to open it directly.')}</p>}
             </div>
           </div>
         )}

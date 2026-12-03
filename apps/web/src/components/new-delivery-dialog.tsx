@@ -95,11 +95,11 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId, task }: { ope
           </Field>}
 
           <div>
-            <span className="mb-1.5 block text-[13px] font-medium text-ink-2">{tr('What are you delivering?')}</span>
+            <span className="mb-1.5 block text-sm font-medium text-ink-2">{tr('What are you delivering?')}</span>
             <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-4">
               {TYPES.map((t) => (
                 <button key={t} type="button" onClick={() => setType(t)}
-                  className={cn('rounded-xl px-2 py-2 text-[13px] font-medium transition', type === t ? 'bg-card text-teal-700 shadow-sm' : 'text-muted hover:text-ink')}>
+                  className={cn('rounded-xl px-2 py-2 text-sm font-medium transition', type === t ? 'bg-card text-teal-700 shadow-sm' : 'text-muted hover:text-ink')}>
                   {typeLabel[t]}
                 </button>
               ))}

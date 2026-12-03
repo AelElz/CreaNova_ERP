@@ -27,7 +27,7 @@ export function VoiceNote({ asset, durationHint }: { asset: Asset; durationHint?
             return <span key={i} className={cn('w-[3px] rounded-full', done ? 'bg-teal-500' : 'bg-line')} style={{ height: `${h}%` }} />;
           })}
         </div>
-        <p className="text-[11px] tabular-nums text-muted">{duration(playing || t ? t : d) || '0:00'} · Voice note</p>
+        <p className="text-[.75rem] tabular-nums text-muted">{duration(playing || t ? t : d) || '0:00'} · Voice note</p>
       </div>
       <audio ref={ref} src={assetUrl.content(asset.id)} preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setT(0); }} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} />
     </div>
@@ -69,8 +69,8 @@ export function Attachments({ items, voiceDuration }: { items: Asset[]; voiceDur
           <div key={a.id} className="flex max-w-[380px] items-center gap-3 rounded-lg border border-line bg-card px-3 py-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-600"><I className="h-4 w-4" /></span>
             <button onClick={() => setViewing(a)} className="min-w-0 flex-1 text-left">
-              <span className="block truncate text-[13px] font-medium hover:underline">{a.name}</span>
-              <span className="block text-[11px] text-muted">{bytes(a.size)}</span>
+              <span className="block truncate text-sm font-medium hover:underline">{a.name}</span>
+              <span className="block text-[.75rem] text-muted">{bytes(a.size)}</span>
             </button>
             <a href={assetUrl.download(a.id)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink" aria-label={tr('Download {name}', { name: a.name })}><Download className="h-4 w-4" /></a>
           </div>

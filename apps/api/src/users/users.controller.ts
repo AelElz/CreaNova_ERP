@@ -25,6 +25,11 @@ export class UsersController {
     return this.users.byUsername(username.toLowerCase());
   }
 
+  @Get(':id/portfolio')
+  portfolio(@Param('id') id: string, @Query('cursor') cursor?: string) {
+    return this.users.portfolio(id, cursor);
+  }
+
   @Patch('me')
   updateMe(@CurrentUser() me: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.users.update(me.id, dto);

@@ -5,7 +5,7 @@
 
 /*
  * CreaNova Hub — Apple-style design tokens.
- * Colour rule: 60% white surfaces · 30% CreaNova teal (#1f8f97) · 10% orange (#e64505).
+ * Sage accents in light mode and warm orange accents in dark mode.
  * Palette from the CreaNova landing page. Every neutral is a variable so dark mode can swap it.
  */
 :root {
@@ -23,8 +23,15 @@
   --c-teal-100: #d3eef0;
   --c-teal-600: #0f7279;
   --c-teal-700: #0e5e64;
-  --c-orange-50: #fef1eb;
-  --c-orange-100: #fcdccd;
+  --c-orange-50: #edf3ef;
+  --c-orange-100: #dce8df;
+  --c-orange-200: #c6d8cc;
+  --c-orange-500: #20332b;
+  --c-orange-600: #15221d;
+  --c-orange-800: #15221d;
+  --c-action: #edf3ef;
+  --c-action-hover: #dce8df;
+  --c-action-ink: #20332b;
   --c-shadow: 0 0 0;
   color-scheme: light;
 }
@@ -46,10 +53,22 @@
   --c-teal-700: #8cd9de;
   --c-orange-50: rgb(230 69 5 / 0.16);
   --c-orange-100: rgb(230 69 5 / 0.3);
+  --c-orange-200: #fed7aa;
+  --c-orange-500: #e64505;
+  --c-orange-600: #cc3c03;
+  --c-orange-800: #9a3412;
+  --c-action: var(--c-orange-500);
+  --c-action-hover: var(--c-orange-600);
+  --c-action-ink: #fff;
   color-scheme: dark;
 }
 
 @theme {
+  --text-xs: .8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: .9375rem;
+  --text-sm--line-height: 1.45;
+
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
   /* Brand accent serif from the CreaNova website (labels, client names) */
   --font-display: var(--font-amoera), 'Didot', 'Bodoni 72', serif;
@@ -78,8 +97,13 @@
 
   --color-orange-50: var(--c-orange-50);
   --color-orange-100: var(--c-orange-100);
-  --color-orange-500: #e64505;
-  --color-orange-600: #cc3c03;
+  --color-orange-200: var(--c-orange-200);
+  --color-orange-500: var(--c-orange-500);
+  --color-orange-600: var(--c-orange-600);
+  --color-orange-800: var(--c-orange-800);
+  --color-action: var(--c-action);
+  --color-action-hover: var(--c-action-hover);
+  --color-action-ink: var(--c-action-ink);
 
   /* Linear-style: tight corners, hairline borders, almost no shadow */
   --radius-xl: 8px;
@@ -101,7 +125,7 @@ body {
   color: var(--c-ink);
   font-family: var(--font-sans);
   font-feature-settings: 'cv01', 'cv02', 'cv03', 'cv04', 'ss03';
-  font-size: 14px;
+  font-size: 1rem;
   letter-spacing: -0.006em;
   transition: background-color 0.2s ease;
 }
@@ -116,7 +140,7 @@ body {
 .kbd {
   display: inline-flex; min-width: 18px; height: 18px; align-items: center; justify-content: center;
   padding: 0 4px; border-radius: 4px; border: 1px solid var(--c-line); background: var(--c-surface);
-  font-size: 11px; font-weight: 500; color: var(--c-muted); font-family: var(--font-sans);
+  font-size: .75rem; font-weight: 500; color: var(--c-muted); font-family: var(--font-sans);
 }
 
 .eyebrow {
@@ -299,4 +323,65 @@ html { -webkit-tap-highlight-color: transparent; }
   .sidebar-resizer:is(:hover, :focus-visible)::after,
   .studio-shell[data-dragging="true"] .sidebar-resizer::after { background: var(--color-teal-500); }
   .studio-shell[data-dragging="true"] > :is(main, .desktop-sidebar) { transition: none; user-select: none; }
+}
+
+/* Chat panels use the same deceleration as the assistant composer. */
+.conversation-rail {
+  --settle: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  flex: none;
+  width: 14rem;
+  overflow: hidden;
+  transition: width 320ms var(--settle);
+}
+@media (min-width: 96rem) {
+  .conversation-rail { width: 16rem; }
+}
+.conversation-rail[data-wide="true"] { width: min(100%, 380px); }
+.conversation-tools {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(22px);
+  transition: transform 300ms var(--settle), opacity 190ms ease, visibility 0s 300ms;
+}
+.conversation-rail[data-wide="true"] .conversation-tools {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+.conversation-tool-body { animation: menu-in 180ms var(--settle); }
+@media (max-width: 79.999rem) {
+  .conversation-rail {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 20;
+    width: min(100%, 290px);
+    box-shadow: var(--shadow-float);
+    visibility: hidden;
+    transform: translateX(100%);
+    transition: transform 320ms var(--settle), width 320ms var(--settle), visibility 0s 320ms;
+  }
+  /* Keep the current view intact as the whole drawer slides offscreen. */
+  .conversation-rail[data-content]:not([data-content="details"]) { width: min(100%, 380px); }
+  .conversation-rail[data-content]:not([data-content="details"]) .conversation-tools {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+  .conversation-rail[data-open="true"] {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+}
+.channel-disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 300ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease;
+}
+.channel-disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .conversation-rail, .conversation-tools { transition-delay: 0s; }
 }

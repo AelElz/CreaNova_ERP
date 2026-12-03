@@ -33,16 +33,16 @@ export default function MyWorkPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg bg-surface p-0.5">
           {([['mine', tr('Assigned to me')], ['created', tr('Created by me')], ['all', tr('All tasks')]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={cn('rounded-md px-3 py-1.5 text-[13px] font-medium max-md:py-2', tab === k ? 'bg-card text-ink shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>
+            <button key={k} onClick={() => setTab(k)} className={cn('rounded-md px-3 py-1.5 text-sm font-medium max-md:py-2', tab === k ? 'bg-card text-ink shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>
           ))}
         </div>
-        <select value={project} onChange={(e) => setProject(e.target.value)} className="h-8 rounded-lg border border-line bg-card px-2 text-[13px] max-md:h-10" aria-label={tr('Filter by project')}>
+        <select value={project} onChange={(e) => setProject(e.target.value)} className="h-8 rounded-lg border border-line bg-card px-2 text-sm max-md:h-10" aria-label={tr('Filter by project')}>
           <option value="">{tr('All projects')}</option>
           {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Filter by title')} aria-label={tr('Filter tasks by title')} className="h-8 w-48 rounded-lg border border-line bg-card pl-8 pr-2 text-[13px] outline-none focus:border-teal-500 max-md:h-10" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Filter by title')} aria-label={tr('Filter tasks by title')} className="h-8 w-48 rounded-lg border border-line bg-card pl-8 pr-2 text-sm outline-none focus:border-teal-500 max-md:h-10" />
         </div>
         <span className="flex-1" />
         <div className="inline-flex rounded-lg bg-surface p-0.5">

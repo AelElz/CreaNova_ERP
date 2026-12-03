@@ -1,14 +1,15 @@
 'use client';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import * as Popover from '@radix-ui/react-dropdown-menu';
+import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AtSign, Bell, CheckCheck, CheckCircle2, Clapperboard, FolderPlus, ListChecks, MessageCircle, MessagesSquare, RotateCcw, Smile } from 'lucide-react';
-import { api } from '@/lib/api';
+import { AtSign, Bell, CheckCheck, CheckCircle2, Clapperboard, FolderPlus, ListChecks, MessageCircle, MessagesSquare, RotateCcw, Smile, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { api, friendlyError } from '@/lib/api';
 import type { Notification } from '@/lib/types';
 import { timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { Avatar } from './ui/misc';
-import { tr } from '@/lib/i18n';
+import { locale, useT } from '@/lib/i18n';
 
 export const typeIcon = {
   DELIVERY_NEW: Clapperboard,
@@ -27,76 +28,103 @@ export const typeIcon = {
 export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' | 'bar' }) {
   const router = useRouter();
   const qc = useQueryClient();
+  const t = useT();
+  const [isOpen, setOpen] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const count = useQuery({ queryKey: ['notifications', 'count'], queryFn: () => api<{ count: number }>('/notifications/unread-count'), refetchInterval: 120_000 });
-  const list = useQuery({ queryKey: ['notifications', 'list'], queryFn: () => api<Notification[]>('/notifications?take=30') });
+  const list = useQuery({ queryKey: ['notifications', 'list', 'bell'], queryFn: () => api<Notification[]>('/notifications?take=100'), enabled: isOpen });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['notifications'] });
+  const read = useMutation({
+    mutationFn: (id: string) => api(`/notifications/${id}/read`, { method: 'POST' }),
+    onSuccess: refresh,
+    onError: (error) => toast.error(friendlyError(error)),
+  });
   const readAll = useMutation({
     mutationFn: () => api('/notifications/read-all', { method: 'POST' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: refresh,
+    onError: (error) => toast.error(friendlyError(error)),
   });
   const unread = count.data?.count ?? 0;
-
-  async function open(n: Notification) {
-    if (!n.readAt) {
-      await api(`/notifications/${n.id}/read`, { method: 'POST' }).catch(() => undefined);
-      qc.invalidateQueries({ queryKey: ['notifications'] });
-    }
-    if (n.link) router.push(n.link);
+  const items = (list.data ?? []).filter((n) => filter === 'all' || !n.readAt);
+  const groups = new Map<string, { label: string; items: Notification[] }>();
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  for (const item of items) {
+    const date = new Date(item.createdAt);
+    const key = date.toDateString();
+    const label = key === today.toDateString() ? t('Today') : key === yesterday.toDateString() ? t('Yesterday') : date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+    if (!groups.has(key)) groups.set(key, { label, items: [] });
+    groups.get(key)!.items.push(item);
   }
+  function navigate(href: string) {
+    setOpen(false);
+    router.push(href);
+  }
+  function openNotification(n: Notification) {
+    if (!n.readAt) read.mutate(n.id);
+    if (n.link?.startsWith('/') && !n.link.startsWith('//')) navigate(n.link);
+  }
+  const actionClass = 'min-h-11 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-50';
 
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <button
-          aria-label={`${tr('Notifications')}${unread ? ` (${tr('{n} unread', { n: unread })})` : ''}`}
-          className={cn('relative rounded-full p-2 transition', variant === 'sidebar' ? 'text-white/90 hover:bg-white/10' : 'text-ink hover:bg-surface')}
-        >
-          <Bell className="h-5 w-5" />
-          {unread > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white ring-2 ring-teal-600">
-              {unread > 9 ? '9+' : unread}
-            </span>
-          )}
+    <Dialog.Root open={isOpen} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>
+        <button type="button" aria-label={`${t('Notifications')}${unread ? ` (${t('{n} unread', { n: unread })})` : ''}`}
+          className={cn('relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-teal-600', variant === 'bar' && 'h-11 w-11')}>
+          <Bell className="h-[18px] w-[18px]" />
+          {unread > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-frame" />}
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="start" sideOffset={8} className="z-50 w-[min(380px,calc(100vw-24px))] origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-hidden rounded-2xl border border-line/70 bg-card shadow-float animate-menu-in">
-          <div className="flex items-center justify-between border-b border-line/60 px-4 py-3">
-            <p className="headline text-base">{tr('Notifications')}</p>
-            {unread > 0 && (
-              <button onClick={(e) => { e.preventDefault(); readAll.mutate(); }} className="inline-flex items-center gap-1 text-xs font-medium text-teal-600 hover:underline">
-                <CheckCheck className="h-3.5 w-3.5" /> {tr('Mark all read')}
-              </button>
-            )}
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/10" />
+        <Dialog.Content className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+64px)] z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-80px)] flex-col overflow-hidden rounded-2xl border border-line bg-card text-ink shadow-float focus:outline-none sm:left-4 sm:right-auto sm:w-[480px] lg:top-14">
+          <div className="flex shrink-0 items-center justify-between px-6 pb-5 pt-5">
+            <Dialog.Title className="text-xl font-semibold tracking-tight">{t('Notifications')}</Dialog.Title>
+            <Dialog.Description className="sr-only">{t('Reviews, comments and new deliveries show up here.')}</Dialog.Description>
+            <Dialog.Close aria-label={t('Close')} className={cn(actionClass, 'flex w-11 items-center justify-center px-0')}><X className="h-6 w-6" /></Dialog.Close>
           </div>
-          <div className="max-h-[420px] overflow-y-auto">
-            {!list.data?.length ? (
-              <div className="px-6 py-12 text-center">
-                <Bell className="mx-auto mb-2 h-7 w-7 text-faint" />
-                <p className="text-sm font-medium">{tr('You’re all caught up')}</p>
-                <p className="mt-0.5 text-xs text-muted">{tr('Reviews, comments and new deliveries show up here.')}</p>
-              </div>
-            ) : (
-              list.data.map((n) => {
-                const Icon = typeIcon[n.type];
-                return (
-                  <Popover.Item key={n.id} onSelect={() => open(n)} className={cn('flex cursor-pointer gap-3 px-4 py-3 outline-none transition data-[highlighted]:bg-surface', !n.readAt && 'bg-teal-50/60')}>
-                    <div className="relative">
-                      {n.actor ? <Avatar user={n.actor} size={36} /> : <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-50 text-teal-600"><Icon className="h-4 w-4" /></span>}
-                      <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-card text-teal-600 shadow-sm"><Icon className="h-3 w-3" /></span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] leading-snug"><span className={cn(!n.readAt && 'font-semibold')}>{n.title}</span></p>
-                      {n.body && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{n.body}</p>}
-                      <p className="mt-1 text-[11px] text-faint">{timeAgo(n.createdAt)}</p>
-                    </div>
-                    {!n.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" />}
-                  </Popover.Item>
-                );
-              })
-            )}
+          <div className="mx-6 mb-4 flex shrink-0 rounded-lg border border-line p-0.5" role="group" aria-label={t('Filter notifications')}>
+            {(['all', 'unread'] as const).map((value) => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}
+              className={cn(actionClass, 'flex-1', filter === value ? 'bg-surface text-ink ring-1 ring-inset ring-ink' : 'text-muted')}>
+              {value === 'all' ? t('All') : `${t('Unread')} (${unread})`}
+            </button>)}
           </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6" aria-busy={list.isLoading}>
+            {list.isLoading ? <p role="status" className="py-14 text-center text-sm text-muted">{t('Loading notifications…')}</p>
+              : list.isError ? <div role="alert" className="py-12 text-center"><p className="text-sm text-muted">{t('Could not load notifications.')}</p><button type="button" className={actionClass} onClick={() => list.refetch()}>{t('Try again')}</button></div>
+              : !items.length ? <div className="py-14 text-center"><Bell className="mx-auto mb-3 h-8 w-8 text-muted" /><p className="font-medium">{filter === 'unread' ? t('No unread notifications') : t('You’re all caught up')}</p><p className="mt-2 text-sm text-muted">{t('Reviews, comments and new deliveries show up here.')}</p></div>
+              : Array.from(groups, ([key, group]) => <section key={key} className="pt-5 first:pt-2">
+                <h3 className="mb-5 text-sm font-medium text-muted">{group.label}</h3>
+                <ul className="space-y-7">
+                  {group.items.map((n) => {
+                    const Icon = typeIcon[n.type] ?? Bell;
+                    return <li key={n.id} className="flex gap-4">
+                      <div className="relative mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-muted">
+                        <Icon className="h-5 w-5" />
+                        {!n.readAt && <span aria-label={t('Unread')} className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-card" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className={cn('break-words text-sm leading-6', !n.readAt ? 'font-semibold' : 'font-medium')}>{n.title}</p>
+                        {n.body && <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-muted">{n.body}</p>}
+                        <time dateTime={n.createdAt} title={new Date(n.createdAt).toLocaleString(locale())} className="mt-2 block text-xs text-muted">{timeAgo(n.createdAt)}</time>
+                        <div className="-ml-3 mt-2 flex flex-wrap items-center gap-1">
+                          {n.link && <button type="button" className={cn(actionClass, 'ml-3 border border-ink')} onClick={() => openNotification(n)}>{t('Open')}</button>}
+                          {!n.readAt && <button type="button" className={actionClass} disabled={read.isPending || readAll.isPending} onClick={() => read.mutate(n.id)}>{t('Mark as read')}</button>}
+                        </div>
+                      </div>
+                    </li>;
+                  })}
+                </ul>
+              </section>)}
+            {(list.data?.length ?? 0) >= 100 && <p className="mt-6 text-xs text-muted">{t('Showing the latest 100 notifications.')}</p>}
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-card px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6">
+            <button type="button" className={actionClass} onClick={() => navigate('/settings')}>{t('Go to settings')}</button>
+            <button type="button" className={cn(actionClass, 'inline-flex items-center gap-2 border border-ink')} disabled={!unread || readAll.isPending || read.isPending} onClick={() => readAll.mutate()}><CheckCheck className="h-4 w-4" />{t('Mark all read')}</button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

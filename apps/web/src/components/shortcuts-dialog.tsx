@@ -11,12 +11,12 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
       <div className="grid gap-6 sm:grid-cols-2">
         {groups.map((g) => (
           <div key={g}>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-faint">{tr(g)}</p>
+            <p className="mb-2 text-[.75rem] font-semibold uppercase tracking-wider text-faint">{tr(g)}</p>
             <ul className="space-y-1.5">
               {SHORTCUTS.filter((s) => s.group === g).map((s) => (
-                <li key={s.label} className="flex items-center justify-between gap-3 text-[13px]">
+                <li key={s.label} className="flex items-center justify-between gap-3 text-sm">
                   <span className="text-ink-2">{tr(s.label)}</span>
-                  <span className="flex shrink-0 gap-1">{s.keys.split(' ').map((k, i) => (k === 'then' ? <span key={i} className="text-[11px] text-faint">{tr('then')}</span> : <kbd key={i} className="kbd">{k}</kbd>))}</span>
+                  <span className="flex shrink-0 gap-1">{s.keys.split(' ').map((k, i) => (k === 'then' ? <span key={i} className="text-[.75rem] text-faint">{tr('then')}</span> : <kbd key={i} className="kbd">{k}</kbd>))}</span>
                 </li>
               ))}
             </ul>

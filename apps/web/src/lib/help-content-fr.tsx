@@ -20,7 +20,7 @@ export const HELP_FR: HelpArticle[] = [
   {
     slug: 'deliveries', title: 'Publier une livraison', icon: Clapperboard, summary: 'Partagez montages et rushes — fini les liens Drive dans le groupe.',
     sections: [
-      { h: 'Nouvelle livraison', body: <p>Appuyez sur <K>D</K> ou sur le bouton crayon orange. Choisissez le projet, ce que vous livrez (montage, rushes, design, document), un titre et une note, puis déposez vos fichiers. Le post apparaît <b>immédiatement</b> dans le fil pendant que les fichiers s’importent en arrière-plan.</p> },
+      { h: 'Nouvelle livraison', body: <p>Appuyez sur <K>D</K> ou sur le bouton crayon. Choisissez le projet, ce que vous livrez (montage, rushes, design, document), un titre et une note, puis déposez vos fichiers. Le post apparaît <b>immédiatement</b> dans le fil pendant que les fichiers s’importent en arrière-plan.</p> },
       { h: 'Versions', body: <p>Publiez à nouveau avec le <b>même titre sur le même projet</b> et le hub numérote automatiquement : v2, v3… Les relecteurs peuvent comparer les versions côte à côte.</p> },
       { h: 'Gros fichiers et Wi-Fi instable', body: <p>Les imports partent par morceaux de 8 Mo. Si la connexion coupe, le panneau en bas à droite réessaie et <b>reprend là où il s’était arrêté</b>. Gardez l’onglet ouvert jusqu’à « terminé » — vous pouvez continuer à travailler.</p> },
       { h: 'Où vont les fichiers ?', body: <p>Chaque fichier est stocké une seule fois, à un endroit prévisible. Avec Google Drive connecté : <code>Projets / Studio — Projet / Votre nom /</code>. Utilisez « Dossier Drive » sur un post ou un projet pour l’ouvrir.</p> },
@@ -30,7 +30,7 @@ export const HELP_FR: HelpArticle[] = [
     slug: 'review', title: 'Relire des vidéos', icon: Clapperboard, summary: 'Notes calées à la seconde, validations et comparaison de versions.',
     sections: [
       { h: 'Ouvrir la page de revue', body: <p>Cliquez sur <b>Revue</b> sur n’importe quelle livraison. La vidéo se lit avec une timeline en dessous.</p> },
-      { h: 'Notes horodatées', body: <p>Mettez en pause là où il faut corriger et écrivez dans la zone Notes — la note est épinglée à ce moment (un point orange sur la timeline). Cliquez sur un point ou un timecode pour y aller. Marquez les notes comme faites une fois corrigées : elles passent au vert.</p> },
+      { h: 'Notes horodatées', body: <p>Mettez en pause là où il faut corriger et écrivez dans la zone Notes — la note est épinglée à ce moment (un point sur la timeline). Cliquez sur un point ou un timecode pour y aller. Marquez les notes comme faites une fois corrigées : leur repère change de couleur.</p> },
       { h: 'Comparer les versions', body: <p>S’il y a plusieurs versions, utilisez <b>Comparer les versions</b> pour lire deux montages côte à côte — lecture, pause et défilement synchronisés.</p> },
       { h: 'Valider ou demander des modifications', body: <p>Les admins valident ou demandent des modifications ; l’auteur est prévenu instantanément.</p> },
     ],

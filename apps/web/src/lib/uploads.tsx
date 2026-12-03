@@ -6,7 +6,7 @@ import { api, ApiError, directBase, friendlyError } from './api';
 import { tr } from '@/lib/i18n';
 import { CSRF_HEADER, csrfToken, isCsrfFailure } from './csrf';
 
-export type UploadTarget = { folderId?: string; submissionId?: string; label: string };
+export type UploadTarget = { origin?: 'portfolio'; folderId?: string; submissionId?: string; label: string };
 export type UploadItem = {
   id: string;
   file: File;
@@ -97,7 +97,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       if (!sessionId) {
         const init = await postJson<{ id: string; chunkSize: number }>('/uploads', {
           name: item.file.name, size: item.file.size, mimeType: item.file.type || 'application/octet-stream',
-          folderId: item.target.folderId, submissionId: item.target.submissionId,
+          origin: item.target.origin, folderId: item.target.folderId, submissionId: item.target.submissionId,
         });
         sessionId = init.id;
         chunkSize = init.chunkSize;

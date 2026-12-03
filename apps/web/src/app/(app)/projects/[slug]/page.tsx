@@ -69,7 +69,7 @@ export default function ProjectPage() {
           {tab === 'files' && <ProjectFiles projectId={p.id} />}
           {tab === 'brief' && (
             <Card className="p-6">
-              {p.description ? <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-2">{p.description}</p> : <p className="text-sm text-muted">No brief written for this project yet{canEdit ? ' — add one when you edit the project.' : '.'}</p>}
+              {p.description ? <p className="whitespace-pre-line text-base leading-relaxed text-ink-2">{p.description}</p> : <p className="text-sm text-muted">No brief written for this project yet{canEdit ? ' — add one when you edit the project.' : '.'}</p>}
             </Card>
           )}
         </div>
@@ -77,7 +77,7 @@ export default function ProjectPage() {
           {p.driveFolderUrl ? (
             <a href={p.driveFolderUrl} target="_blank" rel="noreferrer" className="brand-gradient flex items-center gap-3 rounded-3xl p-5 text-white shadow-card transition hover:shadow-float">
               <ExternalLink className="h-6 w-6" />
-              <span><span className="headline block text-lg">{tr('Open in Google Drive')}</span><span className="text-[13px] text-white/80">{tr('Where this project’s files live')}</span></span>
+              <span><span className="headline block text-lg">{tr('Open in Google Drive')}</span><span className="text-sm text-white/80">{tr('Where this project’s files live')}</span></span>
             </a>
           ) : (
             <Card className="p-5 text-sm text-muted">{tr('No Drive folder linked yet. It’s created automatically once Google Drive storage is connected.')}</Card>
@@ -130,7 +130,7 @@ function ProjectFiles({ projectId }: { projectId: string }) {
         {files.data.map((a) => (
           <div key={a.id}>
             <AssetThumb asset={a} onClick={() => setViewing(a)} className="aspect-square" />
-            <p className="mt-1.5 truncate text-[13px] font-medium">{a.name}</p>
+            <p className="mt-1.5 truncate text-sm font-medium">{a.name}</p>
             <p className="truncate text-xs text-muted">{a.owner.name} · {bytes(a.size)} · {timeAgo(a.createdAt)}</p>
           </div>
         ))}

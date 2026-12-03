@@ -25,11 +25,11 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
     const active = isActive(t.href);
     return (
       <Link key={t.href} href={t.href} aria-current={active ? 'page' : undefined}
-        className={cn('touch-press relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition', active ? 'text-teal-600 dark:text-teal-300' : 'text-muted')}>
+        className={cn('touch-press relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[.75rem] font-medium transition', active ? 'text-teal-600 dark:text-teal-300' : 'text-muted')}>
         <span className="relative">
           <t.icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.9} />
           {!!t.badge && (
-            <span className={cn('absolute -right-2.5 -top-1.5 min-w-[17px] rounded-full px-1 text-center text-[10px] font-bold leading-[17px] text-white ring-2 ring-canvas', t.href === '/tasks' ? 'bg-teal-500' : 'bg-orange-500')}>
+            <span className={cn('absolute -right-2.5 -top-1.5 min-w-[17px] rounded-full px-1 text-center text-[.6875rem] font-bold leading-[17px] text-white ring-2 ring-canvas', t.href === '/tasks' ? 'bg-teal-500' : 'bg-orange-500')}>
               {t.badge > 99 ? '99+' : t.badge}
             </span>
           )}
@@ -43,7 +43,7 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
       <div className="mx-auto flex max-w-lg items-stretch px-1">
         {left.map(item)}
         <div className="flex flex-1 items-center justify-center">
-          <button onClick={onCreate} aria-label={tr('Create')} className="touch-press flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-lg shadow-orange-500/30 transition active:scale-95">
+          <button onClick={onCreate} aria-label={tr('Create')} className="touch-press flex h-12 w-12 items-center justify-center rounded-2xl bg-action text-action-ink ring-1 ring-inset ring-action-ink/10 shadow-lg shadow-orange-500/30 transition active:scale-95">
             <Plus className="h-6 w-6" strokeWidth={2.4} />
           </button>
         </div>
@@ -71,8 +71,8 @@ export function CreateSheet({ open, onOpenChange, actions }: {
           <li key={it.label}>
             <button onClick={() => { onOpenChange(false); setTimeout(it.run, 120); }}
               className="touch-press flex w-full items-center gap-4 rounded-xl px-2 py-3 text-left hover:bg-hover">
-              <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', it.accent ? 'bg-orange-500 text-white' : 'bg-teal-500/10 text-teal-600')}><it.icon className="h-5 w-5" /></span>
-              <span><span className="block text-[15px] font-semibold">{it.label}</span><span className="block text-[13px] text-muted">{it.hint}</span></span>
+              <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', it.accent ? 'bg-action text-action-ink' : 'bg-teal-500/10 text-teal-600')}><it.icon className="h-5 w-5" /></span>
+              <span><span className="block text-base font-semibold">{it.label}</span><span className="block text-sm text-muted">{it.hint}</span></span>
             </button>
           </li>
         ))}
@@ -104,11 +104,11 @@ export function InstallBanner() {
     <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-float animate-fade-up lg:hidden">
       <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold">{tr('Install CreaNova Hub')}</p>
-        <p className="text-[12px] text-muted">{ios ? <>{tr('Tap')} <Share className="inline h-3.5 w-3.5" /> {tr('then “Add to Home Screen”')}</> : tr('Open it like an app, full screen')}</p>
+        <p className="text-base font-semibold">{tr('Install CreaNova Hub')}</p>
+        <p className="text-xs text-muted">{ios ? <>{tr('Tap')} <Share className="inline h-3.5 w-3.5" /> {tr('then “Add to Home Screen”')}</> : tr('Open it like an app, full screen')}</p>
       </div>
       {!ios && prompt && (
-        <button onClick={async () => { prompt.prompt(); await prompt.userChoice.catch(() => null); close(); }} className="flex h-10 items-center gap-1.5 rounded-xl bg-teal-500 px-3 text-[13px] font-semibold text-white"><Download className="h-4 w-4" />{tr('Install')}</button>
+        <button onClick={async () => { prompt.prompt(); await prompt.userChoice.catch(() => null); close(); }} className="flex h-10 items-center gap-1.5 rounded-xl bg-teal-500 px-3 text-sm font-semibold text-white"><Download className="h-4 w-4" />{tr('Install')}</button>
       )}
       <button onClick={close} className="flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-hover" aria-label={tr('Dismiss')}><X className="h-4 w-4" /></button>
     </div>

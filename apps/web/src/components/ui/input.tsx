@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAt
 import { cn } from '@/lib/utils';
 
 const field =
-  'w-full rounded-lg border border-line bg-card px-3 text-[14px] text-ink placeholder:text-faint transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20';
+  'w-full rounded-lg border border-line bg-card px-3 text-base text-ink placeholder:text-faint transition focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
   return <input ref={ref} className={cn(field, 'h-9 max-md:h-11', className)} {...p} />;
@@ -25,7 +25,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <label className={cn('block space-y-1.5', className)}>
-      <span className="text-[13px] font-medium text-ink-2">{label}</span>
+      <span className="text-sm font-medium text-ink-2">{label}</span>
       {children}
       {hint && <span className="block text-xs text-muted">{hint}</span>}
     </label>

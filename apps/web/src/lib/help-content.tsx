@@ -26,7 +26,7 @@ const HELP_EN: HelpArticle[] = [
   {
     slug: 'deliveries', title: 'Posting a delivery', icon: Clapperboard, summary: 'Share edits and footage — no more Drive links in the group.',
     sections: [
-      { h: 'New delivery', body: <p>Press <K>D</K> or the orange pencil button. Pick the project, what you’re delivering (edit, footage, design, document), a title and a note, then drop your files. The post appears in the feed <b>immediately</b> while files upload in the background.</p> },
+      { h: 'New delivery', body: <p>Press <K>D</K> or the pencil button. Pick the project, what you’re delivering (edit, footage, design, document), a title and a note, then drop your files. The post appears in the feed <b>immediately</b> while files upload in the background.</p> },
       { h: 'Versions', body: <p>Post again with the <b>same title on the same project</b> and the hub numbers it automatically: v2, v3… Reviewers can compare versions side by side.</p> },
       { h: 'Big files & bad Wi-Fi', body: <p>Uploads go in 8 MB pieces. If the connection drops, the tray in the bottom-right retries and <b>resumes where it stopped</b>. Keep the tab open until the tray says “complete” — you can keep working meanwhile.</p> },
       { h: 'Where do files go?', body: <p>Every file is stored once, in a predictable place. With Google Drive connected the layout is <code>Projects / Studio — Project / Your name /</code>. Use “Drive folder” on a post or project to open it.</p> },
@@ -36,7 +36,7 @@ const HELP_EN: HelpArticle[] = [
     slug: 'review', title: 'Reviewing videos', icon: Clapperboard, summary: 'Notes pinned to the exact second, approvals and version compare.',
     sections: [
       { h: 'Open the review page', body: <p>Click <b>Review</b> on any delivery. The video plays with a timeline underneath.</p> },
-      { h: 'Timecoded notes', body: <p>Pause where something needs fixing and type in the Notes box — the note is pinned to that moment (shown as an orange dot on the timeline). Click a dot or a timecode to jump there. Mark notes as done when fixed; they turn green.</p> },
+      { h: 'Timecoded notes', body: <p>Pause where something needs fixing and type in the Notes box — the note is pinned to that moment (shown as a dot on the timeline). Click a dot or a timecode to jump there. Mark notes as done when fixed; their marker changes color.</p> },
       { h: 'Compare versions', body: <p>With more than one version, use <b>Compare versions</b> to play two cuts side by side — play, pause and scrub together.</p> },
       { h: 'Approve or request changes', body: <p>Admins approve or request changes; the author gets notified instantly.</p> },
     ],

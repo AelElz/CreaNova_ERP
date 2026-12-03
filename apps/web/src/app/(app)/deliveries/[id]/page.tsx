@@ -115,11 +115,11 @@ function Review() {
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="eyebrow text-[15px] text-teal-600">{brandLabel(s.project.brand).toLowerCase()} · {typeLabel[s.type].toLowerCase()}</p>
+          <p className="eyebrow text-base text-teal-600">{brandLabel(s.project.brand).toLowerCase()} · {typeLabel[s.type].toLowerCase()}</p>
           <h1 className="headline flex flex-wrap items-center gap-2 text-[28px] leading-tight md:text-[34px]">
             {s.title} <Badge tone="teal" className="text-sm">v{s.version}</Badge>
           </h1>
-          <p className="mt-1 flex items-center gap-2 text-[15px] text-muted">
+          <p className="mt-1 flex items-center gap-2 text-base text-muted">
             <Avatar user={s.author} size={22} /> <Link href={`/u/${s.author.username}`} className="font-medium text-ink hover:underline">{s.author.name}</Link> · {dateLabel(s.createdAt)} · {timeAgo(s.createdAt)}
           </p>
         </div>
@@ -212,7 +212,7 @@ function Review() {
                       })}
                     </div>
                   </div>
-                  <p className="mt-2 text-xs text-muted">{tr('Orange dots are open notes, green are resolved. Click a dot to jump there.')}</p>
+                  <p className="mt-2 text-xs text-muted">{tr('Click a dot to jump to its note.')}</p>
                 </div>
               </Card>
             ) : (
@@ -230,7 +230,7 @@ function Review() {
             )}
 
             <Card className="p-5">
-              {s.note && <p className="mb-4 whitespace-pre-line text-[15px] leading-relaxed text-ink-2">{s.note}</p>}
+              {s.note && <p className="mb-4 whitespace-pre-line text-base leading-relaxed text-ink-2">{s.note}</p>}
               <div className="flex flex-wrap gap-2">
                 {current && <a href={assetUrl.download(current.id)}><Button variant="outline" size="sm"><Download className="h-4 w-4" /> {tr('Download video')}</Button></a>}
                 {current?.driveUrl && <a href={current.driveUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> {tr('Open in Drive')}</Button></a>}
@@ -293,11 +293,11 @@ function NoteRow({ c, submissionId, authorId, onSeek, confirm }: {
       <div className="flex items-start gap-2.5">
         <Avatar user={c.author} size={30} />
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-1.5 text-[13px]">
+          <p className="flex flex-wrap items-center gap-1.5 text-sm">
             <span className="font-semibold">{c.author.name}</span>
             <span className="text-muted">{timeAgo(c.createdAt)}</span>
             {c.timecodeSec != null && (
-              <button onClick={() => onSeek(c.timecodeSec!)} className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-orange-600 hover:bg-orange-100 dark:text-orange-300">
+              <button onClick={() => onSeek(c.timecodeSec!)} className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-1.5 py-0.5 text-[.75rem] font-semibold tabular-nums text-orange-600 hover:bg-orange-100 dark:text-orange-300">
                 <Clock className="h-3 w-3" />{tc(c.timecodeSec)}
               </button>
             )}
@@ -362,7 +362,7 @@ function Composer({ submissionId, asset, getTime, pause }: { submissionId: strin
           <Send className="h-4 w-4" />
         </button>
       </div>
-      <p className="mt-1.5 text-[11px] text-faint">⌘ + Enter to send</p>
+      <p className="mt-1.5 text-[.75rem] text-faint">⌘ + Enter to send</p>
     </form>
   );
 }

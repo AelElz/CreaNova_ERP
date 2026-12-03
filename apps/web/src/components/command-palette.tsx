@@ -63,12 +63,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         { key: 'a-dm', group: tr('Actions'), label: tr('New message'), hint: 'M', run: () => shell.newMessage('dm'), icon: <MessageSquarePlus /> },
         { key: 'a-channel', group: tr('Actions'), label: tr('Create a channel'), run: () => shell.newMessage('channel'), icon: <Hash /> },
         { key: 'a-theme', group: tr('Actions'), label: isDark ? tr('Switch to light mode') : tr('Switch to dark mode'), run: () => setPref(isDark ? 'light' : 'dark'), icon: <Moon /> },
+        { key: 'p-feed', group: tr('Go to'), label: tr('Feed'), hint: 'G F', href: '/', icon: <Newspaper /> },
         { key: 'p-inbox', group: tr('Go to'), label: tr('Inbox'), hint: 'G I', href: '/inbox', icon: <Inbox /> },
         { key: 'p-work', group: tr('Go to'), label: tr('My work'), hint: 'G M', href: '/tasks', icon: <ListChecks /> },
         { key: 'p-chat', group: tr('Go to'), label: tr('Chat'), hint: 'G C', href: '/chat', icon: <MessagesSquare /> },
         { key: 'p-cal', group: tr('Go to'), label: tr('Calendar'), hint: 'G K', href: '/calendar', icon: <CalendarDays /> },
         { key: 'p-help', group: tr('Go to'), label: tr('Help & docs'), href: '/help', icon: <BookOpen /> },
-        { key: 'p-feed', group: tr('Go to'), label: tr('Feed'), hint: 'G F', href: '/', icon: <Newspaper /> },
         { key: 'p-projects', group: tr('Go to'), label: tr('Projects'), href: '/projects', icon: <FolderKanban /> },
         { key: 'p-library', group: tr('Go to'), label: tr('My library'), href: '/library', icon: <HardDrive /> },
         { key: 'p-portfolio', group: tr('Go to'), label: tr('My portfolio'), href: `/u/${me.username}`, icon: <UserRound /> },
@@ -121,7 +121,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               placeholder={tr('Search projects, deliveries, people, files…')}
               className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint"
             />
-            <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted">esc</kbd>
+            <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[.75rem] text-muted">esc</kbd>
           </div>
           <div className="max-h-[56vh] overflow-y-auto p-2">
             {term.length >= 2 && res.isFetching && !rows.length && <p className="px-3 py-8 text-center text-sm text-muted">{tr('Searching…')}</p>}
@@ -131,7 +131,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               lastGroup = r.group;
               return (
                 <div key={r.key}>
-                  {header && <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-faint">{r.group}</p>}
+                  {header && <p className="px-3 pb-1 pt-3 text-[.75rem] font-semibold uppercase tracking-wider text-faint">{r.group}</p>}
                   <button
                     onMouseEnter={() => setActive(i)}
                     onClick={() => go(r)}

@@ -21,7 +21,7 @@ export function MenuItem({ icon, children, onSelect, danger }: { icon?: ReactNod
     <M.Item
       onSelect={onSelect}
       className={cn(
-        'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] outline-none transition-colors data-[highlighted]:bg-hover max-md:py-3 max-md:text-[15px]',
+        'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-hover max-md:py-3 max-md:text-base',
         danger ? 'text-red-600' : 'text-ink',
       )}
     >

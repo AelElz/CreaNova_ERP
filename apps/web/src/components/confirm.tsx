@@ -43,7 +43,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         icon={<AlertTriangle className="h-[18px] w-[18px]" />}
         className="max-w-md"
       >
-        {opts?.message && <div className="text-[15px] leading-relaxed text-ink-2">{opts.message}</div>}
+        {opts?.message && <div className="text-base leading-relaxed text-ink-2">{opts.message}</div>}
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => close(false)}>{tr('Cancel')}</Button>
           <Button variant={opts?.danger ? 'danger' : 'primary'} onClick={() => close(true)} autoFocus>

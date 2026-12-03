@@ -101,14 +101,14 @@ export function AssigneeMenu({ task, children }: { task: Task; children: React.R
 function TaskRow({ t, showProject }: { t: Task; showProject?: boolean }) {
   const d = due(t.dueDate);
   return (
-    <div className="group flex h-10 items-center gap-2 border-b border-line/60 px-3 text-[13px] hover:bg-hover max-md:h-12">
+    <div className="group flex h-10 items-center gap-2 border-b border-line/60 px-3 text-sm hover:bg-hover max-md:h-12">
       <PriorityMenu task={t}><button className="rounded p-1 hover:bg-surface" aria-label={`${tr('Priority')}: ${priorityMeta[t.priority].label}`}><PriorityIcon priority={t.priority} /></button></PriorityMenu>
-      <span className="w-16 shrink-0 text-[12px] tabular-nums text-faint">{taskId(t)}</span>
+      <span className="w-16 shrink-0 text-xs tabular-nums text-faint">{taskId(t)}</span>
       <StatusMenu task={t}><button className="rounded p-1 hover:bg-surface" aria-label={`${tr('Status')}: ${statusMeta[t.status].label}`}><StatusIcon status={t.status} /></button></StatusMenu>
       <Link href={`/tasks/${t.id}`} className={cn('min-w-0 flex-1 truncate font-medium', (t.status === 'DONE' || t.status === 'CANCELED') && 'text-muted line-through decoration-faint')}>{t.title}</Link>
-      {t._count.comments > 0 && <span className="hidden items-center gap-0.5 text-[12px] text-faint sm:flex"><MessageCircle className="h-3.5 w-3.5" />{t._count.comments}</span>}
-      {showProject && <Link href={`/projects/${t.project.slug}`} className="hidden max-w-[140px] truncate rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted hover:text-ink md:block">{t.project.name}</Link>}
-      {d && <span className={cn('hidden items-center gap-1 text-[12px] sm:flex', d.late ? 'text-red-500' : d.soon ? 'text-orange-500' : 'text-muted')}><CalendarDays className="h-3.5 w-3.5" />{d.label}</span>}
+      {t._count.comments > 0 && <span className="hidden items-center gap-0.5 text-xs text-faint sm:flex"><MessageCircle className="h-3.5 w-3.5" />{t._count.comments}</span>}
+      {showProject && <Link href={`/projects/${t.project.slug}`} className="hidden max-w-[140px] truncate rounded-md border border-line px-1.5 py-0.5 text-[.75rem] text-muted hover:text-ink md:block">{t.project.name}</Link>}
+      {d && <span className={cn('hidden items-center gap-1 text-xs sm:flex', d.late ? 'text-red-500' : d.soon ? 'text-orange-500' : 'text-muted')}><CalendarDays className="h-3.5 w-3.5" />{d.label}</span>}
       <AssigneeMenu task={t}>
         <button className="rounded-full" aria-label={t.assignee ? tr('Assigned to {name}', { name: t.assignee.name }) : tr('Assign')}>
           {t.assignee ? <Avatar user={t.assignee} size={22} className="ring-0" /> : <UserCircle2 className="h-[22px] w-[22px] text-faint" />}
@@ -127,7 +127,7 @@ export function TaskList({ tasks, showProject, projectId }: { tasks: Task[]; sho
     <div className="overflow-hidden rounded-xl border border-line">
       {groups.map(({ s, items }) => (
         <section key={s}>
-          <div className="group flex h-9 items-center gap-2 border-b border-line bg-surface/70 px-3 text-[12px] font-medium">
+          <div className="group flex h-9 items-center gap-2 border-b border-line bg-surface/70 px-3 text-xs font-medium">
             <button onClick={() => setClosed((c) => ({ ...c, [s]: !c[s] }))} className="flex flex-1 items-center gap-2" aria-expanded={!closed[s]}>
               <ChevronDown className={cn('h-3.5 w-3.5 text-faint transition-transform', closed[s] && '-rotate-90')} />
               <StatusIcon status={s} />{statusMeta[s].label}<span className="text-faint">{items.length}</span>
@@ -156,7 +156,7 @@ export function TaskBoard({ tasks, showProject, projectId }: { tasks: Task[]; sh
             onDragOver={(e) => { e.preventDefault(); setOver(s); }} onDragLeave={() => setOver(null)}
             onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/task'); const t = tasks.find((x) => x.id === id); if (t && t.status !== s) update.mutate({ id, status: s, sortOrder: (items[0]?.sortOrder ?? 1000) - 1000 }); }}
             className={cn('flex w-[85vw] max-w-[320px] shrink-0 snap-start flex-col rounded-xl bg-surface/60 p-2 transition md:w-[272px]', over === s && 'bg-teal-500/10 ring-1 ring-teal-500/40')}>
-            <div className="mb-2 flex items-center gap-2 px-1 text-[12px] font-medium">
+            <div className="mb-2 flex items-center gap-2 px-1 text-xs font-medium">
               <StatusIcon status={s} />{statusMeta[s].label}<span className="text-faint">{items.length}</span><span className="flex-1" />
               <button onClick={() => createTask(projectId, s)} className="rounded p-1 text-faint hover:bg-hover hover:text-ink" aria-label={tr('New task in {status}', { status: statusMeta[s].label })}><Plus className="h-3.5 w-3.5" /></button>
             </div>
@@ -166,15 +166,15 @@ export function TaskBoard({ tasks, showProject, projectId }: { tasks: Task[]; sh
                 return (
                   <article key={t.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/task', t.id)}
                     className="cursor-grab rounded-lg border border-line bg-card p-3 shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition hover:border-teal-500/40 active:cursor-grabbing">
-                    <div className="mb-1 flex items-center gap-2 text-[11px] text-faint">{taskId(t)}<span className="flex-1" />
+                    <div className="mb-1 flex items-center gap-2 text-[.75rem] text-faint">{taskId(t)}<span className="flex-1" />
                       <AssigneeMenu task={t}><button aria-label={tr('Assignee')}>{t.assignee ? <Avatar user={t.assignee} size={18} className="ring-0" /> : <UserCircle2 className="h-[18px] w-[18px]" />}</button></AssigneeMenu>
                     </div>
-                    <Link href={`/tasks/${t.id}`} className="block text-[13px] font-medium leading-snug hover:text-teal-600">{t.title}</Link>
+                    <Link href={`/tasks/${t.id}`} className="block text-sm font-medium leading-snug hover:text-teal-600">{t.title}</Link>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <PriorityMenu task={t}><button className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted"><PriorityIcon priority={t.priority} className="h-3 w-3" />{t.priority !== 'NONE' && priorityMeta[t.priority].label}</button></PriorityMenu>
-                      {showProject && <span className="max-w-[120px] truncate rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted">{t.project.name}</span>}
-                      {d && <span className={cn('flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px]', d.late ? 'text-red-500' : d.soon ? 'text-orange-500' : 'text-muted')}><CalendarDays className="h-3 w-3" />{d.label}</span>}
-                      {t._count.comments > 0 && <span className="flex items-center gap-0.5 text-[11px] text-faint"><MessageCircle className="h-3 w-3" />{t._count.comments}</span>}
+                      <PriorityMenu task={t}><button className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[.75rem] text-muted"><PriorityIcon priority={t.priority} className="h-3 w-3" />{t.priority !== 'NONE' && priorityMeta[t.priority].label}</button></PriorityMenu>
+                      {showProject && <span className="max-w-[120px] truncate rounded-md border border-line px-1.5 py-0.5 text-[.75rem] text-muted">{t.project.name}</span>}
+                      {d && <span className={cn('flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[.75rem]', d.late ? 'text-red-500' : d.soon ? 'text-orange-500' : 'text-muted')}><CalendarDays className="h-3 w-3" />{d.label}</span>}
+                      {t._count.comments > 0 && <span className="flex items-center gap-0.5 text-[.75rem] text-faint"><MessageCircle className="h-3 w-3" />{t._count.comments}</span>}
                     </div>
                   </article>
                 );

@@ -53,7 +53,7 @@ export function NewMessageDialog({ open, onOpenChange, mode: initialMode = 'dm' 
     <Dialog open={open} onOpenChange={onOpenChange} title={mode === 'dm' ? tr('New message') : tr('Create a channel')} icon={<MessageSquarePlus className="h-[18px] w-[18px]" />}>
       <div className="mb-4 inline-flex rounded-lg bg-surface p-0.5">
         {(['dm', 'channel'] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)} className={cn('rounded-md px-3 py-1.5 text-[13px] font-medium', mode === m ? 'bg-card text-ink shadow-sm' : 'text-muted')}>
+          <button key={m} onClick={() => setMode(m)} className={cn('rounded-md px-3 py-1.5 text-sm font-medium', mode === m ? 'bg-card text-ink shadow-sm' : 'text-muted')}>
             {m === 'dm' ? tr('Direct message') : tr('Channel')}
           </button>
         ))}
@@ -62,11 +62,11 @@ export function NewMessageDialog({ open, onOpenChange, mode: initialMode = 'dm' 
         <div className="mb-4 space-y-3">
           <Field label={tr('Channel name')}><Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('e.g. shoot-planning')} /></Field>
           <Field label={tr('Topic (optional)')}><Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={tr('What is this channel about?')} /></Field>
-          <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} className="accent-teal-500" />
             {priv ? <Lock className="h-3.5 w-3.5" /> : <Hash className="h-3.5 w-3.5" />} Private — only invited people can see it
           </label>
-          <p className="text-[12px] font-medium text-muted">{tr('Add people (optional)')}</p>
+          <p className="text-xs font-medium text-muted">{tr('Add people (optional)')}</p>
         </div>
       )}
       <div className="relative mb-2">
@@ -78,7 +78,7 @@ export function NewMessageDialog({ open, onOpenChange, mode: initialMode = 'dm' 
           <li key={u.id}>
             <button onClick={() => toggle(u.id)} className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-hover', picked.includes(u.id) && 'bg-teal-50')}>
               <span className="relative"><Avatar user={u} size={28} />{online.has(u.id) && <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-card" />}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{u.name}</span><span className="block truncate text-[12px] text-muted">{u.jobTitle ?? '@' + u.username}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{u.name}</span><span className="block truncate text-xs text-muted">{u.jobTitle ?? '@' + u.username}</span></span>
               {picked.includes(u.id) && <Check className="h-4 w-4 text-teal-600" />}
             </button>
           </li>

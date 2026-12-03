@@ -1,10 +1,10 @@
 'use client';
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity, BookOpen, CalendarDays, ChevronDown, CircleUserRound, FolderKanban, HardDrive, Inbox, Keyboard, LayoutDashboard, ListChecks, LogOut, Menu as MenuIcon,
+  Smartphone, Activity, BookOpen, CalendarDays, ChevronDown, CircleUserRound, FolderKanban, HardDrive, Inbox, Keyboard, LayoutDashboard, ListChecks, LogOut, Menu as MenuIcon,
   MessagesSquare, Monitor, Moon, Newspaper, PenSquare, Search, Settings, Sun, Users, X,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -30,6 +30,9 @@ import { NewMessageDialog } from './chat/new-message-dialog';
 import { ShellContext } from './shell-context';
 import { CreateSheet, InstallBanner, MobileTabBar } from './mobile-nav';
 import { tr } from '@/lib/i18n';
+import { AssistantLauncher } from './assistant-launcher';
+import { AssistantProvider } from './assistant-conversation';
+import { NotificationBell } from './notification-bell';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -65,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SocketProvider>
         <ConnectionBanner />
         <UploadProvider>
-          <Shell user={me.data}>{children}</Shell>
+          <AssistantProvider key={me.data.id}><Shell user={me.data}>{children}</Shell></AssistantProvider>
         </UploadProvider>
       </SocketProvider>
     </SessionContext.Provider>
@@ -75,6 +78,33 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Shell({ user, children }: { user: User; children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const pageContent = useRef<HTMLDivElement>(null);
+  const previousPath = useRef(pathname);
+
+  useLayoutEffect(() => {
+    const from = previousPath.current;
+    previousPath.current = pathname;
+    const content = pageContent.current;
+    if (from === pathname || !content || !content.animate) return;
+
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motion.matches) return;
+    // A phone's chat back gesture already reveals the conversation list beneath it.
+    if (pathname === '/chat' && from.startsWith('/chat/') && window.matchMedia('(max-width: 767px)').matches) return;
+
+    const depthChange = pathname.split('/').filter(Boolean).length - from.split('/').filter(Boolean).length;
+    const entry = depthChange ? `translateX(${Math.sign(depthChange) * 14}px)` : 'translateY(6px)';
+    const animation = content.animate(
+      [{ opacity: 0.42, transform: entry }, { opacity: 1, transform: 'none' }],
+      { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+    );
+    const stop = () => animation.cancel();
+    motion.addEventListener('change', stop);
+    return () => {
+      motion.removeEventListener('change', stop);
+      stop();
+    };
+  }, [pathname]);
   const qc = useQueryClient();
   const { pref, setPref } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -109,7 +139,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   });
 
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/'));
-  const fullBleed = pathname.startsWith('/chat');
+  const fullBleed = pathname.startsWith('/chat') || pathname === '/assistant';
   // inside a conversation on a phone: full screen, no app header / tab bar (the conversation has its own)
   const inConversation = /^\/chat\/[^/]+/.test(pathname);
   const titles: Record<string, string> = { '/': tr('Feed'), '/chat': tr('Chat'), '/tasks': tr('My work'), '/inbox': tr('Inbox'), '/projects': tr('Projects'), '/calendar': tr('Calendar'), '/library': tr('My library'), '/team': tr('Team'), '/help': tr('Help'), '/settings': tr('Settings'), '/admin': tr('Dashboard'), '/deliveries': tr('Review'), '/u': tr('Profile') };
@@ -143,7 +173,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   }
 
   const sidebar = (
-    <aside className="flex h-full w-[240px] flex-col bg-frame px-2.5 pb-3 pt-3 text-[13px]">
+    <aside className="flex h-full w-[240px] flex-col overflow-y-auto bg-frame px-2.5 pb-3 pt-3 text-sm">
       {/* Workspace header */}
       <div className="mb-3 flex items-center gap-1">
         <Menu
@@ -157,15 +187,15 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
           }
         >
           <div className="px-3 pb-2 pt-1">
-            <p className="text-[13px] font-semibold">{user.name}</p>
-            <p className="text-[12px] text-muted">{user.email}</p>
+            <p className="text-sm font-semibold">{user.name}</p>
+            <p className="text-xs text-muted">{user.email}</p>
           </div>
           <MenuSeparator />
           <MenuItem icon={<CircleUserRound />} onSelect={() => router.push(`/u/${user.username}`)}>{tr('My portfolio')}</MenuItem>
           <MenuItem icon={<Settings />} onSelect={() => router.push('/settings')}>{tr('Settings')}</MenuItem>
           <MenuItem icon={<Keyboard />} onSelect={() => setHelpOpen(true)}>{tr('Keyboard shortcuts')}</MenuItem>
           <MenuSeparator />
-          <div className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-faint">{tr('Appearance')}</div>
+          <div className="px-3 pb-1 pt-1.5 text-[.75rem] font-semibold uppercase tracking-wider text-faint">{tr('Appearance')}</div>
           {themes.map((t) => (
             <MenuItem key={t.key} icon={t.icon} onSelect={() => setPref(t.key)}>
               <span className="flex-1">{t.label}</span>
@@ -175,18 +205,19 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
           <MenuSeparator />
           <MenuItem icon={<LogOut />} onSelect={logout} danger>{tr('Sign out')}</MenuItem>
         </Menu>
+        <NotificationBell />
         <button onClick={() => setSearchOpen(true)} className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label={tr('Search (⌘K)')} title={tr('Search  ⌘K')}><Search className="h-4 w-4" /></button>
-        <button onClick={() => setDelivery({ open: true })} className="rounded-lg bg-orange-500 p-2 text-white shadow-sm hover:bg-orange-600" aria-label={tr('New delivery (D)')} title={tr('New delivery  D')}><PenSquare className="h-4 w-4" /></button>
+        <button onClick={() => setDelivery({ open: true })} className="rounded-lg bg-action p-2 text-action-ink shadow-sm ring-1 ring-inset ring-action-ink/10 hover:bg-action-hover" aria-label={tr('New delivery (D)')} title={tr('New delivery  D')}><PenSquare className="h-4 w-4" /></button>
       </div>
 
       <nav className="space-y-px">
-        <NavLink href="/inbox" label={tr('Inbox')} icon={Inbox} active={isActive('/inbox')} count={inboxCount} accent />
-        <NavLink href="/tasks" label={tr('My work')} icon={ListChecks} active={isActive('/tasks')} count={myOpen.data} />
         <NavLink href="/" label={tr('Feed')} icon={Newspaper} active={isActive('/')} />
+        <NavLink href="/tasks" label={tr('My work')} icon={ListChecks} active={isActive('/tasks')} count={myOpen.data} />
+        <NavLink href="/inbox" label={tr('Inbox')} icon={Inbox} active={isActive('/inbox')} count={inboxCount} accent />
         <NavLink href="/chat" label={tr('Chat')} icon={MessagesSquare} active={isActive('/chat')} count={unreadChat.data?.count} accent />
       </nav>
 
-      <p className="mb-1 mt-5 px-2 text-[11px] font-medium text-faint">{tr('Workspace')}</p>
+      <p className="mb-1 mt-5 px-2 text-[.75rem] font-medium text-faint">{tr('Workspace')}</p>
       <nav className="space-y-px">
         <NavLink href="/projects" label={tr('Projects')} icon={FolderKanban} active={isActive('/projects')} />
         <NavLink href="/calendar" label={tr('Calendar')} icon={CalendarDays} active={isActive('/calendar')} />
@@ -196,7 +227,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
 
       {isAdmin && (
         <>
-          <p className="mb-1 mt-5 px-2 text-[11px] font-medium text-faint">{tr('Admin')}</p>
+          <p className="mb-1 mt-5 px-2 text-[.75rem] font-medium text-faint">{tr('Admin')}</p>
           <nav className="space-y-px">
             <NavLink href="/admin" label={tr('Dashboard')} icon={LayoutDashboard} active={pathname === '/admin'} />
             <NavLink href="/admin/members" label={tr('Members')} icon={Users} active={isActive('/admin/members')} />
@@ -206,18 +237,19 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
       )}
 
       <div className="mt-auto space-y-px">
+        <NavLink href="/install" label={tr('Install on phone')} icon={Smartphone} active={false} />
         <NavLink href="/help" label={tr('Help & docs')} icon={BookOpen} active={isActive('/help')} />
         <Link href={`/u/${user.username}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-hover">
           <Avatar user={user} size={22} />
           <span className="min-w-0 flex-1 truncate font-medium">{user.name}</span>
-          <span className="eyebrow text-[11px] text-faint">{isAdmin ? tr('admin') : tr('member')}</span>
+          <span className="eyebrow text-[.75rem] text-faint">{isAdmin ? tr('admin') : tr('member')}</span>
         </Link>
       </div>
     </aside>
   );
 
   return (
-    <ShellContext.Provider value={{ createTask: (projectId, status) => setTask({ open: true, projectId, status }), newMessage: (mode = 'dm') => setMessage({ open: true, mode }) }}>
+    <ShellContext.Provider value={{ openSearch: () => setSearchOpen(true), createTask: (projectId, status) => setTask({ open: true, projectId, status }), newMessage: (mode = 'dm') => setMessage({ open: true, mode }) }}>
       <DeliveryContext.Provider value={{ openDelivery: (projectId, task) => setDelivery({ open: true, projectId, task }) }}>
         <div className="studio-shell min-h-svh bg-frame" data-compact={compact} data-dragging={dragging}
           style={{ '--sidebar-width': width + 'px' } as CSSProperties}>
@@ -249,7 +281,8 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
             <header className={cn('glass safe-top sticky top-0 z-20 border-b transition-[border-color,box-shadow] duration-200 lg:hidden', scrolled ? 'border-line/50 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.45)]' : 'border-transparent')}>
               <div className="flex h-14 items-center gap-1 px-2">
                 <button onClick={() => setMobileOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label={tr('Open menu')}><MenuIcon className="h-5 w-5" /></button>
-                <span className="flex flex-1 items-center gap-2 truncate text-[17px] font-semibold tracking-tight">{mobileTitle}</span>
+                <span className="flex flex-1 items-center gap-2 truncate text-lg font-semibold tracking-tight">{mobileTitle}</span>
+                <NotificationBell variant="bar" />
                 <button onClick={() => setSearchOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label={tr('Search')}><Search className="h-5 w-5" /></button>
                 <Link href={`/u/${user.username}`} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl" aria-label={tr('My profile')}><Avatar user={user} size={30} /></Link>
               </div>
@@ -269,15 +302,18 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
               if (document.activeElement instanceof HTMLElement && document.activeElement.closest('.desktop-sidebar')) document.activeElement.blur();
             }
           }} className="lg:py-2 lg:pr-2">
-            <div className={cn('bg-canvas lg:rounded-xl lg:border lg:border-line',
+            <div className={cn('overflow-x-clip bg-canvas lg:rounded-xl lg:border lg:border-line',
               fullBleed
                 ? inConversation
                   ? 'h-[100dvh] overflow-hidden lg:h-[calc(100svh-16px)]'
                   : 'h-[calc(100dvh-56px-64px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden lg:h-[calc(100svh-16px)]'
                 : 'min-h-[calc(100svh-56px)] pb-tabbar lg:min-h-[calc(100svh-16px)] lg:pb-0')}>
-              {fullBleed ? children : <div className="mx-auto max-w-[1180px] px-4 py-6 md:px-8 md:py-8">{children}</div>}
+              <div ref={pageContent} className={fullBleed ? 'h-full' : 'mx-auto max-w-[1180px] px-4 py-6 md:px-8 md:py-8'}>
+                {children}
+              </div>
             </div>
           </main>
+          {pathname === '/' && <AssistantLauncher />}
         </div>
         <NewDeliveryDialog key={delivery.task?.id ?? 'standalone'} task={delivery.task} open={delivery.open} projectId={delivery.projectId} onOpenChange={(open) => setDelivery((d) => ({ ...d, open }))} />
         <CreateTaskDialog open={task.open} projectId={task.projectId} status={task.status} onOpenChange={(open) => setTask((t) => ({ ...t, open }))} />
@@ -316,7 +352,7 @@ function NavLink({ href, label, icon: Icon, active, count, accent }: { href: str
       <Icon className={cn('h-4 w-4', active ? 'text-teal-600 dark:text-teal-300' : 'text-muted')} />
       <span className="flex-1">{label}</span>
       {!!count && (
-        <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold tabular-nums', accent ? 'bg-orange-500 text-white' : 'bg-surface text-muted')}>
+        <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[.75rem] font-semibold tabular-nums', accent ? 'bg-orange-500 text-white' : 'bg-surface text-muted')}>
           {count > 99 ? '99+' : count}
         </span>
       )}

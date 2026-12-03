@@ -137,8 +137,8 @@ export function Dialog({
             <div className="flex items-start gap-3 border-b border-line/70 px-5 pb-4 pt-2 md:px-6 md:py-5">
               {icon && <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-600">{icon}</div>}
               <div className="min-w-0 flex-1">
-                <D.Title className="headline text-[17px]">{title}</D.Title>
-                {description ? <D.Description className="mt-0.5 text-[13px] text-muted">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
+                <D.Title className="headline text-lg">{title}</D.Title>
+                {description ? <D.Description className="mt-0.5 text-sm text-muted">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
               </div>
               <D.Close className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted transition-colors hover:bg-hover hover:text-ink md:h-8 md:w-8 md:bg-transparent md:rounded-lg" aria-label={tr('Close')}>
                 <X className="h-[18px] w-[18px]" />

@@ -19,16 +19,15 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   return (
     <main className="flex min-h-[70svh] flex-col items-center justify-center px-6 text-center">
       <title>{`${tr('Something went wrong')} · CreaNova Hub`}</title>
-      <p className="eyebrow text-xl text-orange-500">{tr('(oops)')}</p>
       <h1 className="headline mt-1 text-3xl">{tr('This page hit a snag')}</h1>
-      <p className="mt-2 max-w-sm text-[15px] text-muted">
+      <p className="mt-2 max-w-sm text-base text-muted">
         {tr('Anything already saved is safe — deliveries, files and messages aren’t affected. Try again, and if it keeps happening send the reference below to your studio admin.')}
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-2">
-        <button onClick={() => retry()} className="inline-flex h-11 items-center rounded-full bg-teal-500 px-6 text-[15px] font-medium text-white transition hover:bg-teal-600">{tr('Try again')}</button>
-        <a href="/" className="inline-flex h-11 items-center rounded-full bg-surface px-6 text-[15px] font-medium text-ink transition hover:bg-line">{tr('Back to the feed')}</a>
+        <button onClick={() => retry()} className="inline-flex h-11 items-center rounded-full bg-teal-500 px-6 text-base font-medium text-white transition hover:bg-teal-600">{tr('Try again')}</button>
+        <a href="/" className="inline-flex h-11 items-center rounded-full bg-surface px-6 text-base font-medium text-ink transition hover:bg-line">{tr('Back to the feed')}</a>
       </div>
-      <button onClick={copy} className="mt-6 rounded-full px-3 py-1 text-[13px] text-muted transition hover:bg-surface hover:text-ink">
+      <button onClick={copy} className="mt-6 rounded-full px-3 py-1 text-sm text-muted transition hover:bg-surface hover:text-ink">
         {tr('Reference')} <span className="font-mono font-semibold text-ink-2">{ref}</span> · {copied ? tr('copied') : tr('copy details')}
       </button>
     </main>

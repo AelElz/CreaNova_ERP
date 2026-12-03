@@ -274,7 +274,7 @@ function Tile({ stream, user, isLocal, muted, video }: { stream: MediaStream | n
     <div className={cn('relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-[#111315] ring-2 transition', speaking && !muted ? 'ring-emerald-500' : 'ring-transparent')}>
       <video ref={ref} autoPlay playsInline muted={isLocal} className={cn('h-full w-full object-cover', !showVideo && 'hidden', isLocal && 'scale-x-[-1]')} />
       {!showVideo && user.id && <Avatar user={{ id: user.id, name: user.name ?? '?', avatarKey: user.avatarKey ?? null }} size={64} className="ring-0" />}
-      <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-[12px] font-medium text-white">
+      <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
         {muted && <MicOff className="h-3 w-3 text-red-400" />}{user.name}{isLocal && ' (you)'}
       </span>
     </div>
@@ -299,7 +299,7 @@ export function CallStage({ call }: { call: ReturnType<typeof useCall> }) {
         <CallBtn onClick={call.toggleMute} active={!call.muted} label={call.muted ? tr('Unmute') : tr('Mute')}>{call.muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</CallBtn>
         <CallBtn onClick={call.toggleVideo} active={call.videoOn} label={call.videoOn ? tr('Turn camera off') : tr('Turn camera on')}>{call.videoOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}</CallBtn>
         <CallBtn onClick={call.toggleShare} active={call.sharing} label={call.sharing ? tr('Stop sharing') : tr('Share screen')}><MonitorUp className="h-5 w-5" /></CallBtn>
-        <button onClick={call.leave} className="flex h-11 items-center gap-2 rounded-full bg-red-600 px-5 text-[13px] font-semibold text-white hover:bg-red-700" aria-label={tr('Leave call')}><PhoneOff className="h-5 w-5" />{tr('Leave')}</button>
+        <button onClick={call.leave} className="flex h-11 items-center gap-2 rounded-full bg-red-600 px-5 text-sm font-semibold text-white hover:bg-red-700" aria-label={tr('Leave call')}><PhoneOff className="h-5 w-5" />{tr('Leave')}</button>
       </div>
     </div>
   );

@@ -40,7 +40,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader icon={<Settings />} eyebrow={tr('your account')} title={tr('Settings')} subtitle={tr('Your profile, password and language.')} />
+      <PageHeader icon={<Settings />} title={tr('Settings')} subtitle={tr('Your profile, password and language.')} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
           <SectionTitle icon={<UserRound />}>{tr('Profile')}</SectionTitle>
@@ -69,7 +69,7 @@ export default function SettingsPage() {
             <Field label={tr('New password')} hint={tr('At least 8 characters.')}><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
             <Button type="submit" loading={busy === 'pw'}>{tr('Change password')}</Button>
           </form>
-          <p className="mt-5 rounded-2xl bg-surface p-4 text-[13px] text-muted">{tr('Passwords are stored as an argon2id hash. Even admins can’t see them — they can only set a new one for you.')}</p>
+          <p className="mt-5 rounded-2xl bg-surface p-4 text-sm text-muted">{tr('Passwords are stored as an argon2id hash. Even admins can’t see them — they can only set a new one for you.')}</p>
         </Card>
         <Card className="p-6 lg:col-span-2">
           <SectionTitle icon={<Palette />}>{tr('Appearance')}</SectionTitle>
@@ -84,12 +84,12 @@ export default function SettingsPage() {
         </Card>
         <Card className="p-6 lg:col-span-2">
           <SectionTitle icon={<Languages />}>{tr('Language')}</SectionTitle>
-          <p className="-mt-2 mb-4 text-[13px] text-muted">{tr('Choose the language of the hub. Only you see this choice, and it is saved on this device.')}</p>
+          <p className="-mt-2 mb-4 text-sm text-muted">{tr('Choose the language of the hub. Only you see this choice, and it is saved on this device.')}</p>
           <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={tr('Language')}>
             {([['en', 'English', 'EN', 'The hub in English'], ['fr', 'Français', 'FR', 'Le hub en français']] as const).map(([k, l, code, d]) => (
               <button key={k} role="radio" aria-checked={lang === k} lang={k} onClick={() => { if (lang === k) return; setLang(k as Lang); toast.success(k === 'fr' ? 'Langue : français' : 'Language: English'); }}
                 className={cn('flex items-start gap-3 rounded-2xl border p-4 text-left transition', lang === k ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-500/20' : 'border-line hover:bg-surface')}>
-                <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[12px] font-bold', lang === k ? 'bg-teal-500 text-white' : 'bg-surface text-muted')}>{code}</span>
+                <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold', lang === k ? 'bg-teal-500 text-white' : 'bg-surface text-muted')}>{code}</span>
                 <span><span className="block text-sm font-semibold">{l}</span><span className="block text-xs text-muted">{d}</span></span>
               </button>
             ))}

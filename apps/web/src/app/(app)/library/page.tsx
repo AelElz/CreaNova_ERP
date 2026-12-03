@@ -93,7 +93,6 @@ function Library() {
     <>
       <PageHeader
         icon={<HardDrive />}
-        eyebrow={tr('(03) footage & documents')}
         tabTitle={tr('Library')}
         title={readOnly && data ? tr('{name}’s library', { name: data.owner.name }) : tr('My library')}
         subtitle={data ? tr('{files} · {size} — footage, photos and documents, organised in folders.', { files: plural(data.usage.files, '{n} file', '{n} files'), size: bytes(data.usage.bytes) }) : ' '}
@@ -109,7 +108,7 @@ function Library() {
       )}
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <nav className="flex min-w-0 flex-1 items-center gap-1 text-[15px]">
+        <nav className="flex min-w-0 flex-1 items-center gap-1 text-base">
           <Link href={href()} className={cn('rounded-lg px-2 py-1 font-semibold hover:bg-surface', !folderId && 'text-teal-700')}>{tr('Library')}</Link>
           {data?.breadcrumbs.map((b, i) => (
             <span key={b.id} className="flex min-w-0 items-center gap-1">
@@ -165,7 +164,7 @@ function Library() {
                   <AssetThumb asset={a} onClick={() => setViewing(a)} className="aspect-square" />
                   <div className="mt-2 flex items-start gap-1">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium">{a.name}</p>
+                      <p className="truncate text-sm font-medium">{a.name}</p>
                       <p className="text-xs text-muted">{bytes(a.size)} · {timeAgo(a.createdAt)}</p>
                     </div>
                     {assetMenu(a)}

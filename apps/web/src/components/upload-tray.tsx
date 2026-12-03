@@ -40,7 +40,7 @@ export function UploadTray() {
               <li key={i.id} className="flex items-center gap-3 px-4 py-2.5">
                 <Icon className="h-4 w-4 shrink-0 text-teal-600" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium">{i.file.name}</p>
+                  <p className="truncate text-sm font-medium">{i.file.name}</p>
                   <p className={cn('truncate text-xs', i.status === 'error' ? 'text-red-500' : i.status === 'retrying' ? 'text-orange-500' : 'text-muted')}>
                     {i.status === 'retrying' && <WifiOff className="mr-1 inline h-3 w-3" />}
                     {i.status === 'done' ? `${tr('Done')} · ${i.target.label}` : i.status === 'error' ? i.error : i.status === 'cancelled' ? tr('Cancelled') : i.status === 'queued' ? `${tr('Waiting')} · ${i.target.label}` : i.error ?? `${i.progress}% · ${bytes(i.file.size)}`}

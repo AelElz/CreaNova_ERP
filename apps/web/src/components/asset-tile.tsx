@@ -32,7 +32,7 @@ export function AssetThumb({ asset, className, onClick, showMeta = true }: { ass
         </span>
       )}
       {showMeta && asset.durationSec ? (
-        <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">{duration(asset.durationSec)}</span>
+        <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[.75rem] font-medium tabular-nums text-white">{duration(asset.durationSec)}</span>
       ) : null}
       {asset.driver === 'GDRIVE' && (
         <span title={tr('Saved in Google Drive')} className="absolute left-2 top-2 rounded-full bg-white/90 p-1 text-teal-600 shadow-sm"><CloudUpload className="h-3 w-3" /></span>
@@ -51,7 +51,7 @@ export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: 
           {asset && (
             <>
               <div className="flex items-center gap-3 px-5 py-4 text-white">
-                <D.Title className="min-w-0 flex-1 truncate text-[15px] font-medium">{asset.name}</D.Title>
+                <D.Title className="min-w-0 flex-1 truncate text-base font-medium">{asset.name}</D.Title>
                 <D.Description className="sr-only">{tr('File preview')}</D.Description>
                 <span className="hidden text-sm text-white/60 sm:block">{bytes(asset.size)}</span>
                 {asset.driveUrl && (

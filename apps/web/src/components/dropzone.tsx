@@ -40,8 +40,8 @@ export function Dropzone({ files, onChange, compact }: { files: File[]; onChange
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-card text-teal-500 shadow-card">
           <UploadCloud className="h-6 w-6" />
         </div>
-        <p className="text-[15px] font-semibold">{tr('Drop videos, photos or documents')}</p>
-        <p className="mt-0.5 text-[13px] text-muted">{tr('or click to browse — up to 50 files')}</p>
+        <p className="text-base font-semibold">{tr('Drop videos, photos or documents')}</p>
+        <p className="mt-0.5 text-sm text-muted">{tr('or click to browse — up to 50 files')}</p>
         <input ref={input} type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </div>
       {files.length > 0 && (

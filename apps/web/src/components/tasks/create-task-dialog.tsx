@@ -43,7 +43,7 @@ export function CreateTaskDialog({ open, onOpenChange, projectId, status }: { op
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={tr('New task')} description={tr('Something someone needs to do — shoot, edit, design, deliver.')} icon={<ListPlus className="h-[18px] w-[18px]" />} className="max-w-xl">
       <form onSubmit={submit} className="space-y-4">
-        <Input autoFocus value={f.title} onChange={set('title')} placeholder={tr('Task title, e.g. Cut 15s teaser for Instagram')} required className="h-11 text-[15px] font-medium" aria-label={tr('Title')} />
+        <Input autoFocus value={f.title} onChange={set('title')} placeholder={tr('Task title, e.g. Cut 15s teaser for Instagram')} required className="h-11 text-base font-medium" aria-label={tr('Title')} />
         <Textarea value={f.description} onChange={set('description')} placeholder={tr('Add details, links, references… (optional)')} aria-label={tr('Description')} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr('Project')}>

@@ -61,12 +61,12 @@ export function SubmissionCard({ s }: { s: Submission }) {
       <div className="flex items-start gap-3 px-5 pt-5">
         <Link href={`/u/${s.author.username}`}><Avatar user={s.author} size={42} /></Link>
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] leading-snug">
+          <p className="text-base leading-snug">
             <Link href={`/u/${s.author.username}`} className="font-semibold hover:underline">{s.author.name}</Link>
             <span className="text-muted"> {tr('delivered to')} </span>
             <Link href={`/projects/${s.project.slug}`} className="font-semibold text-teal-700 hover:underline">{s.project.name}</Link>
           </p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
             <span title={new Date(s.createdAt).toLocaleString(locale())}>{timeAgo(s.createdAt)}</span>·
             <span>{brandLabel(s.project.brand)}</span>·
             <span>{typeLabel[s.type]}</span>
@@ -85,7 +85,7 @@ export function SubmissionCard({ s }: { s: Submission }) {
         <h3 className="headline text-lg">
           <Link href={`/deliveries/${s.id}`} className="hover:text-teal-600">{s.title}</Link> {s.version > 1 && <Badge tone="teal" className="ml-1 align-middle">v{s.version}</Badge>}
         </h3>
-        {s.note && <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink-2">{s.note}</p>}
+        {s.note && <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-ink-2">{s.note}</p>}
         {s.reviewNote && s.reviewStatus !== 'PENDING' && (
           <p className="mt-2 rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-600">
             <b>{s.reviewedBy?.name ?? tr('Reviewer')} :</b> {s.reviewNote}
@@ -187,7 +187,7 @@ export function Reactions({ s }: { s: Submission }) {
             !n && !mine && 'opacity-70 hover:opacity-100',
           )}
         >
-          <span className="text-[15px] leading-none">{EMOJI[e]}</span>
+          <span className="text-base leading-none">{EMOJI[e]}</span>
           {n > 0 && <span className="text-xs font-semibold tabular-nums">{n}</span>}
         </button>
       ))}
@@ -214,8 +214,8 @@ function Comments({ submissionId }: { submissionId: string }) {
         <div key={c.id} className="flex gap-2.5">
           <Avatar user={c.author} size={30} />
           <div className="rounded-2xl bg-card px-3.5 py-2 shadow-card">
-            <p className="text-[13px] font-semibold">{c.author.name} <span className="font-normal text-muted">· {timeAgo(c.createdAt)}</span>
-              {c.timecodeSec != null && <Link href={`/deliveries/${submissionId}?t=${Math.floor(c.timecodeSec)}`} className="ml-1.5 rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-teal-700">{duration(c.timecodeSec) || '0:00'}</Link>}
+            <p className="text-sm font-semibold">{c.author.name} <span className="font-normal text-muted">· {timeAgo(c.createdAt)}</span>
+              {c.timecodeSec != null && <Link href={`/deliveries/${submissionId}?t=${Math.floor(c.timecodeSec)}`} className="ml-1.5 rounded-md bg-teal-50 px-1.5 py-0.5 text-[.75rem] font-semibold tabular-nums text-teal-700">{duration(c.timecodeSec) || '0:00'}</Link>}
             </p>
             <p className="whitespace-pre-line text-sm">{c.body}</p>
           </div>

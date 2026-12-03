@@ -25,8 +25,8 @@ export class AssetsService {
    *  - everyone in the team when it is part of a delivery or attached to a project
    * Personal library files stay private to the owner (+ admins).
    */
-  canRead(user: AuthUser, a: Pick<Asset, 'ownerId' | 'submissionId' | 'projectId'>) {
-    return user.role === Role.ADMIN || a.ownerId === user.id || !!a.submissionId || !!a.projectId;
+  canRead(user: AuthUser, a: Pick<Asset, 'ownerId' | 'submissionId' | 'projectId' | 'origin'>) {
+    return user.role === Role.ADMIN || a.ownerId === user.id || !!a.submissionId || !!a.projectId || a.origin === 'portfolio';
   }
 
   /** Chat files: readable by everyone in the conversation (or anyone for public channels). */
