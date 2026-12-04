@@ -2,7 +2,7 @@
 # CreaNova Hub API (NestJS). Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t creanova-api .
 
-FROM node:24-bookworm-slim AS base
+FROM node:25-bookworm-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /repo
