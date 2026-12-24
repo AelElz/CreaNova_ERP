@@ -28,6 +28,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci -w apps/api --include-workspace-
 
 # ── runtime: no compilers, no dev packages, runs as the unprivileged "node" user ──
 FROM base AS runtime
+# ffmpeg/ffprobe make the cover image and read the length of every uploaded video
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production PORT=4000 STORAGE_ROOT=/data/storage
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=build /repo/node_modules/.prisma ./node_modules/.prisma
