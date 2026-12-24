@@ -71,6 +71,8 @@ model User {
   googleId     String?   @unique // filled once Google sign-in is enabled
   role         Role      @default(MEMBER)
   jobTitle     String? // "Video editor", "Videographer", ...
+  phone        String? // shown to admins only
+  termsAcceptedAt DateTime? // set when the account came from the sign-up form
   brand        Brand     @default(CREANOVA)
   bio          String?
   avatarKey    String? // storage key of the avatar image
@@ -495,10 +497,17 @@ model StudioRole {
   users User[]
 }
 
+/// Someone waiting for an admin: a Google sign-in (subject = Google id) or the sign-up form
+/// (subject = "signup-<uuid>", with the fields below filled in).
 model AccessRequest {
   subject String @id
   email String
   name String
   rejected Boolean @default(false)
+  passwordHash String? // sealed like User.passwordHash; never returned by the API
+  phone String?
+  roleKey String? // studio role the person asked for; the admin decides
+  photoKey String?
+  termsAcceptedAt DateTime?
   createdAt DateTime @default(now())
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { formatPhone } from '@/lib/phone';
 import { AdminOnly } from '@/components/admin-guard';
 import { Button } from '@/components/ui/button';
 
@@ -12,7 +13,7 @@ type Choice = { key: string; label: string };
 type Access = {
   roles: Choice[];
   requests: { subject: string; name: string; email: string }[];
-  members: { id: string; name: string; email: string; role: string; studioRoles: { key: string }[] }[];
+  members: { id: string; name: string; email: string; phone: string | null; role: string; studioRoles: { key: string }[] }[];
 };
 
 export default function AccessPage() {
@@ -29,7 +30,7 @@ function AccessPanel() {
     <h2 className="headline text-lg">Member roles</h2>
     {data.members.map(m => {
       const roles = [...m.studioRoles.map(r => r.key), ...(m.role === 'ADMIN' ? ['admin'] : [])].sort();
-      return <RoleEditor key={m.id+roles.join(',')} title={m.name} email={m.email} path={'/access/members/'+m.id} options={data.roles} current={roles} />;
+      return <RoleEditor key={m.id+roles.join(',')} title={m.name} email={m.phone ? `${m.email} · ${formatPhone(m.phone)}` : m.email} path={'/access/members/'+m.id} options={data.roles} current={roles} />;
     })}
   </div>;
 }

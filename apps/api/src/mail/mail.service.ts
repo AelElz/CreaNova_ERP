@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import nodemailer, { Transporter } from 'nodemailer';
+import type { InlineImage } from './brand-email';
 
 /**
  * Sends e-mail through any SMTP server (Gmail / Google Workspace, Resend, Brevo...).
@@ -25,11 +26,11 @@ export class MailService {
     return !!this.transporter;
   }
 
-  async send(to: string, subject: string, text: string, html?: string) {
+  async send(to: string, subject: string, text: string, html?: string, attachments?: InlineImage[]) {
     if (!this.transporter) {
       this.log.warn(`(SMTP not configured) e-mail to ${to}: ${subject}\n${text}`);
       return;
     }
-    await this.transporter.sendMail({ from: process.env.MAIL_FROM ?? 'CreaNova Hub <no-reply@creanova.ma>', to, subject, text, html });
+    await this.transporter.sendMail({ from: process.env.MAIL_FROM ?? 'CreaNova Hub <no-reply@creanova.ma>', to, subject, text, html, attachments });
   }
 }

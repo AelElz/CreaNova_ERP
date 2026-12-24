@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -25,6 +25,13 @@ export class AuthService {
   async login(identifier: string, password: string) {
     const id = identifier.trim().toLowerCase();
     const user = await this.prisma.user.findFirst({ where: { OR: [{ email: id }, { username: id }] } });
+    if (!user) {
+      // Signed up but not approved yet: say so, but only to someone who knows the password.
+      const waiting = await this.prisma.accessRequest.findFirst({ where: { email: id, rejected: false, passwordHash: { not: null } } });
+      if (waiting?.passwordHash && (await this.passwords.verify(waiting.passwordHash, password))) {
+        throw new ForbiddenException('Your account is waiting for approval by a studio admin.');
+      }
+    }
     // Same error for unknown user / wrong password / disabled account
     if (!user || user.googleId || !user.passwordHash || !user.isActive || !(await this.passwords.verify(user.passwordHash, password))) {
       throw new UnauthorizedException('Wrong e-mail or password');

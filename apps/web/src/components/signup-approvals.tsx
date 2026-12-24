@@ -5,9 +5,10 @@ import { ChevronDown, UserPlus } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { formatPhone } from '@/lib/phone';
 import { Button } from './ui/button';
 
-type Request = { subject: string; name: string; email: string };
+type Request = { subject: string; name: string; email: string; phone: string | null; roleKey: string | null; photoKey: string | null };
 type Choice = { key: string; label: string };
 type Queue = { requests: Request[]; roles: Choice[] };
 type Result = { username?: string; label: string };
@@ -39,7 +40,8 @@ function RequestForm({ request, roles, onDone }: { request: Request; roles: Choi
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<string[]>([]);
+  const asked = roles.find(role => role.key === request.roleKey);
+  const [selected, setSelected] = useState<string[]>(asked ? [asked.key] : []);
   const endpoint = '/access/requests/' + encodeURIComponent(request.subject);
   async function decide(profile?: FormData) {
     setBusy(true);
@@ -67,11 +69,18 @@ function RequestForm({ request, roles, onDone }: { request: Request; roles: Choi
   return <form onSubmit={approve} className="border-b border-line pb-4 last:border-0 last:pb-0">
     <fieldset disabled={busy} className="space-y-3">
       <legend className="font-semibold">{request.name}</legend>
-      <p className="break-all text-sm text-muted">{request.email}</p>
+      <div className="flex items-center gap-3">
+        {request.photoKey && <img src={'/api' + endpoint + '/photo'} alt={t('Photo of {name}', { name: request.name })} className="h-16 w-16 shrink-0 rounded-full object-cover" />}
+        <div className="min-w-0 text-sm text-muted">
+          <p className="break-all">{request.email}</p>
+          {request.phone && <p><a href={'tel:' + request.phone.replace(/[^+\d]/g, '')} className="hover:underline">{formatPhone(request.phone)}</a></p>}
+          {asked && <p>{t('Asked for: {role}', { role: t(asked.label) })}</p>}
+        </div>
+      </div>
       <div className="grid gap-3 text-sm sm:grid-cols-3">
         <label>{t('Display name')}<input name="name" className={field} defaultValue={request.name.slice(0,80)} required minLength={2} maxLength={80}/></label>
         <label>{t('Profile username (optional)')}<input name="username" className={field} pattern="[a-z0-9._\-]{3,30}" title={t('3–30 lowercase letters, digits, dots, underscores or hyphens')} maxLength={30}/></label>
-        <label>{t('Job title (optional)')}<input name="jobTitle" className={field} maxLength={80}/></label>
+        <label>{t('Job title (optional)')}<input name="jobTitle" className={field} defaultValue={asked?.label} maxLength={80}/></label>
       </div>
       <fieldset><legend className="mb-2 text-sm font-semibold">{t('Assign roles')}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">{roles.map(role => <label key={role.key} className="flex items-center gap-2 text-sm">
