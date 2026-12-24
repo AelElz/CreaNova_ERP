@@ -180,14 +180,14 @@ body {
 
 .glass {
   background: color-mix(in srgb, var(--c-card) 72%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
 }
 /* bars: a heavier material, with a bright top edge = light catching the glass */
 .glass-bar {
   background: color-mix(in srgb, var(--c-card) 68%, transparent);
-  backdrop-filter: saturate(180%) blur(24px);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
   box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55), 0 -0.5px 0 var(--c-line);
 }
 .dark .glass-bar { box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.08), 0 -0.5px 0 var(--c-line); }
@@ -199,7 +199,7 @@ body {
 }
 .animate-menu-in { animation: menu-in 0.16s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 
-:focus-visible {
+:focus-visible:not(.focus-visible\:outline-none) {
   outline: 2px solid #1f8f97;
   outline-offset: 2px;
 }
@@ -227,13 +227,13 @@ body {
 }
 /* Reduce transparency → frosted surfaces become solid */
 @media (prefers-reduced-transparency: reduce) {
-  .glass, .glass-bar { background: var(--c-card); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass, .glass-bar { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* Increase contrast → solid surfaces with defined borders */
 @media (prefers-contrast: more) {
   :root { --c-line: #b8bcc2; --c-muted: #4b4f56; --c-faint: #6b6f76; }
   .dark { --c-line: #4a4f57; --c-muted: #b7bcc4; --c-faint: #9aa0a8; }
-  .glass, .glass-bar { background: var(--c-card); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass, .glass-bar { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Type: tracking is size-specific — tight for display, slightly open for tiny labels */
@@ -286,43 +286,26 @@ html { -webkit-tap-highlight-color: transparent; }
 
 @media (min-width: 64rem) {
   .studio-shell { --sidebar-space: var(--sidebar-width); }
-  .studio-shell[data-compact="true"] { --sidebar-space: 60px; }
   .studio-shell > main {
     padding-left: var(--sidebar-space);
-    transition: padding-left 190ms ease-out;
   }
   .desktop-sidebar {
     width: var(--sidebar-space);
     overflow: hidden;
     background: var(--c-frame);
-    transition: width 190ms ease-out, box-shadow 190ms ease-out;
   }
   .desktop-sidebar > aside {
     width: var(--sidebar-width);
     overflow-y: auto;
     white-space: nowrap;
   }
-  .studio-shell[data-compact="true"] .desktop-sidebar:is(:hover, :focus-within) {
-    width: var(--sidebar-width);
-    box-shadow: 5px 0 16px rgb(0 0 0 / 8%);
-  }
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside {
-    width: 60px;
-  }
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside :is(nav a > span, aside > p, aside > div:last-child a > span:not(:first-child)) {
-    visibility: hidden;
-  }
   .desktop-sidebar nav a > svg { flex-shrink: 0; }
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside > div:first-child > button:not(:first-child),
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside > div:first-child button > svg:last-child {
-    display: none;
-  }
   .sidebar-resizer::after {
     content: ''; position: absolute; inset: 0 0 0 auto; width: 2px; background: transparent;
   }
   .sidebar-resizer:is(:hover, :focus-visible)::after,
   .studio-shell[data-dragging="true"] .sidebar-resizer::after { background: var(--color-teal-500); }
-  .studio-shell[data-dragging="true"] > :is(main, .desktop-sidebar) { transition: none; user-select: none; }
+  .studio-shell[data-dragging="true"] > :is(main, .desktop-sidebar) { user-select: none; }
 }
 
 /* Chat panels use the same deceleration as the assistant composer. */
@@ -375,13 +358,53 @@ html { -webkit-tap-highlight-color: transparent; }
     transition-delay: 0s;
   }
 }
-.channel-disclosure {
+.channel-disclosure, .disclosure {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   transition: grid-template-rows 300ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease;
 }
-.channel-disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.channel-disclosure[data-open="true"], .disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .conversation-rail, .conversation-tools { transition-delay: 0s; }
 }
+
+/* ── Motion that explains ─────────────────────────────────────────────
+   Pages: the old one leaves fast, the new one arrives from the direction you went.
+   Deliveries: the picture you clicked becomes the picture on the next page. */
+::view-transition { pointer-events: none; }
+::view-transition-group(.morph) { animation-duration: 340ms; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+::view-transition-old(.morph), ::view-transition-new(.morph) { height: 100%; width: 100%; object-fit: cover; }
+::view-transition-group(.row) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+::view-transition-old(.row), ::view-transition-new(.row) { animation-duration: 160ms; }
+::view-transition-old(.page) { animation: vt-fade 90ms ease-in both reverse; }
+::view-transition-new(.page) { animation: vt-fade 140ms ease-out 40ms both; }
+::view-transition-new(.page-forward) { --from: 18px; animation: vt-fade 180ms ease-out 40ms both, vt-slide 300ms cubic-bezier(.22, 1, .36, 1) 40ms both; }
+::view-transition-new(.page-back) { --from: -18px; animation: vt-fade 180ms ease-out 40ms both, vt-slide 300ms cubic-bezier(.22, 1, .36, 1) 40ms both; }
+@keyframes vt-fade { from { opacity: 0; } }
+@keyframes vt-slide { from { translate: var(--from); } }
+/* the sidebar and the phone bar are the fixed points: they never take part */
+::view-transition-group(app-nav), ::view-transition-group(app-tabs) { animation: none; z-index: 10; }
+::view-transition-old(app-nav), ::view-transition-old(app-tabs) { display: none; }
+::view-transition-new(app-nav), ::view-transition-new(app-tabs) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+
+/* a small pulse says "done" at the exact spot you clicked */
+@keyframes confirm-pop {
+  0% { transform: scale(.7); }
+  55% { transform: scale(1.12); }
+  100% { transform: none; }
+}
+.animate-confirm { animation: confirm-pop 260ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes check-draw { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
+.check-draw { stroke-dasharray: 18; animation: check-draw 220ms ease-out 60ms both; }
+
+/* rows arrive one after the other the first time a list appears (six steps, then together) */
+.stagger > * { animation: fade-up .3s cubic-bezier(.22, 1, .36, 1) both; }
+.stagger > :nth-child(2) { animation-delay: 30ms; }
+.stagger > :nth-child(3) { animation-delay: 60ms; }
+.stagger > :nth-child(4) { animation-delay: 90ms; }
+.stagger > :nth-child(5) { animation-delay: 120ms; }
+.stagger > :nth-child(n + 6) { animation-delay: 150ms; }

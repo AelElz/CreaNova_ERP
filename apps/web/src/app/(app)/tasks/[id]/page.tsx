@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/confirm';
 import { useDelivery } from '@/components/delivery-context';
 import { AssigneeMenu, PriorityMenu, StatusMenu, useUpdateTask } from '@/components/tasks/task-views';
+import { NextStep } from '@/components/tasks/next-step';
+import { useRecordRecent } from '@/lib/recent';
 import { PriorityIcon, StatusIcon, priorityMeta, statusMeta, taskId } from '@/components/tasks/task-meta';
 import { tr } from '@/lib/i18n';
 
@@ -25,11 +27,22 @@ export default function TaskPage() {
   const confirm = useConfirm();
   const { openDelivery } = useDelivery();
   const update = useUpdateTask();
-  const q = useQuery({ queryKey: ['tasks', 'one', id], queryFn: () => api<Task>(`/tasks/${id}`) });
+  const q = useQuery({ queryKey: ['tasks', 'one', id], queryFn: () => api<Task>(`/tasks/${id}`),
+    placeholderData: () => qc.getQueriesData<Task[]>({ queryKey: ['tasks', 'list'] }).flatMap(([, v]) => v ?? []).find((t) => t.id === id) });
+  useRecordRecent(me.id, q.data ? { kind: 'task', label: q.data.title, hint: q.data.project.name, href: `/tasks/${id}` } : null);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [comment, setComment] = useState('');
-  useEffect(() => { if (q.data) { setTitle(q.data.title); setDesc(q.data.description ?? ''); } }, [q.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The page opens with what the list already knew. When the full task arrives, keep anything typed meanwhile.
+  const synced = useRef({ id: '', title: '', desc: '' });
+  useEffect(() => {
+    if (!q.data) return;
+    const was = synced.current;
+    const now = { id: q.data.id, title: q.data.title, desc: q.data.description ?? '' };
+    setTitle((cur) => (was.id !== now.id || cur === was.title ? now.title : cur));
+    setDesc((cur) => (was.id !== now.id || cur === was.desc ? now.desc : cur));
+    synced.current = now;
+  }, [q.data?.id, q.isPlaceholderData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addComment = useMutation({
     mutationFn: () => api(`/tasks/${id}/comments`, { method: 'POST', json: { body: comment } }),
@@ -43,22 +56,25 @@ export default function TaskPage() {
   if (!t) return q.isError ? <ErrorState what="task" error={q.error} retry={() => q.refetch()} /> : <Empty icon={<FolderKanban />} title={tr('Task not found')} text={tr('It may have been deleted.')} action={<Link href="/tasks" className="text-sm font-medium text-teal-600 hover:underline">{tr('Back to tasks')}</Link>} />;
   const canDeliver = !['DONE', 'CANCELED'].includes(t.status) &&
     (me.role === 'ADMIN' || t.assignee?.id === me.id || t.creator.id === me.id);
+  // The Finish button at the top already offers it to the person doing the task.
+  const finishShown = t.status === 'IN_PROGRESS' && t.assignee?.id === me.id;
   const save = (data: Partial<Task>) => update.mutate({ id, ...(data as any) }, { onSuccess: () => qc.invalidateQueries({ queryKey: ['tasks', 'one', id] }) });
 
   return (
     <>
       <title>{`${taskId(t)} ${t.title} · CreaNova Hub`}</title>
-      <div className="mb-4 flex items-center gap-2 text-sm text-muted">
-        <Link href="/tasks" className="inline-flex items-center gap-1 hover:text-ink"><ChevronLeft className="h-4 w-4" />{tr('My work')}</Link>
-        <span>/</span><Link href={`/projects/${t.project.slug}`} className="hover:text-ink">{t.project.name}</Link><span>/</span><span className="tabular-nums">{taskId(t)}</span>
+      <div className="mb-4 flex min-h-9 items-center gap-2 text-sm text-muted">
+        <Link href="/tasks" className="inline-flex items-center gap-1 hover:text-ink"><ChevronLeft className="h-4 w-4" />{tr('Tasks')}</Link>
+        <span className="flex min-w-0 items-center gap-2 max-sm:hidden"><span>/</span><Link href={`/projects/${t.project.slug}`} className="truncate hover:text-ink">{t.project.name}</Link><span>/</span></span><span className="whitespace-nowrap tabular-nums">{taskId(t)}</span>
+        <span className="flex-1" /><NextStep task={t} prominent />
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() && title !== t.title && save({ title })}
-            className="headline w-full bg-transparent text-[24px] outline-none" aria-label={tr('Task title')} />
+          <textarea value={title} rows={1} maxLength={200} onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} onBlur={() => title.trim() && title !== t.title && save({ title })}
+            className="headline block w-full resize-none bg-transparent text-[24px] leading-tight outline-none [field-sizing:content]" aria-label={tr('Task title')} />
           <textarea value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={() => desc !== (t.description ?? '') && save({ description: desc || null })}
             placeholder={tr('Add a description — references, links, shot list…')} rows={6} aria-label={tr('Description')}
-            className="mt-3 w-full resize-y rounded-lg border border-transparent bg-transparent p-2 -ml-2 text-base leading-relaxed outline-none hover:border-line focus:border-teal-500/60" />
+            className="mt-3 min-h-24 w-full resize-y [field-sizing:content] supports-[field-sizing:content]:resize-none rounded-lg border border-transparent bg-transparent p-2 -ml-2 text-base leading-relaxed outline-none hover:border-line focus:border-teal-500/60" />
 
           <h2 className="mb-3 mt-8 text-sm font-semibold">{tr('Activity')}</h2>
           <ol className="space-y-4">
@@ -97,14 +113,14 @@ export default function TaskPage() {
                 <span className="block text-xs font-normal text-muted">{{ PENDING: tr('Awaiting review'), APPROVED: tr('Approved'), CHANGES_REQUESTED: tr('Changes requested') }[t.submission.reviewStatus]}</span>
               </Link>
             )}
-            {canDeliver && (
+            {canDeliver && !finishShown && (
               <button onClick={() => openDelivery(t.project.id, {
                 id, label: taskId(t), title: t.submission?.title ?? t.title, projectName: t.project.name, previousDeliveryId: t.submissionId,
               })} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-teal-700 hover:bg-hover">
                 <Clapperboard size={16} />{t.submission ? tr('Post another delivery') : tr('Deliver this task')}
               </button>
             )}
-            {!t.submission && !canDeliver && <span className="px-2 text-sm text-muted">{tr('No linked delivery')}</span>}
+            {!t.submission && (!canDeliver || finishShown) && <span className="px-2 text-sm text-muted">{tr('No linked delivery')}</span>}
           </Prop>
           <div className="!mt-4 border-t border-line pt-3 text-xs text-faint">{tr('Created {date} by {name}', { date: dateLabel(t.createdAt), name: t.creator.name })}{t.completedAt && ` · ${tr('done {when}', { when: timeAgo(t.completedAt) })}`}</div>
           {(me.role === 'ADMIN' || me.id === t.creator.id) && (

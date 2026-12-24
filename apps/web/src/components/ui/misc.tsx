@@ -21,6 +21,7 @@ export function Avatar({ user, size = 36, className }: { user: Pick<UserMini, 'i
 const tones = {
   teal: 'bg-teal-50 text-teal-700',
   orange: 'bg-orange-50 text-orange-600 dark:text-orange-300',
+  amber: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
   gray: 'bg-surface text-muted',
   green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
   red: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300',
@@ -34,20 +35,17 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <div className={cn('rounded-3xl border border-line/60 bg-card shadow-card dark:shadow-none', className)}>{children}</div>;
 }
 
-/** Page header: icon + optional brand eyebrow + headline + subtitle + actions. Also sets the browser tab title. */
+/** Page header: what this page is, and its one main action. Also sets the browser tab title. */
 export function PageHeader({
-  icon, title, subtitle, actions, eyebrow, tabTitle,
-}: { icon: ReactNode; title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: string; tabTitle?: string }) {
+  title, subtitle, actions, eyebrow, tabTitle,
+}: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: string; tabTitle?: string }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <title>{`${tabTitle ?? title} · CreaNova Hub`}</title>
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-600 ring-1 ring-teal-500/20 [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</div>
-        <div className="min-w-0">
-          {eyebrow && <p className="eyebrow text-sm leading-none text-teal-600">{eyebrow}</p>}
-          <h1 className="headline text-[22px] leading-tight">{title}</h1>
-          {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
-        </div>
+      <div className="min-w-0">
+        {eyebrow && <p className="eyebrow text-base leading-none text-teal-600">{eyebrow}</p>}
+        <h1 className="headline text-balance text-[28px]">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -101,7 +99,7 @@ export function ErrorState({ what, error, retry, inline, homeLink = true, classN
       <p className="mt-1 max-w-sm text-sm text-muted">{message}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {retry && !notFound && <button onClick={retry} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-teal-500 px-4 text-sm font-medium text-white transition hover:bg-teal-600"><RotateCw className="h-3.5 w-3.5" />{tr('Try again')}</button>}
-        {homeLink && <a href="/" className="inline-flex h-9 items-center rounded-full bg-card px-4 text-sm font-medium text-ink-2 ring-1 ring-line transition hover:bg-hover">{tr('Back to the feed')}</a>}
+        {homeLink && <a href="/" className="inline-flex h-9 items-center rounded-full bg-card px-4 text-sm font-medium text-ink-2 ring-1 ring-line transition hover:bg-hover">{tr('Back to Today')}</a>}
       </div>
     </div>
   );

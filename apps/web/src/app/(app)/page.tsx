@@ -1,22 +1,162 @@
 'use client';
-import { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, Camera, Check, Clapperboard, Film, FolderKanban, ListChecks, MessagesSquare, Newspaper, Plus, Sparkles, X } from 'lucide-react';
-import { useShell } from '@/components/shell-context';
-import { api } from '@/lib/api';
-import type { MemberStats, Project } from '@/lib/types';
-import { useMe } from '@/lib/session';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Camera, Clapperboard, FolderKanban, ListChecks, MessagesSquare, Plus, X } from 'lucide-react';
+import { api, assetUrl } from '@/lib/api';
+import { prefetchDelivery, useToFix, useToReview } from '@/lib/deliveries';
 import { timeAgo } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { locale, tr } from '@/lib/i18n';
+import { readRecent, type Recent } from '@/lib/recent';
+import { useMe } from '@/lib/session';
+import type { MemberStats, Submission, Task } from '@/lib/types';
 import { useDelivery } from '@/components/delivery-context';
+import { DeliveryMedia } from '@/components/delivery-media';
 import { FeedList } from '@/components/feed-list';
+import { useShell } from '@/components/shell-context';
+import { SignupApprovals } from '@/components/signup-approvals';
+import { TaskRow } from '@/components/tasks/task-views';
 import { Button } from '@/components/ui/button';
-import { Card, PageHeader, SectionTitle, ErrorState } from '@/components/ui/misc';
-import { tr } from '@/lib/i18n';
+import { Select } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/segmented';
+import { ErrorState, PageHeader, Skeleton } from '@/components/ui/misc';
 
-const filters = [
+export default function TodayPage() {
+  return <Suspense><Today /></Suspense>;
+}
+
+function Today() {
+  const params = useSearchParams();
+  const me = useMe();
+  const feed = params.get('view') === 'feed' || params.has('review') || params.has('type');
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? tr('Good morning') : hour < 18 ? tr('Good afternoon') : tr('Good evening');
+  return (
+    <div className="mx-auto max-w-[760px]">
+      <PageHeader tabTitle={tr('Today')} title={`${greet}, ${me.name.split(' ')[0]}`}
+        subtitle={<span className="first-letter:uppercase inline-block">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>} />
+      <Segmented label={tr('Today')} value={feed ? 'feed' : 'you'} className="mb-6"
+        items={[{ value: 'you', label: tr('For you'), href: '/' }, { value: 'feed', label: tr('Studio feed'), href: '/?view=feed' }]} />
+      {feed ? <Feed /> : <ForYou />}
+    </div>
+  );
+}
+
+/** What needs this person now, each line with one thing to do. */
+function ForYou() {
+  const me = useMe();
+  const { createTask } = useShell();
+  const isAdmin = me.role === 'ADMIN';
+  const review = useToReview(isAdmin);
+  const fix = useToFix(true);
+  const tasks = useQuery({ queryKey: ['tasks', 'list', 'assignee=me&open=1'], queryFn: () => api<Task[]>('/tasks?assignee=me&open=1') });
+  const signups = useQuery({ queryKey: ['access', 'count'], queryFn: () => api<{ count: number }>('/access/pending-count'), enabled: isAdmin });
+  const [allReviews, setAllReviews] = useState(false);
+
+  if (tasks.isLoading || fix.isLoading || review.isLoading || signups.isLoading) return <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px]" />)}</div>;
+
+  // Late first, then by date, then what is already started.
+  const rank = (t: Task) => (t.dueDate ? new Date(t.dueDate).getTime() : 9e15) - (t.status === 'IN_PROGRESS' ? 1 : 0);
+  const mine = (tasks.data ?? []).filter((t) => t.status !== 'IN_REVIEW' && t.status !== 'DONE' && t.status !== 'CANCELED').sort((a, b) => rank(a) - rank(b));
+  const toReview = review.data ?? [];
+  const toFix = fix.data ?? [];
+  const failed = [tasks, fix, review].filter((q) => q.isError && !q.data);
+  const clear = !failed.length && !mine.length && !toReview.length && !toFix.length && !signups.data?.count;
+
+  return (
+    <div className="space-y-8">
+      {failed.length > 0 && <ErrorState inline what="part of your day" error={failed[0].error} retry={() => failed.forEach((q) => void q.refetch())} />}
+      {isAdmin && <div className="empty:hidden [&>section]:mb-0"><SignupApprovals /></div>}
+      {toFix.length > 0 && (
+        <Section title={tr('Changes to make')} count={toFix.length}>
+          {toFix.map((s) => <DeliveryRow key={s.id} s={s} action={tr('See changes')} detail={s.reviewNote ?? s.project.name} />)}
+        </Section>
+      )}
+      {toReview.length > 0 && (
+        <Section title={tr('Waiting for your review')} count={toReview.length}
+          more={toReview.length > 4 && <button onClick={() => setAllReviews(!allReviews)} className="text-sm font-medium text-teal-700 hover:underline">{allReviews ? tr('Show less') : tr('Show all')}</button>}>
+          {(allReviews ? toReview : toReview.slice(0, 4)).map((s) => <DeliveryRow key={s.id} s={s} action={tr('Review')} detail={`${s.author.name} · ${s.project.name} · ${timeAgo(s.createdAt)}`} />)}
+        </Section>
+      )}
+      {mine.length > 0 && (
+        <Section title={tr('Your tasks')} count={mine.length} more={<Link href="/tasks" className="text-sm font-medium text-teal-700 hover:underline">{tr('All tasks')}</Link>}>
+          {mine.slice(0, 7).map((t) => <TaskRow key={t.id} t={t} showProject />)}
+        </Section>
+      )}
+      {clear && (
+        <div className="flex flex-col items-center rounded-2xl border border-line bg-card px-6 py-14 text-center">
+          <span className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-teal-500/10 text-teal-600">
+            <svg viewBox="0 0 16 16" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path className="check-draw" d="m3.5 8.5 3 3 6-7" /></svg>
+          </span>
+          <p className="headline text-lg">{tr('Nothing needs you right now')}</p>
+          <p className="mt-1 max-w-sm text-sm text-muted">{tr('New tasks and reviews show up here as soon as they come in.')}</p>
+          <Button variant="outline" className="mt-5" onClick={() => createTask()}><Plus className="h-4 w-4" />{tr('Create a task')}</Button>
+        </div>
+      )}
+      <PickUp />
+      <GetStarted openTasks={tasks.data?.length ?? 0} />
+    </div>
+  );
+}
+
+function Section({ title, count, more, children }: { title: string; count: number; more?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-2 flex items-baseline gap-2 px-1">
+        <h2 className="headline text-base">{title}</h2><span className="flex-1 text-sm tabular-nums text-muted">{count}</span>{more}
+      </div>
+      <div className="stagger overflow-hidden rounded-2xl border border-line bg-card">{children}</div>
+    </section>
+  );
+}
+
+function DeliveryRow({ s, action, detail }: { s: Submission; action: string; detail: string }) {
+  const qc = useQueryClient();
+  const cover = s.assets.find((a) => a.thumbnailKey);
+  return (
+    <div onPointerEnter={() => prefetchDelivery(qc, s.id)} className="relative flex items-center gap-3 border-b border-line/60 p-3 transition-colors last:border-b-0 hover:bg-hover/60">
+      <DeliveryMedia id={s.id}>
+        <span className="grid h-12 w-[76px] shrink-0 place-items-center overflow-hidden rounded-lg bg-surface text-muted">
+          {cover ? <img src={assetUrl.thumb(cover.id)} alt="" className="h-full w-full object-cover" /> : <Clapperboard className="h-5 w-5" />}
+        </span>
+      </DeliveryMedia>
+      <span className="min-w-0 flex-1">
+        <Link href={`/deliveries/${s.id}`} className="block truncate text-base font-medium after:absolute after:inset-0">{s.title}{s.version > 1 && <span className="ml-1.5 text-sm font-normal text-muted">v{s.version}</span>}</Link>
+        <span className="mt-0.5 block truncate text-xs text-muted">{detail}</span>
+      </span>
+      {/* the whole row is the link: this only shows where it leads */}
+      <span aria-hidden className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-teal-700 max-sm:[&>span]:sr-only"><span>{action}</span><ArrowRight className="h-4 w-4" /></span>
+    </div>
+  );
+}
+
+const recentIcon = { project: FolderKanban, delivery: Clapperboard, task: ListChecks };
+/** The last three things opened on this device. */
+function PickUp() {
+  const me = useMe();
+  const [items, setItems] = useState<Recent[]>([]);
+  useEffect(() => setItems(readRecent(me.id).slice(0, 3)), [me.id]);
+  if (!items.length) return null;
+  return (
+    <section>
+      <h2 className="headline mb-2 px-1 text-base">{tr('Pick up where you left off')}</h2>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {items.map((r) => {
+          const Icon = recentIcon[r.kind];
+          return (
+            <Link key={r.href} href={r.href} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 transition-[background-color,transform] duration-100 hover:bg-hover active:scale-[0.98]">
+              <Icon className="h-[18px] w-[18px] shrink-0 text-teal-600" />
+              <span className="min-w-0"><span className="block truncate text-sm font-medium">{r.label}</span>{r.hint && <span className="block truncate text-xs text-muted">{r.hint}</span>}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const kinds = [
   { key: '', label: 'Everything' },
   { key: 'type=EDIT', label: 'Edited videos' },
   { key: 'type=FOOTAGE', label: 'Footage' },
@@ -24,122 +164,52 @@ const filters = [
   { key: 'review=PENDING', label: 'Waiting review' },
 ];
 
-export default function FeedPage() {
-  return <Suspense><Feed /></Suspense>;
-}
-
 function Feed() {
   const params = useSearchParams();
-  const me = useMe();
   const { openDelivery } = useDelivery();
-  const filter = filters.find(({ key }) => {
-    const [field, value] = key.split('=');
-    return field && params.get(field) === value;
-  })?.key ?? '';
-  const [k, v] = filter.split('=');
-  const stats = useQuery({ queryKey: ['stats', 'member', me.id], queryFn: () => api<MemberStats>(`/stats/member/${me.id}`) });
-  const projects = useQuery({ queryKey: ['projects', 'recent'], queryFn: () => api<Project[]>('/projects') });
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? tr('Good morning') : hour < 18 ? tr('Good afternoon') : tr('Good evening');
-
+  const asked = kinds.find(({ key }) => { const [field, value] = key.split('='); return field && params.get(field) === value; })?.key ?? '';
+  const router = useRouter();
+  const [k, v] = asked.split('=');
   return (
     <>
-      <PageHeader
-        icon={<Newspaper />}
-        tabTitle={tr('Feed')}
-        title={`${greet}, ${me.name.split(' ')[0]}`}
-        subtitle={tr('The latest work pushed by the studio — live.')}
-        actions={<Button variant="accent" onClick={() => openDelivery()}><Plus className="h-4 w-4" /> {tr('New delivery')}</Button>}
-      />
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div>
-          <div className="mb-5 flex gap-1.5 overflow-x-auto pb-1">
-            {filters.map((f) => (
-              <Link key={f.key} href={f.key ? `/?${f.key}` : '/'} scroll={false} aria-current={filter === f.key ? 'page' : undefined}
-                className={cn('shrink-0 rounded-full px-4 py-2 text-sm font-medium transition', filter === f.key ? 'bg-teal-500 text-white shadow-sm' : 'bg-surface text-ink-2 hover:bg-line/70')}>
-                {tr(f.label)}
-              </Link>
-            ))}
-          </div>
-          <FeedList params={k ? { [k]: v } : {}} emptyAction={<Button variant="accent" onClick={() => openDelivery()}><Plus className="h-4 w-4" /> {tr('Post the first delivery')}</Button>} />
-        </div>
-
-        <aside className="space-y-5 xl:sticky xl:top-8 xl:self-start">
-          <GetStarted stats={stats.data} />
-          <Card className="brand-gradient border-0 p-5 text-white">
-            <p className="flex items-center gap-2 text-sm font-medium text-white/85"><Sparkles className="h-4 w-4" /> {tr('Your day')}</p>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <div><div className="headline text-4xl tabular-nums">{stats.data?.today ?? '–'}</div><div className="text-sm text-white/80">{tr('deliveries today')}</div></div>
-              <div><div className="headline text-4xl tabular-nums">{stats.data?.videos_today ?? '–'}</div><div className="text-sm text-white/80">{tr('videos uploaded')}</div></div>
-            </div>
-            <p className="mt-4 text-sm text-white/80">{tr('{w} this week · {t} all time', { w: stats.data?.week ?? 0, t: stats.data?.total ?? 0 })}</p>
-          </Card>
-
-          <Card className="p-5">
-            <SectionTitle icon={<FolderKanban />} action={<Link href="/projects" className="text-sm font-medium text-teal-600 hover:underline">{tr('All')}</Link>}>{tr('Recent projects')}</SectionTitle>
-            <ul className="space-y-1">
-              {projects.data?.slice(0, 6).map((p) => (
-                <li key={p.id}>
-                  <Link href={`/projects/${p.slug}`} className="group flex items-center gap-3 rounded-xl p-2 transition hover:bg-surface">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600"><Film className="h-4 w-4" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{p.name}</span>
-                      <span className="block text-xs text-muted">{p.lastDelivery ? tr('Last delivery {when}', { when: timeAgo(p.lastDelivery.createdAt) }) : tr('No delivery yet')}</span>
-                    </span>
-                    <ArrowUpRight className="h-4 w-4 text-faint transition group-hover:text-teal-600" />
-                  </Link>
-                </li>
-              ))}
-              {projects.data?.length === 0 && <li className="flex items-center gap-2 p-2 text-sm text-muted"><Clapperboard className="h-4 w-4" /> {tr('No projects yet')}</li>}
-              {projects.isError && !projects.data && <li><ErrorState inline what="projects" error={projects.error} retry={() => projects.refetch()} /></li>}
-            </ul>
-          </Card>
-        </aside>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="text-sm text-muted">{tr('Everything the studio delivers, live.')}</p>
+        <Select value={asked} onChange={(e) => router.replace(e.target.value ? `/?view=feed&${e.target.value}` : '/?view=feed', { scroll: false })} aria-label={tr('Show')} className="w-auto shrink-0">
+          {kinds.map((f) => <option key={f.key} value={f.key}>{tr(f.label)}</option>)}
+        </Select>
       </div>
-      <div className="hidden lg:block lg:h-40" aria-hidden="true" />
+      <FeedList params={k ? { [k]: v } : {}} emptyAction={<Button onClick={() => openDelivery()}><Plus className="h-4 w-4" /> {tr('Post the first delivery')}</Button>} />
     </>
   );
 }
 
-/** Onboarding checklist for new people — disappears once done or dismissed. */
-function GetStarted({ stats }: { stats?: MemberStats }) {
+/** First days only: disappears once done or dismissed. */
+function GetStarted({ openTasks }: { openTasks: number }) {
   const me = useMe();
   const { createTask } = useShell();
   const { openDelivery } = useDelivery();
+  const stats = useQuery({ queryKey: ['stats', 'member', me.id], queryFn: () => api<MemberStats>(`/stats/member/${me.id}`) });
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('cnh-onboarding-hidden') === '1'; } catch { return false; } });
   const [said, setSaid] = useState(() => { try { return localStorage.getItem('cnh-onboarding-chat') === '1'; } catch { return false; } });
-  const tasks = useQuery({ queryKey: ['tasks', 'count-mine'], queryFn: () => api<unknown[]>('/tasks?assignee=me&open=1').then((r) => r.length) });
   const steps = [
     { done: !!me.avatarKey, label: 'Add a profile photo', icon: Camera, href: '/settings' },
-    { done: (stats?.total ?? 0) > 0, label: 'Post your first delivery', icon: Clapperboard, run: () => openDelivery() },
+    { done: (stats.data?.total ?? 0) > 0, label: 'Post your first delivery', icon: Clapperboard, run: () => openDelivery() },
     { done: said, label: 'Say hi in #general', icon: MessagesSquare, href: '/chat', mark: () => { setSaid(true); try { localStorage.setItem('cnh-onboarding-chat', '1'); } catch {} } },
-    { done: (tasks.data ?? 0) > 0, label: 'Create or pick up a task', icon: ListChecks, run: () => createTask() },
+    { done: openTasks > 0, label: 'Create or pick up a task', icon: ListChecks, run: () => createTask() },
   ];
-  const left = steps.filter((s) => !s.done).length;
-  if (hidden || !left) return null;
+  const left = steps.filter((s) => !s.done);
+  if (hidden || !left.length || !stats.data) return null;
+  const next = left[0];
+  const inner = <><next.icon className="h-[18px] w-[18px] text-teal-600" /><span className="flex-1 text-left text-sm font-medium">{tr(next.label)}</span><ArrowRight className="h-4 w-4 text-muted" /></>;
+  const cls = 'flex min-h-12 w-full items-center gap-3 rounded-xl bg-surface px-3 transition-colors hover:bg-hover';
   return (
-    <Card className="p-4">
+    <section className="rounded-2xl border border-line bg-card p-4">
       <div className="mb-3 flex items-center gap-2">
-        <p className="flex-1 text-sm font-semibold">{tr('Get started')} · {steps.length - left}/{steps.length}</p>
-        <button onClick={() => { setHidden(true); try { localStorage.setItem('cnh-onboarding-hidden', '1'); } catch {} }} className="rounded p-1 text-faint hover:bg-hover" aria-label={tr('Hide checklist')}><X className="h-3.5 w-3.5" /></button>
+        <h2 className="flex-1 text-sm font-semibold">{tr('Get started')} <span className="ml-1 font-normal tabular-nums text-muted">{steps.length - left.length}/{steps.length}</span></h2>
+        <button onClick={() => { setHidden(true); try { localStorage.setItem('cnh-onboarding-hidden', '1'); } catch {} }} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-hover" aria-label={tr('Hide checklist')}><X className="h-4 w-4" /></button>
       </div>
-      <div className="mb-3 h-1 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-teal-500 transition-all" style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>
-      <ul className="space-y-1">
-        {steps.map((s) => {
-          const inner = (
-            <>
-              <span className={cn('flex h-5 w-5 items-center justify-center rounded-full border', s.done ? 'border-teal-500 bg-teal-500 text-white' : 'border-line text-faint')}>{s.done ? <Check className="h-3 w-3" /> : <s.icon className="h-3 w-3" />}</span>
-              <span className={cn('text-sm', s.done && 'text-muted line-through')}>{tr(s.label)}</span>
-            </>
-          );
-          return (
-            <li key={s.label}>
-              {s.href ? <Link href={s.href} onClick={s.mark} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-hover">{inner}</Link>
-                : <button onClick={s.run} className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left hover:bg-hover">{inner}</button>}
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+      <div className="mb-3 h-1 overflow-hidden rounded-full bg-surface"><div className="h-full origin-left rounded-full bg-teal-500 transition-transform duration-500" style={{ transform: `scaleX(${(steps.length - left.length) / steps.length})` }} /></div>
+      {next.href ? <Link href={next.href} onClick={next.mark} className={cls}>{inner}</Link> : <button onClick={next.run} className={cls}>{inner}</button>}
+    </section>
   );
 }

@@ -27,7 +27,8 @@ export function RequestChanges({ delivery, trigger }: {
       qc.invalidateQueries({ queryKey: ['delivery', delivery.id] });
       qc.invalidateQueries({ queryKey: ['feed'] });
       qc.invalidateQueries({ queryKey: ['stats'] });
-      toast.success(tr('Changes requested'));
+      const name = delivery.author.name.split(' ')[0];
+      toast.success(note.trim() ? tr('Sent back to {name} with your note', { name }) : tr('Sent back to {name}', { name }));
     },
     onError: (error) => toast.error(friendlyError(error)),
   });

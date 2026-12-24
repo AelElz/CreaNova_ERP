@@ -18,7 +18,7 @@ const verbs: Record<string, (m: Record<string, unknown>) => string> = {
   'folder.created': (m) => tr('created the folder “{name}”', { name: String(m.name) }),
   'folder.deleted': (m) => tr('deleted the folder “{name}”', { name: String(m.name) }),
   'task.created': (m) => tr('created task {id} · {title}', { id: String(m.id), title: String(m.title) }),
-  'task.status': (m) => tr('moved {id} to {status}', { id: String(m.id), status: String(m.status) }),
+  'task.status': (m) => tr('moved {id} to {status}', { id: String(m.id), status: tr(({ BACKLOG: 'Backlog', TODO: 'To do', IN_PROGRESS: 'In progress', IN_REVIEW: 'In review', DONE: 'Done', CANCELED: 'Canceled' } as Record<string, string>)[String(m.status)] ?? String(m.status)) }),
   'project.created': (m) => tr('created the project “{name}”', { name: String(m.name) }),
   'project.updated': (m) => tr('updated the project “{name}”', { name: String(m.name) }),
   'comment.created': () => tr('commented on a delivery'),

@@ -4,9 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import {
-  ChevronRight, Download, ExternalLink, Eye, Folder as FolderIcon, FolderPlus, HardDrive, LayoutGrid, List, MoreHorizontal, Pencil, Search, ShieldCheck, Trash2, UploadCloud,
-} from 'lucide-react';
+import { ChevronRight, Download, ExternalLink, Eye, Folder as FolderIcon, FolderPlus, LayoutGrid, List, MoreHorizontal, Pencil, Search, ShieldCheck, Trash2, UploadCloud } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, assetUrl, friendlyError } from '@/lib/api';
 import { useUploads } from '@/lib/uploads';
@@ -91,10 +89,8 @@ function Library() {
   const data = lib.data;
   return (
     <>
-      <PageHeader
-        icon={<HardDrive />}
-        tabTitle={tr('Library')}
-        title={readOnly && data ? tr('{name}’s library', { name: data.owner.name }) : tr('My library')}
+      <PageHeader tabTitle={tr('Files')}
+        title={readOnly && data ? tr('{name}’s library', { name: data.owner.name }) : tr('My files')}
         subtitle={data ? tr('{files} · {size} — footage, photos and documents, organised in folders.', { files: plural(data.usage.files, '{n} file', '{n} files'), size: bytes(data.usage.bytes) }) : ' '}
         actions={!readOnly && <>
           <Button variant="outline" onClick={() => setNewFolder(true)}><FolderPlus className="h-4 w-4" /> {tr('New folder')}</Button>
@@ -109,7 +105,7 @@ function Library() {
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <nav className="flex min-w-0 flex-1 items-center gap-1 text-base">
-          <Link href={href()} className={cn('rounded-lg px-2 py-1 font-semibold hover:bg-surface', !folderId && 'text-teal-700')}>{tr('Library')}</Link>
+          <Link href={href()} className={cn('rounded-lg px-2 py-1 font-semibold hover:bg-surface', !folderId && 'text-teal-700')}>{tr('All files')}</Link>
           {data?.breadcrumbs.map((b, i) => (
             <span key={b.id} className="flex min-w-0 items-center gap-1">
               <ChevronRight className="h-4 w-4 shrink-0 text-faint" />
@@ -205,7 +201,7 @@ function UploadDialog({ open, onOpenChange, folderId, folderName }: { open: bool
   const [files, setFiles] = useState<File[]>([]);
   const { enqueue } = useUploads();
   function go() {
-    enqueue(files, { folderId: folderId || undefined, label: folderName ?? tr('My library') });
+    enqueue(files, { folderId: folderId || undefined, label: folderName ?? tr('My files') });
     toast.success(plural(files.length, '{n} file uploading — follow progress in the corner', '{n} files uploading — follow progress in the corner'));
     setFiles([]);
     onOpenChange(false);

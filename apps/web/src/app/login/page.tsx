@@ -37,13 +37,12 @@ function Login() {
     setError('');
     setLoading(true);
     try {
-      const { user } = await api<{ user: { role: string } }>('/auth/login', { method: 'POST', json: { identifier, password } });
+      await api('/auth/login', { method: 'POST', json: { identifier, password } });
       qc.removeQueries(); // drop any cached "not signed in" answer
       const next = params.get('next');
-      const home = user.role === 'ADMIN' ? '/admin' : '/';
       const destination = next && next.startsWith('/') ? new URL(next, window.location.origin) : null;
       const resume = destination?.origin === window.location.origin && !['/', '/login'].includes(destination.pathname);
-      router.replace(resume && destination ? destination.pathname + destination.search + destination.hash : home);
+      router.replace(resume && destination ? destination.pathname + destination.search + destination.hash : '/');
     } catch (err) {
       setError(err instanceof ApiError && err.status > 0 && err.status < 500 ? tr(err.message) : friendlyError(err));
       setLoading(false);

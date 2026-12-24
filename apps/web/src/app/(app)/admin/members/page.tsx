@@ -1,9 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { HardDrive, KeyRound, MoreHorizontal, Pencil, Search, UserPlus, UserRound, Users } from 'lucide-react';
+import { HardDrive, KeyRound, MoreHorizontal, Pencil, Search, UserPlus, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, friendlyError } from '@/lib/api';
 import type { Brand, Role, User } from '@/lib/types';
@@ -14,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Menu, MenuItem } from '@/components/ui/menu';
-import { Avatar, Badge, PageHeader, Skeleton } from '@/components/ui/misc';
+import { Avatar, Badge, Skeleton } from '@/components/ui/misc';
 import { tr } from '@/lib/i18n';
 
 export default function MembersPage() {
@@ -53,12 +52,14 @@ function Members() {
 
   return (
     <>
-      <PageHeader icon={<Users />} title={tr('Team members')} subtitle={tr('Manage studio roles, accounts and access.')}
-        actions={<Button onClick={() => setCreating(true)}><UserPlus className="h-4 w-4" /> {tr('Add member')}</Button>} />
-      <Link href="/admin/access" className="mb-4 inline-flex font-semibold text-teal-700 hover:underline">Access requests and roles →</Link>
-      <div className="relative mb-4 max-w-sm">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-        <Input value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={tr('Search team members')} placeholder={tr('Search members')} className="pl-10" />
+      <title>{`${tr('People')} · CreaNova Hub`}</title>
+      <div className="mb-4 flex items-center gap-2">
+        <div className="relative min-w-0 max-w-sm flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+          <Input value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={tr('Search team members')} placeholder={tr('Search members')} className="pl-9" />
+        </div>
+        <span className="flex-1" />
+        <Button onClick={() => setCreating(true)}><UserPlus className="h-4 w-4" /> {tr('Add member')}</Button>
       </div>
       {users.isLoading ? <Skeleton className="h-64 rounded-3xl" /> : users.isError && !users.data ? <button onClick={() => users.refetch()} className="py-3 text-teal-700">{tr('Couldn’t load members. Try again')}</button> : (
         <DataTable data={users.data ?? []} columns={columns} filter={filter}
@@ -86,7 +87,6 @@ function Members() {
       <MemberDialog open={creating} onOpenChange={setCreating} onDone={refresh} />
       <MemberDialog open={!!editing} user={editing ?? undefined} onOpenChange={(v) => !v && setEditing(null)} onDone={refresh} />
       <ResetDialog user={resetting} onClose={() => setResetting(null)} />
-      <p className="mt-6 text-sm text-muted">{tr('Tip: open')} <Link className="font-medium text-teal-600 hover:underline" href="/admin">{tr('the dashboard')}</Link> {tr('to see today’s output per member.')}</p>
     </>
   );
 }

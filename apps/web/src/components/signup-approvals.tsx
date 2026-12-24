@@ -18,6 +18,7 @@ export function SignupApprovals({ expanded = false }: { expanded?: boolean }) {
   const [open, setOpen] = useState(expanded);
   const [result, setResult] = useState<Result>();
   const queue = useQuery({ queryKey: ['access', 'pending'], queryFn: () => api<Queue>('/access/pending'), refetchInterval: 30_000 });
+  if (!expanded && !result && !queue.isError && !queue.data?.requests.length) return null;
   return <section className="mb-5 overflow-hidden rounded-xl border border-line bg-card">
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-hover">
       <UserPlus className="h-5 w-5 text-teal-600" />

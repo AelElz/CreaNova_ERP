@@ -8,12 +8,12 @@ export const SHORTCUTS: { keys: string; label: string; group: string }[] = [
   { keys: 'C', label: 'Create a task', group: 'Create' },
   { keys: 'D', label: 'New delivery', group: 'Create' },
   { keys: 'M', label: 'New message', group: 'Create' },
-  { keys: 'G then F', label: 'Go to Feed', group: 'Navigate' },
+  { keys: 'G then T', label: 'Go to Today', group: 'Navigate' },
   { keys: 'G then I', label: 'Go to Inbox', group: 'Navigate' },
-  { keys: 'G then M', label: 'Go to My work', group: 'Navigate' },
+  { keys: 'G then M', label: 'Go to Tasks', group: 'Navigate' },
   { keys: 'G then C', label: 'Go to Chat', group: 'Navigate' },
   { keys: 'G then P', label: 'Go to Projects', group: 'Navigate' },
-  { keys: 'G then L', label: 'Go to Library', group: 'Navigate' },
+  { keys: 'G then L', label: 'Go to Files', group: 'Navigate' },
   { keys: 'G then K', label: 'Go to Calendar', group: 'Navigate' },
   { keys: 'Enter', label: 'Send message', group: 'Chat' },
   { keys: 'Shift Enter', label: 'New line in a message', group: 'Chat' },
@@ -38,7 +38,7 @@ export function useGlobalShortcuts(actions: { createTask: () => void; newDeliver
       if (document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
       if (Date.now() - pendingG.current < 1200) {
-        const go: Record<string, string> = { f: '/', i: '/inbox', m: '/tasks', c: '/chat', p: '/projects', l: '/library', k: '/calendar', h: '/help' };
+        const go: Record<string, string> = { t: '/', f: '/', i: '/inbox', m: '/tasks', c: '/chat', p: '/projects', l: '/library', k: '/calendar', h: '/help' };
         pendingG.current = 0;
         if (go[k]) { e.preventDefault(); router.push(go[k]); }
         return;

@@ -1,59 +1,66 @@
 'use client';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Kanban, List, ListChecks, Plus, Search } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ListChecks, ListFilter, Plus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Project, Task } from '@/lib/types';
 import { useMe } from '@/lib/session';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Disclosure } from '@/components/ui/disclosure';
+import { Input, Select } from '@/components/ui/input';
+import { Segmented } from '@/components/ui/segmented';
 import { Empty, PageHeader, Skeleton, ErrorState } from '@/components/ui/misc';
 import { useShell } from '@/components/shell-context';
 import { TaskBoard, TaskList } from '@/components/tasks/task-views';
 import { plural, tr } from '@/lib/i18n';
 
-export default function MyWorkPage() {
+type Tab = 'mine' | 'created' | 'all';
+type View = 'list' | 'board';
+
+export default function TasksPage() {
   const me = useMe();
   const { createTask } = useShell();
-  const [tab, setTab] = useState<'mine' | 'created' | 'all'>('mine');
-  const [view, setView] = useState<'list' | 'board'>(() => { try { return (localStorage.getItem('cnh-task-view') as 'list' | 'board') || 'list'; } catch { return 'list'; } });
+  const [tab, setTab] = useState<Tab>('mine');
+  const [view, setView] = useState<View>(() => { try { return (localStorage.getItem('cnh-task-view') as View) || 'list'; } catch { return 'list'; } });
+  const [filtering, setFiltering] = useState(false);
   const [project, setProject] = useState('');
   const [q, setQ] = useState('');
   const params = new URLSearchParams({ ...(tab === 'mine' ? { assignee: 'me' } : {}), ...(project ? { projectId: project } : {}), ...(q ? { q } : {}) }).toString();
-  const tasks = useQuery({ queryKey: ['tasks', 'list', params], queryFn: () => api<Task[]>(`/tasks?${params}`) });
-  const projects = useQuery({ queryKey: ['projects', 'all-active'], queryFn: () => api<Project[]>('/projects') });
+  const tasks = useQuery({ queryKey: ['tasks', 'list', params], queryFn: () => api<Task[]>(`/tasks?${params}`), placeholderData: keepPreviousData });
+  const projects = useQuery({ queryKey: ['projects', 'all-active'], queryFn: () => api<Project[]>('/projects'), enabled: filtering });
   const data = (tasks.data ?? []).filter((t) => (tab === 'created' ? t.creator.id === me.id : true));
   const open = data.filter((t) => t.status !== 'DONE' && t.status !== 'CANCELED').length;
-  const setV = (v: 'list' | 'board') => { setView(v); try { localStorage.setItem('cnh-task-view', v); } catch {} };
+  const filters = Number(!!project) + Number(!!q);
+  const pickView = (v: View) => { setView(v); try { localStorage.setItem('cnh-task-view', v); } catch {} };
+  const clear = () => { setProject(''); setQ(''); };
 
   return (
     <>
-      <PageHeader icon={<ListChecks />} title={tr('My work')} subtitle={plural(open, '{n} open task — press C anywhere to create one', '{n} open tasks — press C anywhere to create one')}
-        actions={<Button onClick={() => createTask(project || undefined)}><Plus className="h-4 w-4" /> {tr('New task')} <kbd className="kbd ml-1 border-white/30 bg-white/10 text-white">C</kbd></Button>} />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg bg-surface p-0.5">
-          {([['mine', tr('Assigned to me')], ['created', tr('Created by me')], ['all', tr('All tasks')]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={cn('rounded-md px-3 py-1.5 text-sm font-medium max-md:py-2', tab === k ? 'bg-card text-ink shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>
-          ))}
-        </div>
-        <select value={project} onChange={(e) => setProject(e.target.value)} className="h-8 rounded-lg border border-line bg-card px-2 text-sm max-md:h-10" aria-label={tr('Filter by project')}>
-          <option value="">{tr('All projects')}</option>
-          {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Filter by title')} aria-label={tr('Filter tasks by title')} className="h-8 w-48 rounded-lg border border-line bg-card pl-8 pr-2 text-sm outline-none focus:border-teal-500 max-md:h-10" />
-        </div>
+      <PageHeader title={tr('Tasks')} subtitle={tasks.data ? plural(open, '{n} open task', '{n} open tasks') : ' '}
+        actions={<Button onClick={() => createTask(project || undefined)}><Plus className="h-4 w-4" /> {tr('New task')}</Button>} />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Segmented<Tab> label={tr('Whose tasks')} value={tab} onChange={setTab} items={[{ value: 'mine', label: tr('Mine') }, { value: 'created', label: tr('I asked for') }, { value: 'all', label: tr('Everyone') }]} />
         <span className="flex-1" />
-        <div className="inline-flex rounded-lg bg-surface p-0.5">
-          <button onClick={() => setV('list')} className={cn('rounded-md p-1.5 max-md:p-2.5', view === 'list' ? 'bg-card shadow-sm' : 'text-muted')} aria-label={tr('List view')} aria-pressed={view === 'list'}><List className="h-4 w-4" /></button>
-          <button onClick={() => setV('board')} className={cn('rounded-md p-1.5 max-md:p-2.5', view === 'board' ? 'bg-card shadow-sm' : 'text-muted')} aria-label={tr('Board view')} aria-pressed={view === 'board'}><Kanban className="h-4 w-4" /></button>
-        </div>
+        <Button variant="ghost" aria-expanded={filtering} onClick={() => setFiltering(!filtering)}><ListFilter className="h-4 w-4" />{filters ? plural(filters, '{n} filter', '{n} filters') : tr('Filter')}</Button>
+        <Segmented<View> label={tr('Layout')} value={view} onChange={pickView} items={[{ value: 'list', label: tr('List') }, { value: 'board', label: tr('Board') }]} />
       </div>
-      {tasks.isLoading ? <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
-        : tasks.isError && !tasks.data ? <ErrorState what="tasks" error={tasks.error} retry={() => tasks.refetch()} />
-        : !data.length ? <Empty icon={<ListChecks />} title={tab === 'mine' ? tr('Nothing assigned to you') : tr('No tasks yet')} text={tr('Tasks track who shoots, edits or designs what — and by when.')} action={<Button onClick={() => createTask(project || undefined)}><Plus className="h-4 w-4" />{tr('Create a task')}</Button>} />
-        : view === 'list' ? <TaskList tasks={data} showProject={!project} projectId={project || undefined} /> : <TaskBoard tasks={data} showProject={!project} projectId={project || undefined} />}
+      <Disclosure open={filtering}>
+        <div className="flex flex-wrap items-center gap-2 px-0.5 py-2">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Words in the title')} aria-label={tr('Filter tasks by title')} className="max-w-60" />
+          <Select value={project} onChange={(e) => setProject(e.target.value)} className="max-w-60" aria-label={tr('Filter by project')}>
+            <option value="">{tr('All projects')}</option>
+            {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select>
+          {filters > 0 && <Button variant="ghost" onClick={clear}><X className="h-4 w-4" />{tr('Clear')}</Button>}
+        </div>
+      </Disclosure>
+      <div className="mt-3">
+        {tasks.isLoading ? <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[60px]" />)}</div>
+          : tasks.isError && !tasks.data ? <ErrorState what="tasks" error={tasks.error} retry={() => tasks.refetch()} />
+          : !data.length && filters ? <Empty icon={<ListFilter />} title={tr('No task matches')} text={tr('Try other words or another project.')} action={<Button variant="outline" onClick={clear}>{tr('Clear filters')}</Button>} />
+          : !data.length ? <Empty icon={<ListChecks />} title={tab === 'mine' ? tr('Nothing assigned to you') : tr('No tasks yet')} text={tr('Tasks track who shoots, edits or designs what — and by when.')} action={<Button onClick={() => createTask()}><Plus className="h-4 w-4" />{tr('Create a task')}</Button>} />
+          : view === 'list' ? <TaskList tasks={data} showProject={!project} projectId={project || undefined} /> : <TaskBoard tasks={data} showProject={!project} projectId={project || undefined} />}
+      </div>
     </>
   );
 }

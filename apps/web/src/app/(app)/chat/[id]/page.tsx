@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
-  BellOff, ChevronLeft, ExternalLink, FileStack, LogOut, MoreHorizontal, Phone, Pin, Star, UploadCloud, UserPlus, Users, Video, X,
+  BellOff, ChevronLeft, ExternalLink, FileStack, Info, LogOut, MoreHorizontal, Phone, Pin, Star, UploadCloud, UserPlus, Users, Video, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, friendlyError } from '@/lib/api';
@@ -163,6 +163,8 @@ function Conversation() {
   const lastMine = [...list].reverse().find((m) => m.authorId === me.id && m.kind === 'TEXT' && !m.deletedAt && m.body);
   const unreadFrom = lastReadAt.current;
 
+  const canLeave = ch.type !== 'PROJECT' && ch.isMember && !(isDm && ch.members.length <= 2);
+
   return (
     <div className="relative flex h-full bg-canvas">
       <div className="relative flex min-w-0 flex-1 flex-col"
@@ -192,25 +194,15 @@ function Conversation() {
               <IconBtn label={tr('Start a video call')} onClick={() => call.join(true)}><Video className="h-4 w-4" /></IconBtn>
             </>
           )}
-          <IconBtn className="max-md:hidden" label={tr('Pinned messages')} active={panel?.kind === 'pins'} onClick={() => setPanel(panel?.kind === 'pins' ? null : { kind: 'pins' })}>
-            <Pin className="h-4 w-4" />{ch.pinnedCount > 0 && <span className="ml-0.5 text-[.75rem] font-semibold">{ch.pinnedCount}</span>}
-          </IconBtn>
-          <IconBtn className="max-md:hidden" label={tr('Shared files')} active={panel?.kind === 'files'} onClick={() => setPanel(panel?.kind === 'files' ? null : { kind: 'files' })}><FileStack className="h-4 w-4" /></IconBtn>
-          <IconBtn className="max-sm:hidden" label="Members" active={panel?.kind === 'members'} onClick={() => setPanel(panel?.kind === 'members' ? null : { kind: 'members' })}>
-            <Users className="h-4 w-4" /><span className="ml-0.5 text-[.75rem] font-semibold">{ch.members.length}</span>
-          </IconBtn>
-          <Menu trigger={<button className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label={tr('Conversation options')}><MoreHorizontal className="h-4 w-4" /></button>}>
-            <MenuItem icon={<Users />} onSelect={() => setPanel({ kind: 'details' })}>{tr('Conversation details')}</MenuItem>
-            <MenuItem icon={<Pin />} onSelect={() => setPanel({ kind: 'pins' })}>Pinned messages{ch.pinnedCount ? ` · ${ch.pinnedCount}` : ''}</MenuItem>
-            <MenuItem icon={<FileStack />} onSelect={() => setPanel({ kind: 'files' })}>{tr('Shared files')}</MenuItem>
-            <MenuItem icon={<Users />} onSelect={() => setPanel({ kind: 'members' })}>{tr('Members')} · {ch.members.length}</MenuItem>
-            <MenuSeparator />
-            <MenuItem icon={<Star />} onSelect={() => prefs.mutate({ starred: !ch.starred })}>{ch.starred ? tr('Remove from starred') : tr('Star conversation')}</MenuItem>
-            <MenuItem icon={<BellOff />} onSelect={() => prefs.mutate({ muted: !ch.muted })}>{ch.muted ? tr('Unmute') : tr('Mute notifications')}</MenuItem>
-            {!isDm && <MenuItem icon={<UserPlus />} onSelect={() => setAddOpen(true)}>{tr('Add people')}</MenuItem>}
-            {ch.project && <MenuItem icon={<ExternalLink />} onSelect={() => router.push(`/projects/${ch.project!.slug}`)}>{tr('Open project')}</MenuItem>}
-            {ch.type !== 'PROJECT' && ch.isMember && !(isDm && ch.members.length <= 2) && (<><MenuSeparator /><MenuItem icon={<LogOut />} danger onSelect={() => leave.mutate()}>Leave {isDm ? 'conversation' : 'channel'}</MenuItem></>)}
-          </Menu>
+          {/* On wide screens the details are already on the right. */}
+          <IconBtn className="xl:hidden" label={tr('Conversation details')} active={panel?.kind === 'details'} onClick={() => setPanel(panel?.kind === 'details' ? null : { kind: 'details' })}><Info className="h-4 w-4" /></IconBtn>
+          {(!isDm || canLeave) && (
+            <Menu trigger={<button className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink max-md:p-3.5" aria-label={tr('Conversation options')}><MoreHorizontal className="h-4 w-4" /></button>}>
+              {!isDm && <MenuItem icon={<UserPlus />} onSelect={() => setAddOpen(true)}>{tr('Add people')}</MenuItem>}
+              {ch.project && <MenuItem icon={<ExternalLink />} onSelect={() => router.push(`/projects/${ch.project!.slug}`)}>{tr('Open project')}</MenuItem>}
+              {canLeave && (<><MenuSeparator /><MenuItem icon={<LogOut />} danger onSelect={() => leave.mutate()}>{isDm ? tr('Leave conversation') : tr('Leave channel')}</MenuItem></>)}
+            </Menu>
+          )}
         </header>
 
         {call.inCall && <CallStage call={call} />}

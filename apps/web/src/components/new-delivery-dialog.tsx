@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link2, Send } from 'lucide-react';
+import { ChevronDown, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, friendlyError } from '@/lib/api';
+import { useMe } from '@/lib/session';
 import { useUploads } from '@/lib/uploads';
 import type { Project, Submission, SubmissionType } from '@/lib/types';
 import { typeLabel } from '@/lib/format';
@@ -12,21 +13,43 @@ import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
 import { Field, Input, Select, Textarea } from './ui/input';
 import { Dropzone } from './dropzone';
-import type { DeliveryTask } from './delivery-context';
+import type { DeliveryDraft, DeliveryTask } from './delivery-context';
+import { Disclosure } from './ui/disclosure';
+import { lastProject, rememberProject } from '@/lib/recent';
 import { NewProjectDialog } from './new-project-dialog';
 import { plural, tr } from '@/lib/i18n';
 
 const TYPES: SubmissionType[] = ['EDIT', 'FOOTAGE', 'DESIGN', 'DOCUMENT'];
 
-export function NewDeliveryDialog({ open, onOpenChange, projectId, task }: { open: boolean; onOpenChange: (v: boolean) => void; projectId?: string; task?: DeliveryTask }) {
+/** What the files say about the work. People can still change it. */
+function guessType(files: File[]): SubmissionType {
+  // Browsers don't know camera formats, so the file ending decides when they say nothing.
+  const is = (kind: string, endings: RegExp) => (f: File) => f.type.startsWith(kind) || endings.test(f.name);
+  if (files.some((f) => /\.(mxf|braw|r3d)$/i.test(f.name))) return 'FOOTAGE';
+  const videos = files.filter(is('video/', /\.(mov|mp4|avi|mkv|m4v)$/i)).length;
+  if (videos) return videos > 3 ? 'FOOTAGE' : 'EDIT';
+  return files.some(is('image/', /\.(jpe?g|png|heic|webp|gif|tiff?|arw|cr3|nef|dng)$/i)) ? 'DESIGN' : 'DOCUMENT';
+}
+/** Names that cameras, phones and editing apps give by themselves say nothing about the work. */
+const GENERIC = /^(?:s[eé]quence|timeline|final|export|render|image|photo|vid[eé]o|untitled|sans|titre|img|dscf?|mvi|mov|vid|clip|gopr|gx|gh|dji|pxl|wa|whatsapp|screenshot|capture|copy|copie|at|[a-z]?)[\d().:-]*$|^[a-z]\d{3}[a-z\d]*$/i;
+/** "teaser_15s-insta_v2.mp4" → "teaser 15s insta". Without its version, so a second upload lands on the same title. */
+const titleFrom = (name: string) => {
+  const t = name.replace(/\.[^.]+$/, '').replace(/[\s_-]*\bv\d+$|_v\d+$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 160);
+  if (t.split(/\s+/).every((word) => GENERIC.test(word))) return '';
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/** Drop the files and press Deliver: the project, title and type are filled in from what we know. */
+export function NewDeliveryDialog({ open, onOpenChange, projectId, task, draft }: { open: boolean; onOpenChange: (v: boolean) => void; projectId?: string; task?: DeliveryTask; draft?: DeliveryDraft }) {
+  const me = useMe();
   const qc = useQueryClient();
   const projects = useQuery({ queryKey: ['projects', 'all-active'], queryFn: () => api<Project[]>('/projects'), enabled: open });
   const [project, setProject] = useState(projectId ?? '');
-  const [type, setType] = useState<SubmissionType>('EDIT');
-  const [title, setTitle] = useState('');
+  const [picked, setPicked] = useState<SubmissionType | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [link, setLink] = useState('');
-  const [showLink, setShowLink] = useState(false);
+  const [more, setMore] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const { enqueue } = useUploads();
@@ -34,20 +57,32 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId, task }: { ope
 
   useEffect(() => {
     if (open) {
-      setProject(projectId ?? '');
-      if (task) setTitle(task.title.slice(0, 160));
+      setProject((now) => projectId ?? (now || lastProject(me.id)));
+      const start = task?.title ?? draft?.title;
+      if (start) setTyped(start.slice(0, 160));
+      if (draft) setPicked(draft.type);
       setBusy(false);
     }
-  }, [open, projectId, task]);
+  }, [open, projectId, task, draft, me.id]);
+  const type = picked ?? (files.length ? guessType(files) : 'EDIT');
+  const title = typed ?? (files[0] ? titleFrom(files[0].name) : '');
+  // The same title in the same project becomes the next version: say so before it happens.
+  const mine = useQuery({
+    queryKey: ['feed', 'mine', me.id, project], enabled: open && !task && !draft && !!project,
+    queryFn: () => api<{ items: Submission[] }>(`/submissions?authorId=${me.id}&projectId=${project}&take=50`).then((r) => r.items),
+  });
+  const same = !task && !draft && title.trim() ? (mine.data ?? []).filter((s) => s.title.trim().toLowerCase() === title.trim().toLowerCase()) : [];
+  const next = same.length ? Math.max(...same.map((s) => s.version)) + 1 : 0;
+  const known = projects.data?.some((p) => p.id === project);
 
   function reset() {
-    setTitle(''); setNote(''); setLink(''); setFiles([]); setShowLink(false); setType('EDIT'); setBusy(false);
+    setTyped(null); setNote(''); setLink(''); setFiles([]); setMore(false); setPicked(null); setBusy(false);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!project) return toast.error(tr('Pick a project'));
-    if (!files.length && !link) return toast.error(tr('Attach a file or paste a link'));
+    if (!files.length && !link) { setMore(true); return toast.error(tr('Attach a file or paste a link')); }
     setBusy(true);
     try {
       // 1. Create the post right away…
@@ -58,6 +93,7 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId, task }: { ope
       // 2. …and let the upload tray send the files in the background (resumable).
       if (files.length) enqueue(files, { submissionId: s.id, label: s.title });
       toast.success(files.length ? plural(files.length, '“{title}” posted — {n} file uploading in the background', '“{title}” posted — {n} files uploading in the background', { title: s.title }) : tr('Delivered “{title}”', { title: s.title }));
+      rememberProject(me.id, project);
       reset();
       onOpenChange(false);
       if (task) qc.invalidateQueries({ queryKey: ['tasks'] });
@@ -76,61 +112,48 @@ export function NewDeliveryDialog({ open, onOpenChange, projectId, task }: { ope
       <Dialog
         open={open}
         onOpenChange={(v) => !busy && onOpenChange(v)}
-        title={task ? tr('Deliver {id}', { id: task.label }) : tr('New delivery')}
-        description={task ? tr('Posting this delivery moves the task to In review in {project}.', { project: task.projectName }) : tr('Post your work and notify the project team.')}
-        icon={<Send className="h-[18px] w-[18px]" />}
-        className="max-w-xl"
+        title={task ? tr('Deliver {id}', { id: task.label }) : draft ? tr('Send new version') : tr('New delivery')}
+        description={task ? tr('Posting this delivery moves the task to In review in {project}.', { project: task.projectName }) : undefined}
+        className="max-w-lg"
       >
-        <form id="delivery-form" onSubmit={submit} className="space-y-5">
-          {!task && <Field label={tr('Project')}>
-            <div className="flex gap-2">
-              <Select value={project} onChange={(e) => setProject(e.target.value)} required>
-                <option value="">{tr('Choose a project…')}</option>
-                {projects.data?.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}{p.client ? ` — ${p.client}` : ''}</option>
-                ))}
-              </Select>
-              <Button type="button" variant="secondary" onClick={() => setNewProject(true)} className="h-11">{tr('New')}</Button>
-            </div>
-          </Field>}
-
-          <div>
-            <span className="mb-1.5 block text-sm font-medium text-ink-2">{tr('What are you delivering?')}</span>
-            <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-4">
-              {TYPES.map((t) => (
-                <button key={t} type="button" onClick={() => setType(t)}
-                  className={cn('rounded-xl px-2 py-2 text-sm font-medium transition', type === t ? 'bg-card text-teal-700 shadow-sm' : 'text-muted hover:text-ink')}>
-                  {typeLabel[t]}
-                </button>
+        <form id="delivery-form" onSubmit={submit} className="space-y-4">
+          <Dropzone files={files} onChange={setFiles} compact />
+          <Field label={tr('Title')} hint={next ? <span className="font-medium text-ink-2">{tr('You already delivered this title here. This will be v{n}.', { n: next })}</span> : files.length && !title ? tr('Give it a name the team will recognise.') : undefined}>
+            <Input value={title} onChange={(e) => setTyped(e.target.value)} placeholder={tr('e.g. Teaser 15s — Instagram')} required minLength={2} maxLength={160} />
+          </Field>
+          {!task && !draft && <Field label={tr('Project')}>
+            <Select value={known ? project : ''} onChange={(e) => (e.target.value === '+' ? setNewProject(true) : setProject(e.target.value))} required>
+              <option value="">{tr('Choose a project…')}</option>
+              {projects.data?.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}{p.client ? ` — ${p.client}` : ''}</option>
               ))}
+              <option value="+">{tr('+ New project')}</option>
+            </Select>
+          </Field>}
+          <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="flex min-h-9 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
+            <ChevronDown className={cn('h-4 w-4 transition-transform duration-200', !more && '-rotate-90')} />{tr('Add a note or a link')}
+            {files.length > 0 && <span className="font-normal">· {typeLabel[type]}</span>}
+          </button>
+          <Disclosure open={more}>
+            <div className="space-y-4 p-0.5 pb-1">
+              <Field label={tr('Note for the team')}>
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr('What changed, what to check…')} />
+              </Field>
+              <Field label={tr('Link')} hint={tr('Already uploaded somewhere? Paste the Drive / WeTransfer link.')}>
+                <Input type="url" value={link} onChange={(e) => setLink(e.target.value)}
+                  onBlur={() => { const l = link.trim(); if (l && !/^[a-z]+:\/\//i.test(l)) setLink(`https://${l}`); }}
+                  onInvalid={() => { if (!more) { setMore(true); toast.error(tr('Check the link')); } }} placeholder="https://drive.google.com/…" />
+              </Field>
+              <Field label={tr('Kind of work')}>
+                <Select value={type} onChange={(e) => setPicked(e.target.value as SubmissionType)}>
+                  {TYPES.map((t) => <option key={t} value={t}>{typeLabel[t]}</option>)}
+                </Select>
+              </Field>
             </div>
-          </div>
-
-          <Field label={tr('Title')} hint={tr('Use the same title again to post a new version (v2, v3…).')}>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr('e.g. Teaser 15s — Instagram')} required minLength={2} maxLength={160} />
-          </Field>
-          <Field label={tr('Note for the team (optional)')}>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr('What changed, what to check…')} />
-          </Field>
-
-          <Dropzone files={files} onChange={setFiles} />
-
-          {showLink ? (
-            <Field label={tr('Link (optional)')} hint={tr('Already uploaded somewhere? Paste the Drive / WeTransfer link.')}>
-              <Input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://drive.google.com/…" />
-            </Field>
-          ) : (
-            <button type="button" onClick={() => setShowLink(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-700">
-              <Link2 className="h-4 w-4" /> {tr('Add a link instead')}
-            </button>
-          )}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>{tr('Cancel')}</Button>
-            <Button type="submit" variant="accent" loading={busy}>
-              {!busy && <Send className="h-4 w-4" />} {tr('Deliver')}
-            </Button>
-          </div>
+          </Disclosure>
+          <Button type="submit" size="lg" loading={busy} className="w-full justify-center">
+            {!busy && <Send className="h-4 w-4" />} {tr('Deliver')}
+          </Button>
         </form>
       </Dialog>
       <NewProjectDialog open={newProject} onOpenChange={setNewProject} onCreated={(p) => { setProject(p.id); qc.invalidateQueries({ queryKey: ['projects'] }); }} />

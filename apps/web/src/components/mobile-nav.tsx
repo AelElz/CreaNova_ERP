@@ -2,23 +2,23 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Clapperboard, Download, Inbox, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, Newspaper, Plus, Share, UploadCloud, X } from 'lucide-react';
+import { Clapperboard, Download, Inbox, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, SunMedium, Plus, Share, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog } from './ui/dialog';
 import { tr } from '@/lib/i18n';
 
-type Tab = { href: string; label: string; icon: typeof Newspaper; badge?: number };
+type Tab = { href: string; label: string; icon: typeof SunMedium; badge?: number };
 
 /** Phone-only bottom navigation — the main way to move around on a phone. */
 export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { chatUnread?: number; inboxUnread?: number; myOpen?: number; onCreate: () => void }) {
   const pathname = usePathname();
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/'));
   const left: Tab[] = [
-    { href: '/', label: tr('Feed'), icon: Newspaper },
-    { href: '/chat', label: tr('Chat'), icon: MessagesSquare, badge: chatUnread },
+    { href: '/', label: tr('Today'), icon: SunMedium },
+    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, badge: myOpen },
   ];
   const right: Tab[] = [
-    { href: '/tasks', label: tr('My work'), icon: ListChecks, badge: myOpen },
+    { href: '/chat', label: tr('Chat'), icon: MessagesSquare, badge: chatUnread },
     { href: '/inbox', label: tr('Inbox'), icon: Inbox, badge: inboxUnread },
   ];
   const item = (t: Tab) => {
@@ -29,7 +29,7 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
         <span className="relative">
           <t.icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.9} />
           {!!t.badge && (
-            <span className={cn('absolute -right-2.5 -top-1.5 min-w-[17px] rounded-full px-1 text-center text-[.6875rem] font-bold leading-[17px] text-white ring-2 ring-canvas', t.href === '/tasks' ? 'bg-teal-500' : 'bg-orange-500')}>
+            <span className={cn('absolute -right-2.5 -top-1.5 min-w-[17px] rounded-full px-1 text-center text-[.6875rem] font-bold leading-[17px] text-white ring-2 ring-canvas', t.href === '/tasks' ? 'bg-faint' : 'bg-teal-600')}>
               {t.badge > 99 ? '99+' : t.badge}
             </span>
           )}
@@ -39,11 +39,11 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
     );
   };
   return (
-    <nav aria-label={tr('Main')} className="glass-bar fixed inset-x-0 bottom-0 z-30 safe-bottom lg:hidden">
+    <nav aria-label={tr('Main')} style={{ viewTransitionName: 'app-tabs' }} className="glass-bar fixed inset-x-0 bottom-0 z-30 safe-bottom lg:hidden">
       <div className="mx-auto flex max-w-lg items-stretch px-1">
         {left.map(item)}
         <div className="flex flex-1 items-center justify-center">
-          <button onClick={onCreate} aria-label={tr('Create')} className="touch-press flex h-12 w-12 items-center justify-center rounded-2xl bg-action text-action-ink ring-1 ring-inset ring-action-ink/10 shadow-lg shadow-orange-500/30 transition active:scale-95">
+          <button onClick={onCreate} aria-label={tr('Create')} className="touch-press flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-lg shadow-teal-900/20 transition active:scale-95 dark:bg-teal-500">
             <Plus className="h-6 w-6" strokeWidth={2.4} />
           </button>
         </div>
@@ -62,7 +62,7 @@ export function CreateSheet({ open, onOpenChange, actions }: {
     { label: tr('New delivery'), hint: tr('Post an edit, footage or design'), icon: Clapperboard, run: actions.delivery, accent: true },
     { label: tr('New task'), hint: tr('Plan who does what, by when'), icon: ListPlus, run: actions.task },
     { label: tr('New message'), hint: tr('Direct message or group'), icon: MessageSquarePlus, run: actions.message },
-    { label: tr('Upload to my library'), hint: tr('Rushes, photos, documents'), icon: UploadCloud, run: actions.upload },
+    { label: tr('Upload to my files'), hint: tr('Rushes, photos, documents'), icon: UploadCloud, run: actions.upload },
   ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={tr('Create')} icon={<Plus className="h-[18px] w-[18px]" />}>
@@ -71,7 +71,7 @@ export function CreateSheet({ open, onOpenChange, actions }: {
           <li key={it.label}>
             <button onClick={() => { onOpenChange(false); setTimeout(it.run, 120); }}
               className="touch-press flex w-full items-center gap-4 rounded-xl px-2 py-3 text-left hover:bg-hover">
-              <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', it.accent ? 'bg-action text-action-ink' : 'bg-teal-500/10 text-teal-600')}><it.icon className="h-5 w-5" /></span>
+              <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', it.accent ? 'bg-teal-600 text-white dark:bg-teal-500' : 'bg-teal-500/10 text-teal-600')}><it.icon className="h-5 w-5" /></span>
               <span><span className="block text-base font-semibold">{it.label}</span><span className="block text-sm text-muted">{it.hint}</span></span>
             </button>
           </li>

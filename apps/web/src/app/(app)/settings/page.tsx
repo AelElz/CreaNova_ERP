@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, KeyRound, Languages, Monitor, Moon, Palette, Settings, Sun, UserRound } from 'lucide-react';
+import { Camera, KeyRound, Languages, Monitor, Moon, Palette, Sun, UserRound } from 'lucide-react';
 import { type Lang, tr, useLang } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader icon={<Settings />} title={tr('Settings')} subtitle={tr('Your profile, password and language.')} />
+      <PageHeader title={tr('Settings')} subtitle={tr('Your profile, password and language.')} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
           <SectionTitle icon={<UserRound />}>{tr('Profile')}</SectionTitle>
@@ -69,7 +69,7 @@ export default function SettingsPage() {
             <Field label={tr('New password')} hint={tr('At least 8 characters.')}><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
             <Button type="submit" loading={busy === 'pw'}>{tr('Change password')}</Button>
           </form>
-          <p className="mt-5 rounded-2xl bg-surface p-4 text-sm text-muted">{tr('Passwords are stored as an argon2id hash. Even admins can’t see them — they can only set a new one for you.')}</p>
+          <p className="mt-5 rounded-2xl bg-surface p-4 text-sm text-muted">{tr('Nobody can see your password, not even admins. They can only set a new one for you.')}</p>
         </Card>
         <Card className="p-6 lg:col-span-2">
           <SectionTitle icon={<Palette />}>{tr('Appearance')}</SectionTitle>

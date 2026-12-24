@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as D from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CalendarDays, Clapperboard, CornerDownLeft, FolderKanban, HardDrive, Hash, Inbox, Keyboard, LayoutDashboard, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, Moon, Newspaper, PenSquare, Search, Settings, UserRound } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, CornerDownLeft, FolderKanban, HardDrive, Hash, Inbox, LayoutDashboard, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, Moon, PenSquare, Search, Settings, SunMedium, UserRound, Users } from 'lucide-react';
 import { useShell } from './shell-context';
 import { useDelivery } from './delivery-context';
 import { useTheme } from '@/lib/theme';
 import { api } from '@/lib/api';
 import type { SearchResults } from '@/lib/types';
 import { brandLabel, timeAgo } from '@/lib/format';
+import { readRecent } from '@/lib/recent';
 import { useMe } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { Avatar } from './ui/misc';
@@ -55,31 +56,41 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   }, [open]);
 
   const rows = useMemo<Row[]>(() => {
+    const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+    const create: Row[] = [
+      { key: 'a-delivery', group: tr('New'), label: tr('New delivery'), hint: 'D', run: () => openDelivery(), icon: <PenSquare /> },
+      { key: 'a-task', group: tr('New'), label: tr('New task'), hint: 'C', run: () => shell.createTask(), icon: <ListPlus /> },
+      { key: 'a-dm', group: tr('New'), label: tr('New message'), hint: 'M', run: () => shell.newMessage('dm'), icon: <MessageSquarePlus /> },
+    ];
     if (term.length < 2) {
-      const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
-      const pages: Row[] = [
-        { key: 'a-task', group: tr('Actions'), label: tr('Create a task'), hint: 'C', run: () => shell.createTask(), icon: <ListPlus /> },
-        { key: 'a-delivery', group: tr('Actions'), label: tr('New delivery'), hint: 'D', run: () => openDelivery(), icon: <PenSquare /> },
-        { key: 'a-dm', group: tr('Actions'), label: tr('New message'), hint: 'M', run: () => shell.newMessage('dm'), icon: <MessageSquarePlus /> },
-        { key: 'a-channel', group: tr('Actions'), label: tr('Create a channel'), run: () => shell.newMessage('channel'), icon: <Hash /> },
-        { key: 'a-theme', group: tr('Actions'), label: isDark ? tr('Switch to light mode') : tr('Switch to dark mode'), run: () => setPref(isDark ? 'light' : 'dark'), icon: <Moon /> },
-        { key: 'p-feed', group: tr('Go to'), label: tr('Feed'), hint: 'G F', href: '/', icon: <Newspaper /> },
-        { key: 'p-inbox', group: tr('Go to'), label: tr('Inbox'), hint: 'G I', href: '/inbox', icon: <Inbox /> },
-        { key: 'p-work', group: tr('Go to'), label: tr('My work'), hint: 'G M', href: '/tasks', icon: <ListChecks /> },
-        { key: 'p-chat', group: tr('Go to'), label: tr('Chat'), hint: 'G C', href: '/chat', icon: <MessagesSquare /> },
-        { key: 'p-cal', group: tr('Go to'), label: tr('Calendar'), hint: 'G K', href: '/calendar', icon: <CalendarDays /> },
-        { key: 'p-help', group: tr('Go to'), label: tr('Help & docs'), href: '/help', icon: <BookOpen /> },
-        { key: 'p-projects', group: tr('Go to'), label: tr('Projects'), href: '/projects', icon: <FolderKanban /> },
-        { key: 'p-library', group: tr('Go to'), label: tr('My library'), href: '/library', icon: <HardDrive /> },
-        { key: 'p-portfolio', group: tr('Go to'), label: tr('My portfolio'), href: `/u/${me.username}`, icon: <UserRound /> },
-        { key: 'p-settings', group: tr('Go to'), label: tr('Settings'), href: '/settings', icon: <Settings /> },
+      return [
+        ...readRecent(me.id).map((r) => ({ key: `re-${r.href}`, group: tr('Recent'), label: r.label, hint: r.hint, href: r.href, icon: r.kind === 'project' ? <FolderKanban /> : r.kind === 'task' ? <ListChecks /> : <Clapperboard /> })),
+        ...create,
       ];
-      if (me.role === 'ADMIN') pages.push({ key: 'p-admin', group: tr('Go to'), label: tr('Studio dashboard'), href: '/admin', icon: <LayoutDashboard /> });
-      return pages;
     }
+    // Pages and settings only appear when their name is typed: the sidebar already shows the main ones.
+    const pages: Row[] = [
+      { key: 'p-today', group: '', label: tr('Today'), href: '/', icon: <SunMedium /> },
+      { key: 'p-tasks', group: '', label: tr('Tasks'), href: '/tasks', icon: <ListChecks /> },
+      { key: 'p-projects', group: '', label: tr('Projects'), href: '/projects', icon: <FolderKanban /> },
+      { key: 'p-chat', group: '', label: tr('Chat'), href: '/chat', icon: <MessagesSquare /> },
+      { key: 'p-inbox', group: '', label: tr('Inbox'), href: '/inbox', icon: <Inbox /> },
+      { key: 'p-cal', group: '', label: tr('Calendar'), href: '/calendar', icon: <CalendarDays /> },
+      { key: 'p-library', group: '', label: tr('Files'), href: '/library', icon: <HardDrive /> },
+      { key: 'p-team', group: '', label: tr('Team'), href: '/team', icon: <Users /> },
+      { key: 'p-profile', group: '', label: tr('My profile'), href: `/u/${me.username}`, icon: <UserRound /> },
+      { key: 'p-settings', group: '', label: tr('Settings'), href: '/settings', icon: <Settings /> },
+      { key: 'p-help', group: '', label: tr('Help'), href: '/help', icon: <BookOpen /> },
+      { key: 'a-channel', group: '', label: tr('Create a channel'), run: () => shell.newMessage('channel'), icon: <Hash /> },
+      { key: 'a-theme', group: '', label: isDark ? tr('Switch to light mode') : tr('Switch to dark mode'), run: () => setPref(isDark ? 'light' : 'dark'), icon: <Moon /> },
+      ...(me.role === 'ADMIN' ? [{ key: 'p-admin', group: '', label: tr('Manage studio'), href: '/admin', icon: <LayoutDashboard /> }] : []),
+    ];
+    const plain = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const local = [...create, ...pages].filter((r) => plain(r.label).includes(plain(term))).slice(0, 4).map((r) => ({ ...r, group: tr('Go to'), hint: undefined }));
     const d = res.data;
-    if (!d) return [];
+    if (!d) return local;
     return [
+      ...local,
       ...d.projects.map((p) => ({ key: `pr-${p.id}`, group: tr('Projects'), label: p.name, hint: `${brandLabel(p.brand)}${p.client ? ` · ${p.client}` : ''}`, href: `/projects/${p.slug}`, icon: <FolderKanban /> })),
       ...d.deliveries.map((s) => ({ key: `de-${s.id}`, group: tr('Deliveries'), label: `${s.title}${s.version > 1 ? ` v${s.version}` : ''}`, hint: `${s.author.name} · ${s.project.name} · ${timeAgo(s.createdAt)}`, href: `/deliveries/${s.id}`, icon: <Clapperboard /> })),
       ...d.members.map((u) => ({ key: `me-${u.id}`, group: tr('People'), label: u.name, hint: u.jobTitle ?? `@${u.username}`, href: `/u/${u.username}`, icon: <Avatar user={u} size={22} /> })),
@@ -88,7 +99,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         return { key: `fi-${f.id}`, group: tr('Files'), label: f.name, hint: f.owner.name, href: f.submissionId ? `/deliveries/${f.submissionId}` : `/library${f.folderId ? `?folder=${f.folderId}` : ''}`, icon: <I /> };
       }),
     ];
-  }, [term, res.data, me, shell, openDelivery, setPref, pref]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, term, res.data, me, shell, openDelivery, setPref, pref]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => setActive(0), [rows.length, term]);
 
@@ -119,7 +130,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 if (e.key === 'Enter') { e.preventDefault(); go(rows[active]); }
               }}
               placeholder={tr('Search projects, deliveries, people, files…')}
-              className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint"
+              className="h-14 flex-1 bg-transparent text-[16px] outline-none focus-visible:outline-none placeholder:text-faint"
             />
             <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[.75rem] text-muted">esc</kbd>
           </div>
@@ -131,11 +142,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               lastGroup = r.group;
               return (
                 <div key={r.key}>
-                  {header && <p className="px-3 pb-1 pt-3 text-[.75rem] font-semibold uppercase tracking-wider text-faint">{r.group}</p>}
+                  {header && <p className="px-3 pb-1 pt-3 text-xs font-semibold text-muted">{r.group}</p>}
                   <button
                     onMouseEnter={() => setActive(i)}
                     onClick={() => go(r)}
-                    className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition', i === active ? 'bg-teal-50' : '')}
+                    className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left', i === active ? 'bg-teal-50' : '')}
                   >
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-teal-600 [&>svg]:h-4 [&>svg]:w-4">{r.icon}</span>
                     <span className="min-w-0 flex-1">

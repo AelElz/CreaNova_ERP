@@ -47,7 +47,7 @@ export default function ProfilePage() {
                 <p className="mt-1 break-all text-sm text-muted">@{u.username}</p>
               </div>
               {(isMe || isAdmin) && <Link href={isMe ? '/library' : `/library?owner=${u.id}`}
-                aria-label={isMe ? tr('My library') : tr('Open library')} title={isMe ? tr('My library') : tr('Open library')}
+                aria-label={isMe ? tr('My files') : tr('Open library')} title={isMe ? tr('My files') : tr('Open library')}
                 className="grid size-11 shrink-0 place-items-center rounded-full border border-line hover:bg-hover"><HardDrive size={17} /></Link>}
             </div>
             <p className="mt-3 break-words text-sm text-ink-2">{u.jobTitle ?? tr('Team member')} · {brandLabel(u.brand)}</p>

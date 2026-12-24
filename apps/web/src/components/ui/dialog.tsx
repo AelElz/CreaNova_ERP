@@ -121,6 +121,11 @@ export function Dialog({
         <D.Overlay ref={overlay} className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" style={{ opacity: 0 }} />
         <D.Content
           ref={setContent}
+          onOpenAutoFocus={(e) => {
+            // Start on the first thing to do, never on the close button.
+            const first = content.current?.querySelector<HTMLElement>('[data-autofocus]');
+            if (first) { e.preventDefault(); first.focus({ preventScroll: true }); }
+          }}
           style={{ opacity: 0 }}
           className={cn(
             'fixed z-50 flex flex-col bg-card shadow-float will-change-transform focus:outline-none',

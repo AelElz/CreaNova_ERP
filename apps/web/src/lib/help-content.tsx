@@ -16,9 +16,9 @@ const HELP_EN: HelpArticle[] = [
     slug: 'getting-started', title: 'Getting started', icon: Rocket, summary: 'Sign in, set your password and profile, install the app.',
     sections: [
       { h: 'Your first sign-in', body: <p>Your studio manager creates your account and gives you a <b>temporary password</b>. The first time you sign in, the hub asks you to choose your own. Nobody — admins included — can ever see it.</p> },
-      { h: 'Set up your profile', body: <p>Open <b>Settings</b> (click the CreaNova Hub name at the top-left) to add a photo, your job title and a short bio. Your profile at <code>/u/your-username</code> doubles as your <b>portfolio</b>: everything you deliver appears there automatically.</p> },
+      { h: 'Set up your profile', body: <p>Open <b>Settings</b> (click your name at the bottom-left) to add a photo, your job title and a short bio. Your profile at <code>/u/your-username</code> doubles as your <b>portfolio</b>: everything you deliver appears there automatically.</p> },
       { h: 'Install it like an app', body: <p>On iPhone: open the hub in Safari → Share → <b>Add to Home Screen</b>. On Android/Chrome: menu → <b>Install app</b>. On a Mac in Chrome: the install icon in the address bar.</p> },
-      { h: 'Light or dark', body: <p>Workspace menu → Appearance → Light, Dark or <b>Match my device</b>.</p> },
+      { h: 'Light or dark', body: <p>Click your name at the bottom-left to switch, or open Settings → Appearance and pick <b>Match my device</b>.</p> },
       { h: 'Language', body: <p>Open <b>Settings → Language</b> and pick English or Français. The choice is yours alone and is remembered on this device.</p> },
       { h: 'Forgot your password?', body: <p>On the sign-in page click <b>Forgot password?</b> and enter your e-mail — you get a link valid for 1 hour. Your manager can also set a new temporary password for you.</p> },
     ],
@@ -26,7 +26,7 @@ const HELP_EN: HelpArticle[] = [
   {
     slug: 'deliveries', title: 'Posting a delivery', icon: Clapperboard, summary: 'Share edits and footage — no more Drive links in the group.',
     sections: [
-      { h: 'New delivery', body: <p>Press <K>D</K> or the pencil button. Pick the project, what you’re delivering (edit, footage, design, document), a title and a note, then drop your files. The post appears in the feed <b>immediately</b> while files upload in the background.</p> },
+      { h: 'New delivery', body: <p>Press <K>D</K> or <b>New → Delivery</b> and drop your files. The hub suggests the title and the project; change them if needed. The post appears in the studio feed <b>immediately</b> while files upload in the background.</p> },
       { h: 'Versions', body: <p>Post again with the <b>same title on the same project</b> and the hub numbers it automatically: v2, v3… Reviewers can compare versions side by side.</p> },
       { h: 'Big files & bad Wi-Fi', body: <p>Uploads go in 8 MB pieces. If the connection drops, the tray in the bottom-right retries and <b>resumes where it stopped</b>. Keep the tab open until the tray says “complete” — you can keep working meanwhile.</p> },
       { h: 'Where do files go?', body: <p>Every file is stored once, in a predictable place. With Google Drive connected the layout is <code>Projects / Studio — Project / Your name /</code>. Use “Drive folder” on a post or project to open it.</p> },
@@ -35,9 +35,9 @@ const HELP_EN: HelpArticle[] = [
   {
     slug: 'review', title: 'Reviewing videos', icon: Clapperboard, summary: 'Notes pinned to the exact second, approvals and version compare.',
     sections: [
-      { h: 'Open the review page', body: <p>Click <b>Review</b> on any delivery. The video plays with a timeline underneath.</p> },
+      { h: 'Open the review page', body: <p>Click any delivery to open it. The video plays with a timeline underneath.</p> },
       { h: 'Timecoded notes', body: <p>Pause where something needs fixing and type in the Notes box — the note is pinned to that moment (shown as a dot on the timeline). Click a dot or a timecode to jump there. Mark notes as done when fixed; their marker changes color.</p> },
-      { h: 'Compare versions', body: <p>With more than one version, use <b>Compare versions</b> to play two cuts side by side — play, pause and scrub together.</p> },
+      { h: 'Compare versions', body: <p>With more than one version, open the version menu and pick <b>Compare versions</b> to play two cuts side by side — play, pause and scrub together.</p> },
       { h: 'Approve or request changes', body: <p>Admins approve or request changes; the author gets notified instantly.</p> },
     ],
   },
@@ -48,24 +48,24 @@ const HELP_EN: HelpArticle[] = [
       { h: 'Messages', body: <p><K>Enter</K> sends, <K>Shift</K>+<K>Enter</K> makes a new line. Type <code>@name</code> to mention someone (they get notified) or <code>@channel</code> for everyone. <code>**bold**</code> and <code>`code`</code> work. Press <K>↑</K> in an empty box to edit your last message.</p> },
       { h: 'Photos, videos & files', body: <p>Paste a screenshot, drag files onto the conversation, or use the paperclip. Everything shared is listed in the <b>Files</b> panel of the conversation.</p> },
       { h: 'Voice notes', body: <p>Click the microphone, speak, then <b>Send</b> (or Cancel). Your browser asks for microphone access the first time.</p> },
-      { h: 'Threads, reactions & pins', body: <p>Hover a message to react, reply in a thread (keeps the channel tidy) or pin it (briefs, addresses, links). Pinned messages are one click away in the header.</p> },
+      { h: 'Threads, reactions & pins', body: <p>Hover a message to react, reply in a thread (keeps the channel tidy) or pin it (briefs, addresses, links). Pinned messages are in the conversation details.</p> },
       { h: 'Voice & video calls', body: <p>Use the phone or camera icon in any conversation. Up to 8 people, with mute, camera and screen sharing. Others see “N in call · Join” in the header. Calls run browser-to-browser (WebRTC).</p> },
     ],
   },
   {
-    slug: 'tasks', title: 'Tasks & My work', icon: ListChecks, summary: 'Plan who shoots, edits and delivers what — and by when.',
+    slug: 'tasks', title: 'Tasks', icon: ListChecks, summary: 'Plan who shoots, edits and delivers what — and by when.',
     sections: [
       { h: 'Create a task', body: <p>Press <K>C</K> anywhere. Give it a title, project, assignee, priority and due date. Each task gets an id like <code>PUM-12</code>.</p> },
       { h: 'Statuses', body: <p>Backlog → To do → In progress → In review → Done (or Canceled). Click the status icon to change it, or drag cards between columns on the board view.</p> },
-      { h: 'My work', body: <p>Shows what’s assigned to you, what you created, or everything — as a list grouped by status or a board.</p> },
-      { h: 'Deliver a task', body: <p>On a task page, use <b>Deliver this task…</b> to post the delivery for its project.</p> },
+      { h: 'Mine, asked for, everyone', body: <p>Three tabs: your tasks, the ones you asked for, and all of them. See them as a list or a board. Your open tasks are also on <b>Today</b>.</p> },
+      { h: 'Deliver a task', body: <p>When the work is ready, click <b>Finish</b>: deliver your files for review, or just mark the task as done.</p> },
     ],
   },
   {
-    slug: 'projects', title: 'Projects, library & calendar', icon: FolderKanban, summary: 'Where work lives: project timelines, your files, deadlines.',
+    slug: 'projects', title: 'Projects, files & calendar', icon: FolderKanban, summary: 'Where work lives: project timelines, your files, deadlines.',
     sections: [
       { h: 'Projects', body: <p>Each project has a delivery timeline, tasks board, all files, the brief, the team and its Drive folder. Change the status (Active, In review, Delivered, Archived) from the project page.</p> },
-      { h: 'My library', body: <p>Your personal space for rushes, photos and documents. Create folders, upload, rename, delete. Admins can view (not edit) anyone’s library.</p> },
+      { h: 'My files', body: <p>Your personal space for rushes, photos and documents. Create folders, upload, rename, delete. Admins can view (not edit) anyone’s files.</p> },
       { h: 'Calendar', body: <p>Month view of task due dates and project deadlines. Tick “Only my tasks” to focus.</p> },
     ],
   },
@@ -73,7 +73,7 @@ const HELP_EN: HelpArticle[] = [
     slug: 'inbox', title: 'Inbox & notifications', icon: Inbox, summary: 'Everything that needs you, in one list.',
     sections: [
       { h: 'What lands in the Inbox', body: <p>Approvals and change requests, comments and reactions on your work, mentions and direct messages, task assignments and status changes, and being added to a project.</p> },
-      { h: 'Working through it', body: <p>Click to preview, double-click to open. Filter by type, and <b>Mark all read</b> when you’re done. New items also pop up as a toast while you work.</p> },
+      { h: 'Working through it', body: <p>One click opens the item. Switch to <b>Unread</b> to see only what’s new, and <b>Mark all read</b> when you’re done. New items also pop up as a toast while you work.</p> },
     ],
   },
   {
@@ -81,11 +81,11 @@ const HELP_EN: HelpArticle[] = [
     sections: [{ h: 'All shortcuts', body: <p>Press <K>?</K> anywhere to see the full list. The most useful: <K>⌘</K>+<K>K</K> search, <K>C</K> new task, <K>D</K> new delivery, <K>M</K> new message, <K>G</K> then <K>C</K> chat, <K>G</K> then <K>I</K> inbox.</p> }],
   },
   {
-    slug: 'admins', title: 'For admins', icon: ShieldCheck, summary: 'Members, access, the dashboard and the activity log.',
+    slug: 'admins', title: 'For admins', icon: ShieldCheck, summary: 'People, access, the overview and the activity log.',
     sections: [
-      { h: 'Members', body: <p>Admin → Members → <b>Add member</b>. Share the temporary password privately; they choose their own at first sign-in. You can change roles, disable an account, or set a new temporary password — you can never see their password.</p> },
-      { h: 'Dashboard', body: <p>Deliveries and videos per person today, a 14-day trend, items waiting for review and storage used.</p> },
-      { h: 'Files & activity', body: <p>Open anyone’s library (read-only) from Members or the dashboard. The Activity log records uploads, deliveries, deletions and sign-ins.</p> },
+      { h: 'Members', body: <p>More → Manage studio → People → <b>Add member</b>. Share the temporary password privately; they choose their own at first sign-in. You can change roles, disable an account, or set a new temporary password — you can never see their password.</p> },
+      { h: 'Overview', body: <p>Deliveries and videos per person today, a 14-day trend, items waiting for review and storage used.</p> },
+      { h: 'Files & activity', body: <p>Open anyone’s files (read-only) from their profile. The Activity tab records uploads, deliveries, deletions and sign-ins.</p> },
       { h: 'Privacy', body: <p>Direct messages stay private between their members — admins don’t see them. Public channels and project chats are visible to the studio.</p> },
     ],
   },

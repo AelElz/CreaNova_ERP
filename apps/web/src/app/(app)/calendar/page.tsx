@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ChevronLeft, ChevronRight, FolderKanban, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderKanban, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -39,7 +39,7 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageHeader icon={<CalendarDays />} title={tr('Calendar')} subtitle={tr('Task due dates and project deadlines at a glance.')}
+      <PageHeader title={tr('Calendar')} subtitle={tr('Task due dates and project deadlines at a glance.')}
         actions={<Button onClick={() => createTask()}><Plus className="h-4 w-4" />{tr('New task')}</Button>} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="headline min-w-40 text-lg">{cursor.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</h2>

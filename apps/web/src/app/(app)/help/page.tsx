@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { helpArticles } from '@/lib/help-content';
 import { PageHeader } from '@/components/ui/misc';
 import { tr } from '@/lib/i18n';
@@ -12,7 +12,7 @@ export default function HelpHome() {
   const items = HELP.filter((a) => (a.title + a.summary).toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <PageHeader icon={<BookOpen />} title={tr('Help & docs')} subtitle={tr('Guides for everything in CreaNova Hub. Press ? for keyboard shortcuts.')} />
+      <PageHeader title={tr('Help & docs')} subtitle={tr('Guides for everything in CreaNova Hub. Press ? for keyboard shortcuts.')} />
       <div className="relative mb-6 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search the guides')} aria-label={tr('Search the guides')} className="h-10 w-full rounded-lg border border-line bg-card pl-9 pr-3 text-base outline-none focus:border-teal-500" />
