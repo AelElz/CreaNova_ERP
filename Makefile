@@ -43,7 +43,7 @@ dev: ## Start EVERYTHING in Docker with one command and open the browser (defaul
 	@echo "      First sign-in: SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD in .env.docker"
 	@echo "      The local certificate is self-signed: accept the browser warning once."
 	@echo "      make logs · make ps · make smoke · make down"
-	@if command -v open >/dev/null; then open "$(HUB_URL)"; elif command -v xdg-open >/dev/null; then xdg-open "$(HUB_URL)"; fi
+	@{ if command -v open >/dev/null; then open "$(HUB_URL)"; elif command -v xdg-open >/dev/null; then xdg-open "$(HUB_URL)"; fi; } >/dev/null 2>&1 || true
 
 docker-seed: ## Create the first admin in the Docker database (only while it has no users)
 	@n=$$($(DC) exec -T postgres psql -U creanova -d creanova_hub -tAc 'SELECT count(*) FROM "User"' 2>/dev/null | tr -d '[:space:]'); \

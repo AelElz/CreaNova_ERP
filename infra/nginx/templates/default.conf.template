@@ -1,6 +1,12 @@
 # Rendered at start-up by the nginx image (envsubst) into conf.d/default.conf, replacing the stock site.
 # ${SERVER_NAME} comes from compose.
 
+# Behind a tunnel on this machine (e.g. Tailscale Funnel) every visitor arrives from one address.
+# Take the real client IP from X-Forwarded-For, but only when the request comes from TRUSTED_PROXY,
+# so the rate limits count each visitor separately. The default (127.0.0.1) trusts nobody outside.
+set_real_ip_from ${TRUSTED_PROXY};
+real_ip_header X-Forwarded-For;
+
 # Plain HTTP: only Let's Encrypt challenges and a permanent redirect to HTTPS.
 server {
   listen 80;
@@ -52,8 +58,8 @@ server {
   proxy_set_header X-Forwarded-Proto https;
   proxy_set_header Connection        "";
 
-  # Sign-in and password reset: strict rate limit.
-  location ~ ^/api/auth/(login|forgot|reset)$ {
+  # Sign-in, sign-up and password reset: strict rate limit.
+  location ~ ^/api/auth/(login|forgot|reset|signup)$ {
     limit_req zone=auth burst=5 nodelay;
     rewrite ^/api/(.*)$ /$1 break;
     proxy_pass http://api_upstream;
