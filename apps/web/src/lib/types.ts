@@ -153,6 +153,14 @@ export interface Overview {
   members: MemberStatRow[];
 }
 
+/** Space on the drive that holds the uploaded files (admins only). */
+export interface StorageSpace {
+  total: number;
+  free: number;
+  hub: number;
+  level: 'ok' | 'low' | 'full';
+}
+
 export interface MemberStats {
   today: number;
   week: number;

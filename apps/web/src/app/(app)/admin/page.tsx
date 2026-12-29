@@ -12,6 +12,7 @@ import { AdminOnly } from '@/components/admin-guard';
 import { ActivityList } from '@/components/activity-list';
 import { BarChart, dayLabel } from '@/components/bar-chart';
 import { DataTable } from '@/components/data-table';
+import { StorageBar } from '@/components/storage-bar';
 import { Input } from '@/components/ui/input';
 import { Avatar, Card, PageSkeleton, SectionTitle, Skeleton } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
@@ -66,6 +67,7 @@ function Dashboard() {
           </div>
         ))}
       </dl>
+      <StorageBar className="mb-6" />
       <div className="mb-6 grid gap-4 md:grid-cols-2">
         <Queue title={tr('Review queue')} detail={tr('Oldest pending deliveries first')} href="/?review=PENDING" link={tr('All reviews')} empty={tr('All caught up. No deliveries awaiting review.')}
           rows={o.reviews.map((r) => ({ href: `/deliveries/${r.id}`, title: r.title, detail: `${r.project.name} · ${r.author.name}`, label: `v${r.version}` }))} />

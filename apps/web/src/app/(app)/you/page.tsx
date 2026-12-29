@@ -12,6 +12,7 @@ import { useSocketCtx } from '@/lib/socket';
 import { useTheme } from '@/lib/theme';
 import type { MemberStats, Project, Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { StorageBar } from '@/components/storage-bar';
 import { CountBadge } from '@/components/ui/count-badge';
 import { Avatar, Badge } from '@/components/ui/misc';
 
@@ -84,6 +85,8 @@ export default function YouPage() {
           );
         })}
       </nav>
+
+      {isAdmin && <StorageBar className="mt-3" />}
 
       <button type="button" onClick={logout} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-medium text-red-600 transition-colors hover:bg-hover dark:text-red-400">
         <LogOut className="h-[18px] w-[18px]" />{tr('Sign out')}

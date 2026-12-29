@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { promises as fs } from 'fs';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { StorageService } from '../storage/storage.service';
 import { userMiniSelect } from '../common/selects';
 
 const tz = () => process.env.APP_TIMEZONE ?? 'Africa/Casablanca';
@@ -11,9 +13,28 @@ type MemberRow = {
   submissions_week: number; submissions_total: number; last_delivery: Date | null; last_login: Date | null;
 };
 
+/** low: under 15% left. full: under 5% left, or one file of the largest allowed size no longer fits. */
+export function storageLevel(free: number, total: number, largestUpload: number): 'ok' | 'low' | 'full' {
+  if (free < total * 0.05 || free < largestUpload) return 'full';
+  return free < total * 0.15 ? 'low' : 'ok';
+}
+
 @Injectable()
 export class StatsService {
-  constructor(private prisma: PrismaService, private redis: RedisService) {}
+  constructor(private prisma: PrismaService, private redis: RedisService, private files: StorageService) {}
+
+  /** The drive behind STORAGE_ROOT: its size, what is left, and how much of it the hub's own files take. */
+  storage() {
+    return this.redis.cached('stats:storage:v1', 30, async () => {
+      const disk = await fs.statfs(this.files.root).catch(() => null);
+      if (!disk?.blocks) throw new ServiceUnavailableException('The storage drive can’t be reached');
+      const free = disk.bavail * disk.bsize;
+      const total = (disk.blocks - disk.bfree) * disk.bsize + free; // without the part Linux keeps for itself
+      const hub = await this.prisma.asset.aggregate({ _sum: { size: true }, where: { storageKey: { not: null } } });
+      const largestUpload = Number(process.env.MAX_UPLOAD_MB ?? 20480) * 1024 * 1024;
+      return { total, free, hub: Number(hub._sum.size ?? 0), level: storageLevel(free, total, largestUpload) };
+    });
+  }
 
   /** Admin dashboard: today's output per member + 14-day trend. Cached 30 s in Redis. */
   overview() {

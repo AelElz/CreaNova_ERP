@@ -14,6 +14,13 @@ export class StatsController {
     return this.stats.overview();
   }
 
+  /** Space left on the drive that holds the uploaded files. */
+  @Roles(Role.ADMIN)
+  @Get('storage')
+  storage() {
+    return this.stats.storage();
+  }
+
   @Get('member/:userId')
   member(@Param('userId') userId: string) {
     return this.stats.member(userId);
