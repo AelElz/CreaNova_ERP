@@ -74,7 +74,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       { key: 'p-tasks', group: '', label: tr('Tasks'), href: '/tasks', icon: <ListChecks /> },
       { key: 'p-projects', group: '', label: tr('Projects'), href: '/projects', icon: <FolderKanban /> },
       { key: 'p-chat', group: '', label: tr('Chat'), href: '/chat', icon: <MessagesSquare /> },
-      { key: 'p-inbox', group: '', label: tr('Inbox'), href: '/inbox', icon: <Inbox /> },
+      { key: 'p-inbox', group: '', label: tr('Notifications'), href: '/inbox', icon: <Inbox /> },
       { key: 'p-cal', group: '', label: tr('Calendar'), href: '/calendar', icon: <CalendarDays /> },
       { key: 'p-library', group: '', label: tr('Files'), href: '/library', icon: <HardDrive /> },
       { key: 'p-team', group: '', label: tr('Team'), href: '/team', icon: <Users /> },

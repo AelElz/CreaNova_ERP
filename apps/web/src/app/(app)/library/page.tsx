@@ -21,7 +21,7 @@ import { Card, Empty, GridSkeleton, PageHeader, Spinner, ErrorState } from '@/co
 import { AssetThumb, AssetViewer, kindIcon } from '@/components/asset-tile';
 import { DataTable } from '@/components/data-table';
 import { Dropzone } from '@/components/dropzone';
-import { ShareDialog, type ShareItem } from '@/components/share-dialog';
+import { canShareFile, ShareDialog, type ShareItem } from '@/components/share-dialog';
 import { plural, tr } from '@/lib/i18n';
 
 export default function LibraryPage() {
@@ -198,7 +198,7 @@ function Library() {
         </>
       )}
 
-      <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
+      <AssetViewer asset={viewing} onClose={() => setViewing(null)} canShare={canShareFile(me, viewing)} />
       <ShareDialog item={share} onClose={() => setShare(null)} />
       <NewFolderDialog open={newFolder} onOpenChange={setNewFolder} parentId={folderId} onDone={refresh} />
       <UploadDialog open={uploading} onOpenChange={setUploading} folderId={folderId} folderName={data?.breadcrumbs.at(-1)?.name} onDone={refresh} />

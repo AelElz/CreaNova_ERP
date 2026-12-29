@@ -49,10 +49,10 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const { token, user } = await this.auth.login(dto.identifier, dto.password);
+    const { token, user, first } = await this.auth.login(dto.identifier, dto.password);
     setSessionCookie(res, this.jwt, token);
     // New session → new CSRF secret, so a token planted before sign-in is worthless afterwards.
-    return { user, csrfToken: issueCsrfToken(req, res, csrf, true) };
+    return { user, first, csrfToken: issueCsrfToken(req, res, csrf, true) };
   }
 
   @Public()
@@ -71,6 +71,12 @@ export class AuthController {
   async me(@CurrentUser() user: AuthUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await renewSession(req, res, this.jwt, user);
     return this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: userPublicSelect });
+  }
+
+  @Post('seen')
+  @HttpCode(200)
+  seen(@CurrentUser() user: AuthUser) {
+    return this.auth.seen(user.id);
   }
 
   @Post('change-password')

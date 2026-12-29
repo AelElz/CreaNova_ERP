@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  BookOpen, CalendarDays, ChevronDown, ChevronsUpDown, CircleUserRound, Clapperboard, FolderKanban, HardDrive, Inbox, LayoutDashboard, ListChecks, ListPlus,
+  BookOpen, CalendarDays, ChevronDown, ChevronsUpDown, CircleUserRound, Clapperboard, FolderKanban, HardDrive, LayoutDashboard, ListChecks, ListPlus,
   LogOut, MessageSquarePlus, MessagesSquare, Moon, Plus, Search, Settings, Sun, SunMedium, Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -17,15 +17,15 @@ import { Avatar } from './ui/misc';
 import { Disclosure } from './ui/disclosure';
 import { Menu, MenuItem, MenuSeparator } from './ui/menu';
 
-type Item = { href: string; label: string; icon: typeof Inbox; count?: number; quiet?: boolean; also?: string };
+type Item = { href: string; label: string; icon: typeof Search; count?: number; quiet?: boolean; also?: string };
 
 /**
- * The five places of every working day, always in the same spot. Everything used less often waits
+ * The places of every working day, always in the same spot. Everything used less often waits
  * under "More", and account things sit behind your name.
  */
 export function Sidebar({ user, counts, onSearch, create }: {
   user: User;
-  counts: { tasks?: number; chat?: number; inbox?: number };
+  counts: { tasks?: number; chat?: number };
   onSearch: () => void;
   create: { delivery: () => void; task: () => void; message: () => void };
 }) {
@@ -39,7 +39,6 @@ export function Sidebar({ user, counts, onSearch, create }: {
     { href: '/tasks', label: tr('Tasks'), icon: ListChecks, count: counts.tasks, quiet: true },
     { href: '/projects', label: tr('Projects'), icon: FolderKanban, also: '/deliveries' },
     { href: '/chat', label: tr('Chat'), icon: MessagesSquare, count: counts.chat },
-    { href: '/inbox', label: tr('Inbox'), icon: Inbox, count: counts.inbox },
   ];
   const more: Item[] = [
     { href: '/calendar', label: tr('Calendar'), icon: CalendarDays },
@@ -132,7 +131,7 @@ function NavList({ items, isActive, label }: { items: Item[]; isActive: (i: Item
             <i.icon className={cn('h-[18px] w-[18px]', on ? '' : 'text-muted')} />
             <span className="flex-1 truncate">{i.label}</span>
             {!!i.count && (
-              <span className={cn('min-w-5 rounded-full px-1.5 text-center text-xs font-semibold leading-5 tabular-nums', i.quiet ? 'text-muted' : 'bg-teal-600 text-white dark:bg-teal-500')}>
+              <span className={cn('min-w-5 rounded-full px-1.5 text-center text-xs font-semibold leading-5 tabular-nums', i.quiet ? 'text-muted' : 'bg-alert text-white')}>
                 {i.count > 99 ? '99+' : i.count}
               </span>
             )}

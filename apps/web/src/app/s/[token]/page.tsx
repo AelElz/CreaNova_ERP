@@ -82,7 +82,7 @@ function Shared() {
                     ))}
                   </div>
                 )}
-                {!data.folders.length && !data.assets.length && <Empty icon={<FolderOpen />} title={t('This folder is empty')} />}
+                {!data.folders.length && !data.assets.length && <Empty icon={<FolderOpen />} title={t('No files here yet')} />}
                 <div className={data.path.length ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4' : 'max-w-2xl'}>
                   {data.assets.map((a) => (
                     <div key={a.id}>

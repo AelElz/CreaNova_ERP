@@ -7,8 +7,8 @@ export class NotificationsController {
   constructor(private notifications: NotificationsService) {}
 
   @Get()
-  list(@CurrentUser() me: AuthUser, @Query('take') take?: string) {
-    return this.notifications.list(me.id, take ? parseInt(take, 10) : 30);
+  list(@CurrentUser() me: AuthUser, @Query('take') take?: string, @Query('cursor') cursor?: string, @Query('unread') unread?: string) {
+    return this.notifications.list(me.id, Number(take) || 30, { cursor, unread: unread === '1' });
   }
 
   @Get('unread-count')

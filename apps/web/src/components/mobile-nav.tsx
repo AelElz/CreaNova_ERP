@@ -2,19 +2,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Clapperboard, Download, Inbox, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, SunMedium, Plus, Share, UploadCloud, X } from 'lucide-react';
+import { Clapperboard, Download, FolderKanban, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, SunMedium, Plus, Share, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haptic, spring, type SpringHandle } from '@/lib/spring';
 import { Dialog } from './ui/dialog';
+import { CountBadge } from './ui/count-badge';
 import { tr } from '@/lib/i18n';
 
 type Tab = { href: string; label: string; icon: typeof SunMedium; badge?: number };
 
 /** The tabs from left to right: pages slide the same way the thumb moves. */
-export const TAB_ORDER = ['/', '/tasks', '/chat', '/inbox'];
+export const TAB_ORDER = ['/', '/tasks', '/chat', '/projects'];
 
 /** Phone-only bottom navigation — a floating glass capsule, the main way to move around on a phone. */
-export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { chatUnread?: number; inboxUnread?: number; myOpen?: number; onCreate: () => void }) {
+export function MobileTabBar({ chatUnread, tucked, myOpen, onCreate }: { chatUnread?: number; tucked?: boolean; myOpen?: number; onCreate: () => void }) {
   const pathname = usePathname();
   // The drop leaves as soon as a tab is tapped; it does not wait for the page.
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
@@ -26,7 +27,7 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
   ];
   const right: Tab[] = [
     { href: '/chat', label: tr('Chat'), icon: MessagesSquare, badge: chatUnread },
-    { href: '/inbox', label: tr('Inbox'), icon: Inbox, badge: inboxUnread },
+    { href: '/projects', label: tr('Projects'), icon: FolderKanban },
   ];
   const slot = [...left, null, ...right].findIndex((t) => !!t && isActive(t.href)); // null = the "+" in the middle
 
@@ -65,18 +66,15 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
         className={cn('relative flex items-center justify-center rounded-full transition-colors duration-200', active ? 'text-teal-600 dark:text-teal-300' : 'text-ink-2')}>
         <span className="tab-icon relative" data-active={active}>
           <t.icon className="h-[26px] w-[26px]" strokeWidth={active ? 2.3 : 1.8} />
-          {!!t.badge && (
-            <span className={cn('absolute -right-3 -top-2 min-w-[18px] rounded-full px-1 text-center text-[.6875rem] font-bold leading-[18px] text-white', t.href === '/tasks' ? 'bg-[#5d6169]' : 'bg-[#0f7279]')}>
-              {t.badge > 99 ? '99+' : t.badge}
-            </span>
-          )}
+          {/* red = something new for you; the number of open tasks is not news, so it stays grey */}
+          <CountBadge count={t.badge} className={cn('absolute -right-3 -top-2', t.href === '/tasks' && 'bg-[#5d6169]')} />
         </span>
         <span className="sr-only">{t.label}</span>
       </Link>
     );
   };
   return (
-    <nav aria-label={tr('Main')} style={{ viewTransitionName: 'app-tabs' }} className="glass-capsule tabbar-place fixed z-30 lg:hidden">
+    <nav aria-label={tr('Main')} style={{ viewTransitionName: 'app-tabs' }} data-tucked={tucked} className="glass-capsule tabbar-place fixed z-30 lg:hidden">
       <div className="relative grid h-full grid-cols-5">
         <span ref={drop} aria-hidden className={cn('pointer-events-none absolute inset-y-0 left-0 w-1/5 p-[5px] transition-opacity duration-200', slot < 0 && 'opacity-0')}>
           <span className="glass-drop block h-full rounded-full" />

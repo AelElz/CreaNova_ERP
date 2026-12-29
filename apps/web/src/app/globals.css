@@ -32,6 +32,7 @@
   --c-action: #edf3ef;
   --c-action-hover: #dce8df;
   --c-action-ink: #20332b;
+  --c-alert: #ed1c3e; /* new for you: notification numbers and dots */
   --c-shadow: 0 0 0;
   color-scheme: light;
 }
@@ -79,6 +80,7 @@
   --color-card: var(--c-card);
   --color-surface: var(--c-surface);
   --color-line: var(--c-line);
+  --color-alert: var(--c-alert);
   --color-ink: var(--c-ink);
   --color-ink-2: var(--c-ink-2);
   --color-muted: var(--c-muted);
@@ -196,7 +198,10 @@ body {
   translate: -50%;
   width: min(calc(100% - 32px), 400px);
   height: 58px;
+  transform-origin: bottom;
+  transition: scale 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.tabbar-place[data-tucked="true"] { scale: 0.88; }
 .glass-capsule {
   border-radius: 999px;
   background: linear-gradient(180deg, rgb(255 255 255 / 0.66), rgb(246 248 249 / 0.5));
@@ -434,9 +439,9 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 @keyframes vt-leave { to { translate: var(--to); } }
 /* the sidebar and the phone bars are the fixed points: pages pass behind them */
-::view-transition-group(app-nav), ::view-transition-group(app-tabs), ::view-transition-group(app-top) { animation: none; z-index: 10; }
-::view-transition-old(app-nav), ::view-transition-old(app-tabs), ::view-transition-old(app-top) { display: none; }
-::view-transition-new(app-nav), ::view-transition-new(app-tabs), ::view-transition-new(app-top) { animation: none; }
+::view-transition-group(app-nav), ::view-transition-group(app-tabs), ::view-transition-group(app-top), ::view-transition-group(app-bell) { animation: none; z-index: 10; }
+::view-transition-old(app-nav), ::view-transition-old(app-tabs), ::view-transition-old(app-top), ::view-transition-old(app-bell) { display: none; }
+::view-transition-new(app-nav), ::view-transition-new(app-tabs), ::view-transition-new(app-top), ::view-transition-new(app-bell) { animation: none; }
 /* browsers can't blur what passes behind a snapshot: thicken the glass while pages move */
 ::view-transition-new(app-tabs), ::view-transition-new(app-top) { background: color-mix(in srgb, var(--c-card) 84%, transparent); }
 ::view-transition-new(app-tabs) { border-radius: 999px; }
@@ -465,3 +470,38 @@ html { -webkit-tap-highlight-color: transparent; }
 .stagger > :nth-child(4) { animation-delay: 90ms; }
 .stagger > :nth-child(5) { animation-delay: 120ms; }
 .stagger > :nth-child(n + 6) { animation-delay: 150ms; }
+
+/* welcome screen after signing in */
+@keyframes welcome-pop { from { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } to { transform: scale(1); } }
+.welcome-pop { animation: welcome-pop .55s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes welcome-rise { from { opacity: 0; transform: translateY(14px); } }
+.welcome-rise { animation: welcome-rise .5s cubic-bezier(.22, 1, .36, 1) .12s both; }
+@keyframes welcome-fall { from { transform: translateY(-10vh) rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(105vh) rotate(620deg); opacity: 0; } }
+.welcome-confetti > i { position: absolute; top: 0; height: 12px; border-radius: 2px; animation: welcome-fall 3s cubic-bezier(.3, .2, .6, 1) both; }
+@media (prefers-reduced-motion: reduce) { .welcome-confetti { display: none; } }
+
+/* cards rise softly into place as they enter the screen. The browser ties this to the scroll itself,
+   so it never lags behind the finger; where that is not supported, cards simply are there. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scroll-soft > * {
+      animation: scroll-soft linear both !important;
+      animation-timeline: view() !important;
+      animation-range: entry 0% entry min(100%, 220px) !important;
+    }
+  }
+}
+@keyframes scroll-soft { from { opacity: .35; transform: translateY(36px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* behind the bell */
+@keyframes notif-in { from { transform: translateX(100%); } }
+@keyframes notif-drop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.notif-panel { transform-origin: calc(100% - 20px) 0; }
+.notif-panel[data-state="open"] { animation: notif-in .38s cubic-bezier(.32, .72, 0, 1) both; }
+.notif-panel[data-state="closed"] { animation: notif-in .28s cubic-bezier(.4, 0, 1, 1) both reverse; }
+.notif-veil[data-state="open"] { animation: fade-in .25s ease both; }
+.notif-veil[data-state="closed"] { animation: fade-in .25s ease both reverse; }
+@media (min-width: 64rem) {
+  .notif-panel[data-state="open"] { animation: notif-drop .2s cubic-bezier(.22, 1, .36, 1) both; }
+  .notif-panel[data-state="closed"] { animation: notif-drop .14s ease-in both reverse; }
+}

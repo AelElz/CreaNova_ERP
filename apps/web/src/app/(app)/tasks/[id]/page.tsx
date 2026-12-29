@@ -95,7 +95,7 @@ export default function TaskPage() {
           </form>
         </div>
 
-        <aside className="space-y-1 lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-1 lg:sticky lg:top-16 lg:self-start">
           <Prop label={tr('Status')}><StatusMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover"><StatusIcon status={t.status} />{statusMeta[t.status].label}</button></StatusMenu></Prop>
           <Prop label={tr('Priority')}><PriorityMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover"><PriorityIcon priority={t.priority} />{priorityMeta[t.priority].label}</button></PriorityMenu></Prop>
           <Prop label={tr('Assignee')}><AssigneeMenu task={t}><button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-hover">{t.assignee ? <><Avatar user={t.assignee} size={18} className="ring-0" />{t.assignee.name}</> : <><UserCircle2 className="h-[18px] w-[18px] text-faint" />{tr('Unassigned')}</>}</button></AssigneeMenu></Prop>

@@ -65,7 +65,7 @@ export const HELP_FR: HelpArticle[] = [
     ],
   },
   {
-    slug: 'inbox', title: 'Boîte de réception et notifications', icon: Inbox, summary: 'Tout ce qui a besoin de vous, dans une seule liste.',
+    slug: 'inbox', title: 'Notifications', icon: Inbox, summary: 'Tout ce qui a besoin de vous, derrière la cloche en haut à droite.',
     sections: [
       { h: 'Ce qui arrive dans la boîte', body: <p>Validations et demandes de modifications, commentaires et réactions sur votre travail, mentions et messages privés, tâches assignées et changements de statut, ajout à un projet.</p> },
       { h: 'La traiter', body: <p>Un clic ouvre l’élément. Passez sur <b>Non lues</b> pour ne voir que les nouveautés, puis <b>Tout marquer comme lu</b> quand vous avez fini. Les nouveautés s’affichent aussi en notification pendant que vous travaillez.</p> },

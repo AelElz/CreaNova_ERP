@@ -1,4 +1,5 @@
 'use client';
+import { CountBadge } from '../ui/count-badge';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -114,7 +115,7 @@ function Row({ c, active, meId, online }: { c: ChannelSummary; active: boolean; 
       {c.mentions > 0 && !c.muted ? (
         <span className="rounded-full bg-orange-500 px-1.5 text-[.6875rem] font-bold text-white">@{c.mentions}</span>
       ) : unread ? (
-        <span className="rounded-full bg-teal-500 px-1.5 text-[.6875rem] font-bold text-white tabular-nums">{c.unread > 99 ? '99+' : c.unread}</span>
+        <CountBadge count={c.unread} />
       ) : null}
     </Link>
   );

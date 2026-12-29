@@ -19,6 +19,7 @@ import { Disclosure } from './ui/disclosure';
 import { Menu, MenuItem, MenuSeparator } from './ui/menu';
 import { DeliveryMedia } from './delivery-media';
 import { AssetThumb, AssetViewer } from './asset-tile';
+import { canShareFile } from './share-dialog';
 import { useConfirm } from './confirm';
 import { locale, plural, tr } from '@/lib/i18n';
 
@@ -148,7 +149,7 @@ export function SubmissionCard({ s }: { s: Submission }) {
           </span>
         </div>
         <Disclosure open={showComments}>{showComments && <Comments submissionId={s.id} />}</Disclosure>
-        <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
+        <AssetViewer asset={viewing} onClose={() => setViewing(null)} canShare={canShareFile(me, viewing)} />
       </Card>
     )} />
   );

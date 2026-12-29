@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarDays, ChevronLeft, ExternalLink, FolderKanban, Images, ListChecks, MessagesSquare, Plus, Users } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ExternalLink, FolderKanban, Images, ListChecks, MessagesSquare, Plus, Share2, Users } from 'lucide-react';
 import type { Task } from '@/lib/types';
 import { TaskBoard } from '@/components/tasks/task-views';
 import { useShell } from '@/components/shell-context';
@@ -12,6 +12,7 @@ import { api, friendlyError } from '@/lib/api';
 import type { Asset, Project, ProjectStatus } from '@/lib/types';
 import { brandLabel, bytes, dateLabel, statusLabel, timeAgo } from '@/lib/format';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
+import { canShareFile, ShareDialog, type ShareItem } from '@/components/share-dialog';
 import { useRecordRecent } from '@/lib/recent';
 import { useMe } from '@/lib/session';
 import { Segmented } from '@/components/ui/segmented';
@@ -30,6 +31,7 @@ export default function ProjectPage() {
   const { openDelivery } = useDelivery();
   const project = useQuery({ queryKey: ['projects', 'one', slug], queryFn: () => api<Project>(`/projects/${slug}`) });
   const [saving, setSaving] = useState(false);
+  const [share, setShare] = useState<ShareItem | null>(null);
   const [tab, setTab] = useState<'timeline' | 'tasks' | 'files' | 'brief'>('timeline');
   const { createTask } = useShell();
 
@@ -66,7 +68,7 @@ export default function ProjectPage() {
       <Link href="/projects" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"><ChevronLeft className="h-4 w-4" /> {tr('Projects')}</Link>
       <PageHeader eyebrow={p.client ?? brandLabel(p.brand).toLowerCase()} title={p.name}
         subtitle={<>{brandLabel(p.brand)} · {plural(p._count.submissions, '{n} delivery', '{n} deliveries')}</>}
-        actions={<><Button variant="outline" onClick={openChat}><MessagesSquare className="h-4 w-4" /> {tr('Project chat')}</Button><Button onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> {tr('Deliver')}</Button></>} />
+        actions={<>{canEdit && <Button variant="outline" onClick={() => setShare({ kind: 'project', id: p.id, name: p.name })}><Share2 className="h-4 w-4" /> {tr('Share')}</Button>}<Button variant="outline" onClick={openChat}><MessagesSquare className="h-4 w-4" /> {tr('Project chat')}</Button><Button onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> {tr('Deliver')}</Button></>} />
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div>
@@ -75,14 +77,14 @@ export default function ProjectPage() {
           ]} />
           {tab === 'timeline' && <FeedList params={{ projectId: p.id }} emptyAction={<Button onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> {tr('First delivery')}</Button>} />}
           {tab === 'tasks' && <ProjectTasks projectId={p.id} onCreate={() => createTask(p.id)} />}
-          {tab === 'files' && <ProjectFiles projectId={p.id} />}
+          {tab === 'files' && <ProjectFiles projectId={p.id} canShare={canEdit} />}
           {tab === 'brief' && (
             <Card className="p-6">
               {p.description ? <p className="whitespace-pre-line text-base leading-relaxed text-ink-2">{p.description}</p> : <p className="text-sm text-muted">{tr('No brief written for this project yet.')}</p>}
             </Card>
           )}
         </div>
-        <aside className="space-y-5 xl:sticky xl:top-8 xl:self-start">
+        <aside className="space-y-5 xl:sticky xl:top-16 xl:self-start">
           {p.driveFolderUrl && (
             <a href={p.driveFolderUrl} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm font-medium transition-colors hover:bg-hover">
               <ExternalLink className="h-[18px] w-[18px] text-teal-600" />{tr('Open in Google Drive')}
@@ -111,11 +113,13 @@ export default function ProjectPage() {
           </Card>
         </aside>
       </div>
+      <ShareDialog item={share} onClose={() => setShare(null)} />
     </>
   );
 }
 
-function ProjectFiles({ projectId }: { projectId: string }) {
+function ProjectFiles({ projectId, canShare }: { projectId: string; canShare: boolean }) {
+  const me = useMe();
   const [viewing, setViewing] = useState<Asset | null>(null);
   const files = useQuery({ queryKey: ['projects', 'assets', projectId], queryFn: () => api<(Asset & { owner: { name: string } })[]>(`/projects/${projectId}/assets`) });
   if (files.isLoading) return <GridSkeleton count={6} aspect="aspect-square" className="grid-cols-2 sm:grid-cols-3" />;
@@ -132,7 +136,7 @@ function ProjectFiles({ projectId }: { projectId: string }) {
           </div>
         ))}
       </div>
-      <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
+      <AssetViewer asset={viewing} onClose={() => setViewing(null)} canShare={canShare || canShareFile(me, viewing)} />
     </>
   );
 }

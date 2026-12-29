@@ -26,6 +26,10 @@ import { ShellContext } from './shell-context';
 import { CreateSheet, InstallBanner, MobileTabBar, TAB_ORDER } from './mobile-nav';
 import { tr } from '@/lib/i18n';
 import { AssistantProvider } from './assistant-conversation';
+import { Welcome } from './welcome';
+import { BellButton, NotificationPanel, useUnreadCount } from './notifications';
+import { useSeen } from '@/lib/away';
+import { useSmoothWheel } from '@/lib/smooth-wheel';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -60,6 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SessionContext.Provider value={me.data}>
       <SocketProvider>
         <ConnectionBanner />
+        <Welcome />
         <UploadProvider>
           <AssistantProvider key={me.data.id}><Shell user={me.data}>{children}</Shell></AssistantProvider>
         </UploadProvider>
@@ -94,18 +99,32 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const [delivery, setDelivery] = useState<{ open: boolean; projectId?: string; task?: DeliveryTask; draft?: DeliveryDraft }>({ open: false });
   const [createOpen, setCreateOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [tucked, setTucked] = useState(false); // phone bars step aside while you read down, and return on the way up
+  const [bellOpen, setBellOpen] = useState(false);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 4);
+    let turn = window.scrollY;
+    setTucked(false);
+    const onScroll = () => {
+      // stay inside the page: a phone's bounce at either end is not a change of direction
+      const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
+      setScrolled(y > 4);
+      if (y < 72) setTucked(false);
+      else if (Math.abs(y - turn) < 8) return;
+      else setTucked(y > turn);
+      turn = y;
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [pathname]);
   const isAdmin = user.role === 'ADMIN';
   useLiveEvents(true);
+  useSeen(user.id);
+  useSmoothWheel();
 
-  const unreadInbox = useQuery({ queryKey: ['notifications', 'count'], queryFn: () => api<{ count: number }>('/notifications/unread-count'), refetchInterval: 120_000 });
+  const unreadInbox = useUnreadCount();
   const approvals = useQuery({ queryKey: ['access', 'count'], queryFn: () => api<{ count: number }>('/access/pending-count'), enabled: isAdmin, refetchInterval: 30_000 });
-  const inboxCount = (unreadInbox.data?.count ?? 0) + (isAdmin ? approvals.data?.count ?? 0 : 0);
+  const inboxCount = unreadInbox + (isAdmin ? approvals.data?.count ?? 0 : 0);
   const unreadChat = useQuery({ queryKey: ['chat', 'unread'], queryFn: () => api<{ count: number }>('/chat/unread'), refetchInterval: 120_000 });
   const myOpen = useQuery({ queryKey: ['tasks', 'count-mine'], queryFn: () => api<unknown[]>('/tasks?assignee=me&open=1').then((r) => r.length), refetchInterval: 300_000 });
 
@@ -120,7 +139,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const fullBleed = pathname.startsWith('/chat') || pathname === '/assistant';
   // inside a conversation on a phone: full screen, no app header / tab bar (the conversation has its own)
   const inConversation = /^\/chat\/[^/]+/.test(pathname);
-  const titles: Record<string, string> = { '/': tr('Today'), '/chat': tr('Chat'), '/tasks': tr('Tasks'), '/inbox': tr('Inbox'), '/projects': tr('Projects'), '/calendar': tr('Calendar'), '/library': tr('Files'), '/team': tr('Team'), '/help': tr('Help'), '/settings': tr('Settings'), '/admin': tr('Manage studio'), '/deliveries': tr('Review'), '/u': tr('Profile') };
+  const titles: Record<string, string> = { '/': tr('Today'), '/chat': tr('Chat'), '/tasks': tr('Tasks'), '/inbox': tr('Notifications'), '/projects': tr('Projects'), '/calendar': tr('Calendar'), '/library': tr('Files'), '/team': tr('Team'), '/help': tr('Help'), '/settings': tr('Settings'), '/admin': tr('Manage studio'), '/deliveries': tr('Review'), '/u': tr('Profile') };
   const mobileTitle = titles[pathname] ?? titles['/' + pathname.split('/')[1]] ?? 'CreaNova Hub';
 
   const [width, setWidth] = useState(240);
@@ -138,7 +157,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   }
 
   const sidebar = (
-    <Sidebar user={user} counts={{ tasks: myOpen.data, chat: unreadChat.data?.count, inbox: inboxCount }} onSearch={() => setSearchOpen(true)}
+    <Sidebar user={user} counts={{ tasks: myOpen.data, chat: unreadChat.data?.count }} onSearch={() => setSearchOpen(true)}
       create={{ delivery: () => setDelivery({ open: true }), task: () => setTask({ open: true }), message: () => setMessage({ open: true, mode: 'dm' }) }} />
   );
 
@@ -170,11 +189,12 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
 
           {/* Mobile top bar */}
           {!inConversation && (
-            <header style={{ viewTransitionName: 'app-top' }} className={cn('glass safe-top sticky top-0 z-20 border-b transition-[border-color,box-shadow] duration-200 lg:hidden', scrolled ? 'border-line/50 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.45)]' : 'border-transparent')}>
+            <header style={{ viewTransitionName: 'app-top' }} className={cn('glass safe-top sticky top-0 z-20 border-b transition-[border-color,box-shadow,translate] duration-300 ease-out focus-within:translate-y-0 lg:hidden', tucked && '-translate-y-full', scrolled ? 'border-line/50 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.45)]' : 'border-transparent')}>
               <div className="flex h-14 items-center gap-1 px-2">
                 <button onClick={() => setMobileOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label={tr('Open menu')}><MenuIcon className="h-5 w-5" /></button>
                 <span className="flex flex-1 items-center gap-2 truncate text-lg font-semibold tracking-tight">{mobileTitle}</span>
                 <button onClick={() => setSearchOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label={tr('Search')}><Search className="h-5 w-5" /></button>
+                <BellButton count={inboxCount} onClick={() => setBellOpen(true)} className="h-11 w-11" />
               </div>
             </header>
           )}
@@ -186,13 +206,16 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
             </div>
           )}
 
-          <main className="lg:py-2 lg:pr-2">
+          <main className="lg:pb-2 lg:pr-2">
+            <div style={{ viewTransitionName: 'app-bell' }} className="sticky top-0 z-20 hidden h-11 items-center justify-end bg-frame pr-1 lg:flex">
+              <BellButton count={inboxCount} onClick={() => setBellOpen(true)} className="h-9 w-10" />
+            </div>
             <div className={cn('overflow-x-clip bg-canvas lg:rounded-xl lg:border lg:border-line',
               fullBleed
                 ? inConversation
-                  ? 'h-[100dvh] overflow-hidden lg:h-[calc(100svh-16px)]'
-                  : 'h-[calc(100dvh-56px-env(safe-area-inset-top))] overflow-hidden pb-tabbar lg:pb-0 lg:h-[calc(100svh-16px)]'
-                : 'min-h-[calc(100svh-56px)] pb-tabbar lg:min-h-[calc(100svh-16px)] lg:pb-0')}>
+                  ? 'h-[100dvh] overflow-hidden lg:h-[calc(100svh-52px)]'
+                  : 'h-[calc(100dvh-56px-env(safe-area-inset-top))] overflow-hidden pb-tabbar lg:pb-0 lg:h-[calc(100svh-52px)]'
+                : 'min-h-[calc(100svh-56px)] pb-tabbar lg:min-h-[calc(100svh-52px)] lg:pb-0')}>
               <ViewTransition key={pageKey} enter={last.current.enter} exit="page" default="none">
                 <div className={fullBleed ? 'h-full' : 'mx-auto max-w-[1120px] px-4 py-6 md:px-8 md:py-10'}>
                   {children}
@@ -207,9 +230,10 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
         <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
         <UploadTray />
+        <NotificationPanel open={bellOpen} onOpenChange={setBellOpen} />
         {!inConversation && (
           <>
-            <MobileTabBar chatUnread={unreadChat.data?.count} inboxUnread={inboxCount} myOpen={myOpen.data} onCreate={() => setCreateOpen(true)} />
+            <MobileTabBar chatUnread={unreadChat.data?.count} tucked={tucked} myOpen={myOpen.data} onCreate={() => setCreateOpen(true)} />
             <InstallBanner />
           </>
         )}

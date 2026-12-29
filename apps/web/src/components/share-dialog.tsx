@@ -11,14 +11,16 @@ import { Dialog } from './ui/dialog';
 import { Input } from './ui/input';
 import { ErrorState, Spinner } from './ui/misc';
 
-export type ShareItem = { kind: 'folder' | 'asset'; id: string; name: string };
+export type ShareItem = { kind: 'folder' | 'asset' | 'project'; id: string; name: string };
+/** Same rule as the API: the owner of a file or an admin. (The creator of a project can also share the files delivered to it.) */
+export const canShareFile = (me: { id: string; role: string }, file: { ownerId: string } | null) => !!file && (me.role === 'ADMIN' || file.ownerId === me.id);
 type Shares = {
   emailReady: boolean;
   link: { id: string; url: string } | null;
   people: { id: string; email: string; member: string | null; url: string }[];
 };
 
-/** Who can open this file or folder: people by e-mail (each with their own link), and/or anyone with the link. */
+/** Who can open this file, folder or project: people by e-mail (each with their own link), and/or anyone with the link. */
 export function ShareDialog({ item, onClose }: { item: ShareItem | null; onClose: () => void }) {
   // Keeps the last item while the dialog closes, so the title doesn't blink.
   const [last, setLast] = useState(item);
@@ -33,7 +35,7 @@ export function ShareDialog({ item, onClose }: { item: ShareItem | null; onClose
 function Body({ item }: { item: ShareItem }) {
   const qc = useQueryClient();
   const [email, setEmail] = useState('');
-  const target: Record<string, string> = item.kind === 'folder' ? { folderId: item.id } : { assetId: item.id };
+  const target: Record<string, string> = { [`${item.kind}Id`]: item.id };
   const key = ['shares', item.id];
   const shares = useQuery({ queryKey: key, queryFn: () => api<Shares>(`/shares?${new URLSearchParams(target)}`) });
   const refresh = () => qc.invalidateQueries({ queryKey: ['shares'] });
@@ -52,6 +54,9 @@ function Body({ item }: { item: ShareItem }) {
   if (!data) return shares.isError ? <ErrorState inline what="sharing" error={shares.error} retry={() => shares.refetch()} /> : <div className="flex justify-center py-10"><Spinner /></div>;
   return (
     <div className="space-y-6">
+      {item.kind === 'project' && (
+        <p className="rounded-xl bg-surface px-3.5 py-3 text-sm text-ink-2">{tr('They see every file delivered to this project, now and later, including versions that are not approved yet. The chat, tasks and notes stay private.')}</p>
+      )}
       <section>
         <h3 className="text-sm font-semibold">{tr('People with access')}</h3>
         <form onSubmit={(e) => { e.preventDefault(); if (email.trim()) add.mutate(email.trim()); }} className="mt-2 flex gap-2">

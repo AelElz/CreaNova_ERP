@@ -79,6 +79,7 @@ model User {
   isActive     Boolean   @default(true)
   mustChangePassword Boolean @default(false) // set when an admin creates / resets the account
   lastLoginAt  DateTime?
+  lastSeenAt   DateTime? // last time the app was open, on any device
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -134,6 +135,7 @@ model Project {
   folders     Folder[]
   tasks       Task[]
   channel     Channel?
+  shares      Share[]
 
   key         String? // short code used in task ids, e.g. "PUM" → PUM-12
   taskCounter Int     @default(0)
@@ -211,7 +213,7 @@ model Asset {
   @@index([createdAt])
 }
 
-/// A link that opens one file or one folder without an account. With an e-mail it belongs to that
+/// A link that opens one file, one folder or the files delivered to one project, without an account. With an e-mail it belongs to that
 /// person; without one it is the "anyone with the link" link. Deleting the row ends the access.
 model Share {
   id          String   @id @default(cuid())
@@ -222,12 +224,15 @@ model Share {
   folder      Folder?  @relation(fields: [folderId], references: [id], onDelete: Cascade)
   assetId     String?
   asset       Asset?   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdById String
   createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
 
   @@index([folderId])
   @@index([assetId])
+  @@index([projectId])
   @@index([email])
 }
 

@@ -1,12 +1,13 @@
 'use client';
 import { createContext, useContext, useState } from 'react';
-import { CloudUpload, Download, ExternalLink, FileText, Film, Image as ImageIcon, Loader2, Music, Play, X } from 'lucide-react';
+import { CloudUpload, Download, ExternalLink, FileText, Film, Image as ImageIcon, Loader2, Music, Play, Share2, X } from 'lucide-react';
 import * as D from '@radix-ui/react-dialog';
 import { assetUrl } from '@/lib/api';
 import type { Asset } from '@/lib/types';
 import { bytes, duration } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
+import { ShareDialog, type ShareItem } from './share-dialog';
 
 /** Where files are read from: the signed-in API, or a share link on the client page. */
 export const AssetUrls = createContext<Pick<typeof assetUrl, 'content' | 'download' | 'thumb'>>(assetUrl);
@@ -46,26 +47,34 @@ export function AssetThumb({ asset, className, onClick, showMeta = true }: { ass
 }
 
 /** Full-screen viewer: plays videos and shows photos. Other files (PDFs too: the security headers forbid framing them) offer a download. */
-export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: () => void }) {
+export function AssetViewer({ asset, onClose, canShare = false }: { asset: Asset | null; onClose: () => void; canShare?: boolean }) {
   const assetUrl = useContext(AssetUrls);
+  const [share, setShare] = useState<ShareItem | null>(null);
+  const action = 'inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 max-sm:size-10 max-sm:justify-center max-sm:p-0';
   return (
+    <>
     <D.Root open={!!asset} onOpenChange={(v) => !v && onClose()}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm" />
         <D.Content className="fixed inset-0 z-50 flex flex-col focus:outline-none">
           {asset && (
             <>
-              <div className="flex items-center gap-3 px-5 py-4 text-white">
+              <div className="flex items-center gap-2 px-4 py-4 text-white sm:gap-3 sm:px-5">
                 <D.Title className="min-w-0 flex-1 truncate text-base font-medium">{asset.name}</D.Title>
                 <D.Description className="sr-only">{tr('File preview')}</D.Description>
                 <span className="hidden text-sm text-white/60 sm:block">{bytes(asset.size)}</span>
                 {asset.driveUrl && (
-                  <a href={asset.driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
-                    <ExternalLink className="h-4 w-4" /> Drive
+                  <a href={asset.driveUrl} target="_blank" rel="noreferrer" aria-label={tr('Open in Drive')} className={action}>
+                    <ExternalLink className="h-4 w-4" /> <span className="max-sm:hidden">Drive</span>
                   </a>
                 )}
-                <a href={assetUrl.download(asset.id)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
-                  <Download className="h-4 w-4" /> {tr('Download')}
+                {canShare && (
+                  <button type="button" onClick={() => setShare({ kind: 'asset', id: asset.id, name: asset.name })} aria-label={tr('Share')} className={action}>
+                    <Share2 className="h-4 w-4" /> <span className="max-sm:hidden">{tr('Share')}</span>
+                  </button>
+                )}
+                <a href={assetUrl.download(asset.id)} aria-label={tr('Download')} className={action}>
+                  <Download className="h-4 w-4" /> <span className="max-sm:hidden">{tr('Download')}</span>
                 </a>
                 <D.Close className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label={tr('Close')}><X className="h-5 w-5" /></D.Close>
               </div>
@@ -92,5 +101,7 @@ export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: 
         </D.Content>
       </D.Portal>
     </D.Root>
+    {canShare && <ShareDialog item={share} onClose={() => setShare(null)} />}
+    </>
   );
 }

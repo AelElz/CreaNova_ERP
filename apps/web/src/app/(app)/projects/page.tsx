@@ -44,7 +44,7 @@ export default function ProjectsPage() {
       {projects.isLoading ? <GridSkeleton /> : projects.isError && !projects.data ? <ErrorState what="projects" error={projects.error} retry={() => projects.refetch()} /> : !projects.data?.length ? (
         <Empty icon={<FolderKanban />} title={tr('No projects found')} text={tr('Create a project so the team can deliver into it.')} action={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> {tr('New project')}</Button>} />
       ) : (
-        <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="stagger scroll-soft grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {projects.data.map((p) => (
             <Card key={p.id} className="group overflow-hidden transition-[transform,box-shadow] duration-150 hover:shadow-float active:scale-[0.99]">
               <Link href={`/projects/${p.slug}`} onPointerEnter={() => qc.prefetchQuery({ queryKey: ['projects', 'one', p.slug], queryFn: () => api<Project>(`/projects/${p.slug}`), staleTime: 30_000 })} className="block">

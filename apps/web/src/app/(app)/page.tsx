@@ -3,8 +3,9 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Camera, Clapperboard, FolderKanban, ListChecks, MessagesSquare, Plus, X } from 'lucide-react';
+import { ArrowRight, Camera, Clapperboard, FolderKanban, ListChecks, MessagesSquare, Plus, Sparkles, X } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
+import { useAway } from '@/lib/away';
 import { prefetchDelivery, useToFix, useToReview } from '@/lib/deliveries';
 import { timeAgo } from '@/lib/format';
 import { locale, tr } from '@/lib/i18n';
@@ -36,10 +37,28 @@ function Today() {
     <div className="mx-auto max-w-[760px]">
       <PageHeader tabTitle={tr('Today')} title={`${greet}, ${me.name.split(' ')[0]}`}
         subtitle={<span className="first-letter:uppercase inline-block">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>} />
+      <Hello />
       <Segmented label={tr('Today')} value={feed ? 'feed' : 'you'} className="mb-6"
         items={[{ value: 'you', label: tr('For you'), href: '/' }, { value: 'feed', label: tr('Studio feed'), href: '/?view=feed' }]} />
       {feed ? <Feed /> : <ForYou />}
     </div>
+  );
+}
+
+/** For someone who has not opened the app for a few days. */
+function Hello() {
+  const me = useMe();
+  const [days, dismiss] = useAway(me.id);
+  if (!days) return null;
+  return (
+    <section role="status" className="brand-gradient mb-6 flex animate-fade-up items-center gap-4 rounded-2xl p-4 text-white md:p-5">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15"><Sparkles className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <h2 className="headline text-lg">{tr('Hello {name}, good to see you again!', { name: me.name.split(' ')[0] })}</h2>
+        <p className="mt-0.5 text-sm text-white/85">{tr('It’s been {n} days. Here is what’s waiting for you.', { n: days })}</p>
+      </div>
+      <button type="button" onClick={dismiss} aria-label={tr('Close')} className="grid h-10 w-10 shrink-0 place-items-center self-start rounded-full hover:bg-white/15"><X className="h-4 w-4" /></button>
+    </section>
   );
 }
 

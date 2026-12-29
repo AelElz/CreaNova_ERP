@@ -8,11 +8,21 @@ const folders: Record<string, { id: string; name: string; parentId: string | nul
   parent: { id: 'parent', name: 'Private', parentId: null, ownerId: 'sara' },
   other: { id: 'other', name: 'Other client', parentId: null, ownerId: 'sara' },
 };
-const assets: Record<string, { id: string; name: string; folderId: string | null; ownerId: string; thumbnailKey: string | null }> = {
+type A = { id: string; name: string; folderId: string | null; ownerId: string; thumbnailKey: string | null; origin?: string; submissionId?: string | null; messageId?: string | null; projectId?: string | null; project?: { createdById: string } };
+const inProject = { folderId: null, ownerId: 'omar', thumbnailKey: null, projectId: 'film', project: { createdById: 'sara' } };
+const assets: Record<string, A> = {
   inner: { id: 'inner', name: 'inner.mp4', folderId: 'sub', ownerId: 'sara', thumbnailKey: 'thumbs/inner.jpg' },
   secret: { id: 'secret', name: 'secret.mp4', folderId: 'other', ownerId: 'sara', thumbnailKey: null },
   loose: { id: 'loose', name: 'loose.mp4', folderId: null, ownerId: 'sara', thumbnailKey: null },
+  cut: { ...inProject, id: 'cut', name: 'cut.mp4', origin: 'delivery', submissionId: 'd1' },
+  mixed: { ...inProject, id: 'mixed', name: 'mixed.mp4', folderId: 'sub', origin: 'delivery', submissionId: 'd1' },
+  chatted: { ...inProject, id: 'chatted', name: 'chatted.mp4', origin: 'chat', messageId: 'm1' },
+  elsewhere: { ...inProject, id: 'elsewhere', name: 'elsewhere.mp4', projectId: 'other', origin: 'delivery', submissionId: 'd2', project: { createdById: 'omar' } },
 };
+const matches = (a: A, where: any) => Object.entries(where).every(([k, want]: [string, any]) => {
+  const has = (a as any)[k] ?? (k === 'origin' ? 'library' : null);
+  return want && typeof want === 'object' ? has !== want.not : has === want;
+});
 const sara = { id: 'sara', role: 'MEMBER', email: 'sara@studio.test', username: 'sara', name: 'Sara' } as never;
 const omar = { id: 'omar', role: 'MEMBER', email: 'omar@studio.test', username: 'omar', name: 'Omar' } as never;
 
@@ -23,13 +33,16 @@ function setup(configured = false) {
   const db = {
     folder: { findUnique: async ({ where }: any) => folders[where.id] ?? null, findMany: async () => [] },
     asset: {
-      findFirst: async ({ where }: any) => assets[where.id] ?? null,
-      findUniqueOrThrow: async ({ where }: any) => assets[where.id],
-      findMany: async ({ where }: any) => Object.values(assets).filter((a) => a.folderId === where.folderId),
+      findFirst: async ({ where }: any) => Object.values(assets).find((a) => matches(a, where)) ?? null,
+      findMany: async ({ where }: any) => Object.values(assets).filter((a) => matches(a, where)),
+    },
+    project: {
+      findUnique: async ({ where }: any) => (where.id === 'film' ? { name: 'Film', createdById: 'sara' } : null),
+      findUniqueOrThrow: async () => ({ id: 'film', name: 'Film' }),
     },
     user: { findMany: async () => [], findFirst: async () => null },
     share: {
-      findFirst: async ({ where }: any) => rows.find((r) => r.email === where.email && r.folderId === where.folderId && r.assetId === where.assetId) ?? null,
+      findFirst: async ({ where }: any) => rows.find((r) => r.email === where.email && r.folderId === where.folderId && r.assetId === where.assetId && r.projectId === where.projectId) ?? null,
       findUnique: async ({ where }: any) => rows.find((r) => (where.id ? r.id === where.id : r.tokenHash === where.tokenHash)) ?? null,
       findMany: async () => rows,
       create: async ({ data }: any) => { const r = { id: `s${rows.length}`, createdBy: { name: 'Sara' }, ...data }; rows.push(r); return r; },
@@ -58,6 +71,29 @@ describe('sharing links', () => {
     expect((await service.file(token, 'inner')).id).toBe('inner');
     await expect(service.file(token, 'secret')).rejects.toThrow();
     await expect(service.file(token, 'loose')).rejects.toThrow();
+    await expect(service.file(token, 'mixed')).rejects.toThrow(); // a delivery that sits in the folder
+  });
+
+  it('a project link opens what was delivered to it, never its chat or another project', async () => {
+    const { service, tokenOf } = setup();
+    await expect(service.create(omar, { projectId: 'film' })).rejects.toThrow(); // a member, not its creator
+    await service.create(sara, { projectId: 'film' });
+    const token = tokenOf((await service.list(sara, { projectId: 'film' })).link!.url);
+    const view = await service.open(token);
+    expect([view.name, view.folders, view.assets.map((a) => a.id)]).toEqual(['Film', [], ['cut', 'mixed']]);
+    expect((await service.file(token, 'cut')).id).toBe('cut');
+    for (const id of ['chatted', 'elsewhere', 'inner', 'loose']) await expect(service.file(token, id)).rejects.toThrow();
+  });
+
+  it('one delivered file: its uploader or the project’s creator can share it; chat files never', async () => {
+    const { service, tokenOf } = setup();
+    await service.create(omar, { assetId: 'cut' });
+    const token = tokenOf((await service.list(sara, { assetId: 'cut' })).link!.url);
+    expect((await service.open(token)).assets.map((a) => a.id)).toEqual(['cut']);
+    await expect(service.file(token, 'mixed')).rejects.toThrow();
+    await expect(service.create(sara, { assetId: 'elsewhere' })).rejects.toThrow();
+    await expect(service.create(omar, { assetId: 'chatted' })).rejects.toThrow();
+    await expect(service.create(sara, { assetId: 'cut', projectId: 'film' })).rejects.toThrow();
   });
 
   it('a file link opens that file only', async () => {

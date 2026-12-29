@@ -42,7 +42,14 @@ export class AuthService {
     await this.activity.record(user.id, 'auth.login');
     const token = await this.jwt.signAsync({ sub: user.id, role: user.role });
     const publicUser = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: userPublicSelect });
-    return { token, user: publicUser };
+    return { token, user: publicUser, first: !user.lastLoginAt };
+  }
+
+  /** The app is open. Answers how many days this person was away, on every device. */
+  async seen(userId: string) {
+    const { lastSeenAt } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { lastSeenAt: true } });
+    await this.prisma.user.update({ where: { id: userId }, data: { lastSeenAt: new Date() } });
+    return { awayDays: lastSeenAt ? Math.floor((Date.now() - lastSeenAt.getTime()) / 86_400_000) : 0 };
   }
 
   async changePassword(userId: string, current: string, next: string) {

@@ -20,6 +20,7 @@ import { Menu, MenuItem } from '@/components/ui/menu';
 import { DeliveryMedia } from '@/components/delivery-media';
 import { Avatar, Badge, Card, Empty, Skeleton, ErrorState } from '@/components/ui/misc';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
+import { canShareFile } from '@/components/share-dialog';
 import { Reactions } from '@/components/submission-card';
 import { useConfirm } from '@/components/confirm';
 import { tr } from '@/lib/i18n';
@@ -264,7 +265,7 @@ function Review() {
           </div>
 
           {/* Notes panel */}
-          <Card className="flex max-h-[calc(100svh-120px)] flex-col xl:sticky xl:top-8">
+          <Card className="flex max-h-[calc(100svh-120px)] flex-col xl:sticky xl:top-16">
             <div className="flex items-center justify-between border-b border-line/60 px-5 py-4">
               <h2 className="headline text-lg">{tr('Notes')} <span className="text-sm font-medium text-muted">· {tr('{n} open', { n: openCount })}</span></h2>
               {assetComments.some((c) => c.resolved) && <button onClick={() => setShowResolved((v) => !v)} className="text-xs font-medium text-teal-600 hover:underline">{showResolved ? tr('Hide resolved') : tr('Show resolved')}</button>}
@@ -285,7 +286,7 @@ function Review() {
           </Card>
         </div>
       )}
-      <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
+      <AssetViewer asset={viewing} onClose={() => setViewing(null)} canShare={canShareFile(me, viewing)} />
     </>
   );
 }

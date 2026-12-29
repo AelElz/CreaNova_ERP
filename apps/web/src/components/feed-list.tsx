@@ -33,7 +33,7 @@ export function FeedList({ params, emptyAction }: { params: Record<string, strin
   if (!items.length && params.review === 'PENDING') return <Empty icon={<Clapperboard />} title={tr('Review queue is clear')} text={tr('New deliveries appear here when they need a review.')} />;
   if (!items.length) return <Empty icon={<Clapperboard />} title={tr('No deliveries yet')} text={tr('When someone posts an edit or footage, it shows up here.')} action={emptyAction} />;
   return (
-    <div className="stagger space-y-5">
+    <div className="stagger scroll-soft space-y-5">
       {items.map((s) => <SubmissionCard key={s.id} s={s} />)}
       <div ref={sentinel} className="flex justify-center py-4">{q.isFetchingNextPage && <Spinner />}</div>
     </div>

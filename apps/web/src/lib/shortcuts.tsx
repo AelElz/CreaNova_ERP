@@ -9,7 +9,7 @@ export const SHORTCUTS: { keys: string; label: string; group: string }[] = [
   { keys: 'D', label: 'New delivery', group: 'Create' },
   { keys: 'M', label: 'New message', group: 'Create' },
   { keys: 'G then T', label: 'Go to Today', group: 'Navigate' },
-  { keys: 'G then I', label: 'Go to Inbox', group: 'Navigate' },
+  { keys: 'G then I', label: 'Go to notifications', group: 'Navigate' },
   { keys: 'G then M', label: 'Go to Tasks', group: 'Navigate' },
   { keys: 'G then C', label: 'Go to Chat', group: 'Navigate' },
   { keys: 'G then P', label: 'Go to Projects', group: 'Navigate' },

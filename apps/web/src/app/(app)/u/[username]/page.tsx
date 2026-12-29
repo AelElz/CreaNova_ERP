@@ -15,6 +15,7 @@ import { useUploads } from '@/lib/uploads';
 import { cn } from '@/lib/utils';
 import { FeedList } from '@/components/feed-list';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
+import { canShareFile } from '@/components/share-dialog';
 import { BarChart, dayLabel } from '@/components/bar-chart';
 import { Button } from '@/components/ui/button';
 import { Avatar, Badge, Card, Empty, GridSkeleton, PageSkeleton, SectionTitle, ErrorState } from '@/components/ui/misc';
@@ -127,6 +128,7 @@ function PortfolioUpload() {
 type PortfolioAsset = Asset & { submission: { title: string; project: { name: string } } | null };
 
 function Portfolio({ authorId }: { authorId: string }) {
+  const me = useMe();
   const [viewing, setViewing] = useState<Asset | null>(null);
   const q = useInfiniteQuery({
     queryKey: ['feed', 'portfolio', authorId],
@@ -150,7 +152,7 @@ function Portfolio({ authorId }: { authorId: string }) {
         ))}
       </div>
       {q.hasNextPage && <div className="mt-6 flex justify-center"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>{tr('Load more')}</Button></div>}
-      <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
+      <AssetViewer asset={viewing} onClose={() => setViewing(null)} canShare={canShareFile(me, viewing)} />
     </>
   );
 }

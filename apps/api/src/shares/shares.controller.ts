@@ -9,6 +9,7 @@ import { SharesService } from './shares.service';
 class ShareDto {
   @IsOptional() @IsString() folderId?: string;
   @IsOptional() @IsString() assetId?: string;
+  @IsOptional() @IsString() projectId?: string;
   @IsOptional() @IsEmail() @MaxLength(254) email?: string;
 }
 
@@ -22,8 +23,8 @@ export class SharesController {
   }
 
   @Get()
-  list(@CurrentUser() me: AuthUser, @Query('folderId') folderId?: string, @Query('assetId') assetId?: string) {
-    return this.shares.list(me, { folderId, assetId });
+  list(@CurrentUser() me: AuthUser, @Query('folderId') folderId?: string, @Query('assetId') assetId?: string, @Query('projectId') projectId?: string) {
+    return this.shares.list(me, { folderId, assetId, projectId });
   }
 
   @Post()
