@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { CloudUpload, Download, ExternalLink, FileText, Film, Image as ImageIcon, Loader2, Music, Play, X } from 'lucide-react';
 import * as D from '@radix-ui/react-dialog';
 import { assetUrl } from '@/lib/api';
@@ -8,11 +8,15 @@ import { bytes, duration } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
+/** Where files are read from: the signed-in API, or a share link on the client page. */
+export const AssetUrls = createContext<Pick<typeof assetUrl, 'content' | 'download' | 'thumb'>>(assetUrl);
+
 export const kindIcon = { VIDEO: Film, IMAGE: ImageIcon, AUDIO: Music, DOCUMENT: FileText, OTHER: FileText } as const;
 
 export function AssetThumb({ asset, className, onClick, showMeta = true }: { asset: Asset; className?: string; onClick?: () => void; showMeta?: boolean }) {
   const Icon = kindIcon[asset.kind];
   const [broken, setBroken] = useState(false);
+  const assetUrl = useContext(AssetUrls);
   return (
     <button type="button" onClick={onClick} className={cn('group relative block w-full overflow-hidden rounded-2xl bg-surface text-left', className)}>
       {asset.thumbnailKey && !broken ? (
@@ -41,8 +45,9 @@ export function AssetThumb({ asset, className, onClick, showMeta = true }: { ass
   );
 }
 
-/** Full-screen viewer: plays videos, shows photos, previews PDFs. */
+/** Full-screen viewer: plays videos and shows photos. Other files (PDFs too: the security headers forbid framing them) offer a download. */
 export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: () => void }) {
+  const assetUrl = useContext(AssetUrls);
   return (
     <D.Root open={!!asset} onOpenChange={(v) => !v && onClose()}>
       <D.Portal>
@@ -72,8 +77,6 @@ export function AssetViewer({ asset, onClose }: { asset: Asset | null; onClose: 
                   <img src={assetUrl.content(asset.id)} alt={asset.name} className="max-h-full max-w-full rounded-xl object-contain" />
                 ) : asset.kind === 'AUDIO' ? (
                   <audio src={assetUrl.content(asset.id)} controls autoPlay className="w-full max-w-lg" />
-                ) : asset.mimeType === 'application/pdf' ? (
-                  <iframe src={assetUrl.content(asset.id)} className="h-full w-full max-w-5xl rounded-xl bg-card" title={asset.name} />
                 ) : (
                   <div className="rounded-3xl bg-card p-10 text-center">
                     <FileText className="mx-auto mb-3 h-10 w-10 text-teal-500" />

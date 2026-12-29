@@ -66,6 +66,7 @@ const HELP_EN: HelpArticle[] = [
     sections: [
       { h: 'Projects', body: <p>Each project has a delivery timeline, tasks board, all files, the brief, the team and its Drive folder. Change the status (Active, In review, Delivered, Archived) from the project page.</p> },
       { h: 'My files', body: <p>Your personal space for rushes, photos and documents. Create folders, upload, rename, delete. Admins can view (not edit) anyone’s files.</p> },
+      { h: 'Share a file or folder', body: <p>Open its menu and choose <b>Share</b>. Add people by e-mail — each gets their own link — or turn on <b>Anyone with the link</b> to get one link for any client. They can view and download without an account. Remove a person or turn the link off, and it stops working at once.</p> },
       { h: 'Calendar', body: <p>Month view of task due dates and project deadlines. Tick “Only my tasks” to focus.</p> },
     ],
   },

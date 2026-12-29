@@ -107,3 +107,9 @@ export const assetUrl = {
   thumb: (id: string) => `${BASE}/assets/${id}/thumbnail`,
   avatar: (userId: string, key?: string | null) => (key ? `${BASE}/assets/avatar/${userId}?v=${encodeURIComponent(key)}` : null),
 };
+
+/** The same files, opened with a share link instead of an account. */
+export const sharedAssetUrl = (token: string) => {
+  const base = `${BASE}/shared/${encodeURIComponent(token)}/files`;
+  return { content: (id: string) => `${base}/${id}/content`, download: (id: string) => `${base}/${id}/download`, thumb: (id: string) => `${base}/${id}/thumbnail` };
+};

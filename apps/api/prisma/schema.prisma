@@ -104,6 +104,7 @@ model User {
   tasksCreated   Task[]          @relation("TaskCreator")
   taskComments   TaskComment[]
   channelsCreated Channel[]      @relation("ChannelCreator")
+  shares         Share[]
 }
 
 model Project {
@@ -163,6 +164,7 @@ model Folder {
   driveFolderId String?
 
   assets    Asset[]
+  shares    Share[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -199,6 +201,7 @@ model Asset {
   comments     Comment[]
   messageId    String?
   message      Message?    @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  shares       Share[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -206,6 +209,26 @@ model Asset {
   @@index([ownerId, folderId])
   @@index([projectId])
   @@index([createdAt])
+}
+
+/// A link that opens one file or one folder without an account. With an e-mail it belongs to that
+/// person; without one it is the "anyone with the link" link. Deleting the row ends the access.
+model Share {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique // sha256 of the token in the link
+  token       String // the token, encrypted (see security/field-crypto.ts), to show the link again
+  email       String? // lower case
+  folderId    String?
+  folder      Folder?  @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  assetId     String?
+  asset       Asset?   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([folderId])
+  @@index([assetId])
+  @@index([email])
 }
 
 /// A "delivery" post in the feed: "I pushed the edit for project X" — replaces
@@ -298,6 +321,7 @@ enum NotificationType {
   TASK_ASSIGNED
   TASK_STATUS
   TASK_COMMENT
+  FILE_SHARED // someone gave you access to a file or folder
 }
 
 model Notification {

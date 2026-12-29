@@ -60,6 +60,7 @@ export const HELP_FR: HelpArticle[] = [
     sections: [
       { h: 'Projets', body: <p>Chaque projet a une timeline de livraisons, un tableau de tâches, tous ses fichiers, le brief, l’équipe et son dossier Drive. Changez le statut (Actif, En revue, Livré, Archivé) depuis la page du projet.</p> },
       { h: 'Mes fichiers', body: <p>Votre espace perso pour rushes, photos et documents. Créez des dossiers, importez, renommez, supprimez. Les admins peuvent consulter (sans modifier) les fichiers de chacun.</p> },
+      { h: 'Partager un fichier ou un dossier', body: <p>Ouvrez son menu et choisissez <b>Partager</b>. Ajoutez des personnes par e-mail — chacune a son propre lien — ou activez <b>Toute personne ayant le lien</b> pour obtenir un lien à envoyer à n’importe quel client. Elles peuvent voir et télécharger sans compte. Retirez une personne ou désactivez le lien : il cesse aussitôt de fonctionner.</p> },
       { h: 'Calendrier', body: <p>Vue mensuelle des échéances de tâches et de projets. Cochez « Seulement mes tâches » pour vous concentrer.</p> },
     ],
   },
