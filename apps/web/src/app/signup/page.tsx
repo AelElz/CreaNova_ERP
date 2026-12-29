@@ -143,7 +143,8 @@ export default function SignupPage() {
     <main className="grid min-h-svh lg:grid-cols-[1.05fr_1fr]">
       <title>{`${t('Create an account')} · CreaNova Hub`}</title>
       <AuthBrand />
-      <section className="flex items-center justify-center px-6 py-12">
+      {/* min-w-0: the sliding two-step form must not stretch the page on phones */}
+      <section className="flex min-w-0 items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm animate-fade-up">
           <div className="mb-10 flex items-center gap-3 lg:hidden">
             <img src="/logo.svg" alt="" className="h-10 w-10" />

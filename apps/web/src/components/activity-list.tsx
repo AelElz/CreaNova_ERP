@@ -25,6 +25,9 @@ const verbs: Record<string, (m: Record<string, unknown>) => string> = {
   'user.created': (m) => tr('created the account @{username}', { username: String(m.username) }),
   'user.updated': () => tr('updated a member'),
   'user.password_reset': () => tr('reset a member’s password'),
+  'access.approved': () => tr('approved a sign-up'),
+  'access.rejected': () => tr('refused a sign-up'),
+  'access.roles_updated': () => tr('changed a member’s roles'),
 };
 
 export function ActivityList({ items }: { items: Activity[] }) {
