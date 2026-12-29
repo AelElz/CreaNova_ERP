@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
-  BellOff, ChevronLeft, ExternalLink, FileStack, LogOut, MoreHorizontal, Phone, Pin, Star, UploadCloud, UserPlus, Users, Video, X,
+  BellOff, ChevronLeft, ExternalLink, FileStack, Info, LogOut, MoreHorizontal, Phone, Pin, Star, UploadCloud, UserPlus, Users, Video, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, friendlyError } from '@/lib/api';
+import { channelQuery, messagesQuery, type MessagePage } from '@/lib/conversation';
 import type { ChannelDetail, ChatMessage, User } from '@/lib/types';
 import { useMe } from '@/lib/session';
-import { useSocketCtx, useSocketEvent } from '@/lib/socket';
+import { onlineNow, useSocketCtx, useSocketEvent } from '@/lib/socket';
 import { bytes, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Avatar, Skeleton, Spinner } from '@/components/ui/misc';
@@ -24,7 +25,7 @@ import { CallStage, useCall } from '@/components/chat/call';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
 import { plural, tr } from '@/lib/i18n';
 
-type Page = { items: ChatMessage[]; hasMore: boolean };
+type Page = MessagePage;
 type Panel = null | { kind: 'details' } | { kind: 'thread'; id: string } | { kind: 'members' } | { kind: 'pins' } | { kind: 'files' };
 
 export default function ConversationPage() {
@@ -37,7 +38,7 @@ function Conversation() {
   const router = useRouter();
   const me = useMe();
   const qc = useQueryClient();
-  const { socket, online } = useSocketCtx();
+  const { socket, online, onlineKnown } = useSocketCtx();
   const [panel, selectPanel] = useState<Panel>(params.get('thread') ? { kind: 'thread', id: params.get('thread')! } : null);
   // Keep the outgoing view alive while the rail settles back into place.
   const [lastPanel, setLastPanel] = useState<Panel>(panel);
@@ -61,13 +62,8 @@ function Conversation() {
   const prevHeight = useRef(0);
   const call = useCall(id);
 
-  const detail = useQuery({ queryKey: ['chat', 'channel', id], queryFn: () => api<ChannelDetail>(`/chat/channels/${id}`) });
-  const msgs = useInfiniteQuery({
-    queryKey: ['chat', 'messages', id],
-    queryFn: ({ pageParam }) => api<Page>(`/chat/channels/${id}/messages${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ''}`),
-    initialPageParam: '' as string,
-    getNextPageParam: (last) => (last.hasMore ? last.items[0]?.createdAt : undefined),
-  });
+  const detail = useQuery(channelQuery(id));
+  const msgs = useInfiniteQuery(messagesQuery(id));
   const ch = detail.data;
   // pages come newest-first; render oldest → newest
   const list = useMemo(() => (msgs.data?.pages ?? []).slice().reverse().flatMap((p) => p.items), [msgs.data]);
@@ -111,7 +107,10 @@ function Conversation() {
   });
   useSocketEvent<{ channelId: string }>('channel:updated', (d) => d.channelId === id && qc.invalidateQueries({ queryKey: ['chat', 'channel', id] }));
   useEffect(() => {
-    const t = setInterval(() => setTyping((prev) => Object.fromEntries(Object.entries(prev).filter(([, v]) => Date.now() - v.at < 4000))), 1000);
+    const t = setInterval(() => setTyping((prev) => {
+      const now = Object.entries(prev).filter(([, v]) => Date.now() - v.at < 4000);
+      return now.length === Object.keys(prev).length ? prev : Object.fromEntries(now); // nobody stopped typing: no redraw
+    }), 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -157,11 +156,13 @@ function Conversation() {
   const isDm = ch.type === 'DIRECT';
   const title = isDm ? dmName(ch, me.id) : ch.name;
   const Icon = channelIcon(ch);
-  const presence = new Set([...ch.online, ...online]);
+  const presence = onlineNow({ online, onlineKnown }, ch.online);
   const other = isDm && ch.members.length === 2 ? ch.members.find((m) => m.id !== me.id) : null;
   const typers = Object.values(typing).filter((t) => !t.threadId).map((t) => t.name);
   const lastMine = [...list].reverse().find((m) => m.authorId === me.id && m.kind === 'TEXT' && !m.deletedAt && m.body);
   const unreadFrom = lastReadAt.current;
+
+  const canLeave = ch.type !== 'PROJECT' && ch.isMember && !(isDm && ch.members.length <= 2);
 
   return (
     <div className="relative flex h-full bg-canvas">
@@ -192,25 +193,15 @@ function Conversation() {
               <IconBtn label={tr('Start a video call')} onClick={() => call.join(true)}><Video className="h-4 w-4" /></IconBtn>
             </>
           )}
-          <IconBtn className="max-md:hidden" label={tr('Pinned messages')} active={panel?.kind === 'pins'} onClick={() => setPanel(panel?.kind === 'pins' ? null : { kind: 'pins' })}>
-            <Pin className="h-4 w-4" />{ch.pinnedCount > 0 && <span className="ml-0.5 text-[.75rem] font-semibold">{ch.pinnedCount}</span>}
-          </IconBtn>
-          <IconBtn className="max-md:hidden" label={tr('Shared files')} active={panel?.kind === 'files'} onClick={() => setPanel(panel?.kind === 'files' ? null : { kind: 'files' })}><FileStack className="h-4 w-4" /></IconBtn>
-          <IconBtn className="max-sm:hidden" label="Members" active={panel?.kind === 'members'} onClick={() => setPanel(panel?.kind === 'members' ? null : { kind: 'members' })}>
-            <Users className="h-4 w-4" /><span className="ml-0.5 text-[.75rem] font-semibold">{ch.members.length}</span>
-          </IconBtn>
-          <Menu trigger={<button className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink" aria-label={tr('Conversation options')}><MoreHorizontal className="h-4 w-4" /></button>}>
-            <MenuItem icon={<Users />} onSelect={() => setPanel({ kind: 'details' })}>{tr('Conversation details')}</MenuItem>
-            <MenuItem icon={<Pin />} onSelect={() => setPanel({ kind: 'pins' })}>Pinned messages{ch.pinnedCount ? ` · ${ch.pinnedCount}` : ''}</MenuItem>
-            <MenuItem icon={<FileStack />} onSelect={() => setPanel({ kind: 'files' })}>{tr('Shared files')}</MenuItem>
-            <MenuItem icon={<Users />} onSelect={() => setPanel({ kind: 'members' })}>{tr('Members')} · {ch.members.length}</MenuItem>
-            <MenuSeparator />
-            <MenuItem icon={<Star />} onSelect={() => prefs.mutate({ starred: !ch.starred })}>{ch.starred ? tr('Remove from starred') : tr('Star conversation')}</MenuItem>
-            <MenuItem icon={<BellOff />} onSelect={() => prefs.mutate({ muted: !ch.muted })}>{ch.muted ? tr('Unmute') : tr('Mute notifications')}</MenuItem>
-            {!isDm && <MenuItem icon={<UserPlus />} onSelect={() => setAddOpen(true)}>{tr('Add people')}</MenuItem>}
-            {ch.project && <MenuItem icon={<ExternalLink />} onSelect={() => router.push(`/projects/${ch.project!.slug}`)}>{tr('Open project')}</MenuItem>}
-            {ch.type !== 'PROJECT' && ch.isMember && !(isDm && ch.members.length <= 2) && (<><MenuSeparator /><MenuItem icon={<LogOut />} danger onSelect={() => leave.mutate()}>Leave {isDm ? 'conversation' : 'channel'}</MenuItem></>)}
-          </Menu>
+          {/* On wide screens the details are already on the right. */}
+          <IconBtn className="xl:hidden" label={tr('Conversation details')} active={panel?.kind === 'details'} onClick={() => setPanel(panel?.kind === 'details' ? null : { kind: 'details' })}><Info className="h-4 w-4" /></IconBtn>
+          {(!isDm || canLeave) && (
+            <Menu trigger={<button className="rounded-lg p-2 text-muted hover:bg-hover hover:text-ink max-md:p-3.5" aria-label={tr('Conversation options')}><MoreHorizontal className="h-4 w-4" /></button>}>
+              {!isDm && <MenuItem icon={<UserPlus />} onSelect={() => setAddOpen(true)}>{tr('Add people')}</MenuItem>}
+              {ch.project && <MenuItem icon={<ExternalLink />} onSelect={() => router.push(`/projects/${ch.project!.slug}`)}>{tr('Open project')}</MenuItem>}
+              {canLeave && (<><MenuSeparator /><MenuItem icon={<LogOut />} danger onSelect={() => leave.mutate()}>{isDm ? tr('Leave conversation') : tr('Leave channel')}</MenuItem></>)}
+            </Menu>
+          )}
         </header>
 
         {call.inCall && <CallStage call={call} />}
@@ -234,7 +225,7 @@ function Conversation() {
             return (
               <Fragment key={m.id}>
                 {newDay && <div className="my-3 flex items-center gap-3 px-5"><span className="h-px flex-1 bg-line" /><span className="rounded-full border border-line px-2.5 py-0.5 text-[.75rem] font-medium text-muted">{dayLabel(new Date(m.createdAt))}</span><span className="h-px flex-1 bg-line" /></div>}
-                {showNew && <div className="my-2 flex items-center gap-2 px-5"><span className="h-px flex-1 bg-orange-500/60" /><span className="text-[.75rem] font-semibold text-orange-500">{tr('New')}</span></div>}
+                {showNew && <div className="my-2 flex items-center gap-2 px-5"><span className="h-px flex-1 bg-alert/60" /><span className="text-[.75rem] font-semibold text-alert">{tr('New')}</span></div>}
                 <MessageItem m={m} compact={compact} editing={editing === m.id} onEdit={(x) => setEditing(x?.id ?? null)} onReply={(x) => setPanel({ kind: 'thread', id: x.id })} />
               </Fragment>
             );
@@ -339,7 +330,7 @@ function useSentBubbleMotion(container: React.RefObject<HTMLDivElement | null>, 
       bubble.animate([
         { opacity: .28, transform: 'translate(4px, 30px) scale(.93)', transformOrigin: 'right bottom' },
         { opacity: 1, transform: 'none', transformOrigin: 'right bottom' },
-      ], { duration: 310, easing: 'cubic-bezier(.2,.88,.27,1)' });
+      ], { duration: 200, easing: 'cubic-bezier(.2,.88,.27,1)' });
     }
   }, [container, conversation, messages, viewer]);
 }

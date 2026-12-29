@@ -6,7 +6,7 @@ type Variant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'outlin
 type Size = 'sm' | 'md' | 'lg' | 'icon';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-teal-500 text-white hover:bg-teal-600 shadow-sm',
+  primary: 'bg-teal-600 text-white hover:bg-teal-500 shadow-sm dark:bg-teal-500 dark:hover:bg-teal-400',
   accent: 'bg-action text-action-ink ring-1 ring-inset ring-action-ink/10 hover:bg-action-hover shadow-sm shadow-orange-500/20',
   secondary: 'bg-surface text-ink hover:bg-hover border border-line/60',
   outline: 'border border-line bg-card text-ink hover:bg-hover shadow-[0_1px_1px_rgb(0_0_0/0.03)]',

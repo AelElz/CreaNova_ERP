@@ -4,18 +4,23 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  CheckCircle2, ChevronLeft, Circle, Clock, Columns2, Download, ExternalLink, Film, MessageSquarePlus, Pause, Play, RotateCcw, Send, Trash2,
+  ArrowRight, CheckCircle2, ChevronLeft, Circle, Clock, Columns2, Download, ExternalLink, Film, FolderOpen, Link2, MessageSquarePlus, MoreHorizontal, Pause, Play, RotateCcw, Send, Trash2,
 } from 'lucide-react';
 import { RequestChanges } from '@/components/request-changes';
 import { toast } from 'sonner';
 import { api, assetUrl, friendlyError } from '@/lib/api';
-import type { Asset, Comment, ReviewStatus, SubmissionDetail, Version } from '@/lib/types';
-import { brandLabel, dateLabel, duration, timeAgo, typeLabel } from '@/lib/format';
+import type { Asset, Comment, SubmissionDetail, Version } from '@/lib/types';
+import { dateLabel, duration, timeAgo, typeLabel } from '@/lib/format';
+import { cachedDelivery, useApprove, useSendNewVersion, useToReview } from '@/lib/deliveries';
+import { useRecordRecent } from '@/lib/recent';
 import { useMe } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Menu, MenuItem } from '@/components/ui/menu';
+import { DeliveryMedia } from '@/components/delivery-media';
 import { Avatar, Badge, Card, Empty, Skeleton, ErrorState } from '@/components/ui/misc';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
+import { canShareFile } from '@/components/share-dialog';
 import { Reactions } from '@/components/submission-card';
 import { useConfirm } from '@/components/confirm';
 import { tr } from '@/lib/i18n';
@@ -48,7 +53,7 @@ function Review() {
   const confirm = useConfirm();
   const isAdmin = me.role === 'ADMIN';
 
-  const sub = useQuery({ queryKey: ['delivery', id], queryFn: () => api<SubmissionDetail>(`/submissions/${id}`) });
+  const sub = useQuery({ queryKey: ['delivery', id], queryFn: () => api<SubmissionDetail>(`/submissions/${id}`), placeholderData: () => cachedDelivery(qc, id) });
   const versions = useQuery({ queryKey: ['delivery', id, 'versions'], queryFn: () => api<Version[]>(`/submissions/${id}/versions`) });
   const comments = useQuery({ queryKey: ['comments', id], queryFn: () => api<Comment[]>(`/submissions/${id}/comments`) });
 
@@ -63,8 +68,11 @@ function Review() {
 
   const s = sub.data;
   const videos = useMemo(() => s?.assets.filter((a) => a.kind === 'VIDEO') ?? [], [s]);
-  const others = useMemo(() => s?.assets.filter((a) => a.kind !== 'VIDEO') ?? [], [s]);
   const current = videos.find((v) => v.id === assetId) ?? videos[0] ?? null;
+  // No video? Then the first picture is what people came to look at.
+  const images = useMemo(() => s?.assets.filter((a) => a.kind === 'IMAGE') ?? [], [s]);
+  const picture = current ? null : images.find((a) => a.id === assetId) ?? images[0] ?? null;
+  const others = useMemo(() => s?.assets.filter((a) => a.kind !== 'VIDEO' && a.id !== picture?.id) ?? [], [s, picture?.id]);
 
   // Deep link: /deliveries/<id>?t=12 → jump to 0:12 once the video is ready
   const startAt = params.get('t');
@@ -75,15 +83,16 @@ function Review() {
     if (v.readyState >= 1) seek(); else v.addEventListener('loadedmetadata', seek, { once: true });
   }, [startAt, current?.id]);
 
-  const review = useMutation({
-    mutationFn: (status: ReviewStatus) => api(`/submissions/${id}/review`, { method: 'PATCH', json: { status } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['delivery', id] }); qc.invalidateQueries({ queryKey: ['feed'] }); toast.success(tr('Review saved')); },
-    onError: (e) => toast.error(friendlyError(e)),
-  });
+  const approve = useApprove(s ?? { id, title: '', reviewStatus: 'PENDING', reviewNote: null });
+  const newVersion = useSendNewVersion(s);
+  const queue = useToReview(isAdmin);
+  const next = queue.data?.find((d) => d.id !== id);
+  useRecordRecent(me.id, s ? { kind: 'delivery', label: s.title, hint: s.project.name, href: `/deliveries/${id}` } : null);
 
   if (sub.isLoading) return <ReviewSkeleton />;
   if (!s) return sub.isError ? <ErrorState what="delivery" error={sub.error} retry={() => sub.refetch()} /> : <Empty icon={<Film />} title={tr('Delivery not found')} text="It may have been deleted." action={<Link href="/" className="text-sm font-medium text-teal-600 hover:underline">{tr('Back to the feed')}</Link>} />;
 
+  const decide = () => approve.mutate({ status: s.reviewStatus, note: s.reviewNote });
   const seek = (t: number) => {
     const v = videoRef.current;
     if (!v) return;
@@ -103,55 +112,56 @@ function Review() {
   return (
     <>
       <title>{`${s.title} v${s.version} · ${tr('Review')} · CreaNova Hub`}</title>
-      <Link href={`/projects/${s.project.slug}`} className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-teal-600 hover:underline">
-        <ChevronLeft className="h-4 w-4" /> {s.project.name}
-      </Link>
-
-      {s.linkedTasks?.map((task) => (
-        <Link key={task.id} href={`/tasks/${task.id}`} className="mb-4 ml-3 inline-flex items-center rounded-md bg-surface px-2 py-1 text-xs font-medium hover:bg-hover">
-          {task.project.key ?? 'TSK'}-{task.number} · {task.title}
-        </Link>
-      ))}
-
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="eyebrow text-base text-teal-600">{brandLabel(s.project.brand).toLowerCase()} · {typeLabel[s.type].toLowerCase()}</p>
-          <h1 className="headline flex flex-wrap items-center gap-2 text-[28px] leading-tight md:text-[34px]">
-            {s.title} <Badge tone="teal" className="text-sm">v{s.version}</Badge>
-          </h1>
-          <p className="mt-1 flex items-center gap-2 text-base text-muted">
-            <Avatar user={s.author} size={22} /> <Link href={`/u/${s.author.username}`} className="font-medium text-ink hover:underline">{s.author.name}</Link> · {dateLabel(s.createdAt)} · {timeAgo(s.createdAt)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {versionList.length > 1 && (
-            <select value={s.id} onChange={(e) => router.push(`/deliveries/${e.target.value}`)} className="h-10 rounded-full border border-line bg-card px-4 text-sm font-medium" aria-label={tr('Version')}>
-              {versionList.map((v) => <option key={v.id} value={v.id}>Version {v.version} · {dateLabel(v.createdAt)}</option>)}
-            </select>
-          )}
-          {versionList.length > 1 && current && (
-            <Button variant={compareWith ? 'primary' : 'outline'} onClick={() => setCompareWith(compareWith ? null : versionList.find((v) => v.id !== s.id)?.id ?? null)}>
-              <Columns2 className="h-4 w-4" /> {compareWith ? tr('Exit compare') : tr('Compare versions')}
-            </Button>
-          )}
-          {isAdmin && (
-            <>
-              <RequestChanges delivery={s} trigger={(open) => <Button variant={s.reviewStatus === 'CHANGES_REQUESTED' ? 'accent' : 'outline'} onClick={open}><RotateCcw className="h-4 w-4" /> {tr('Request changes')}</Button>} />
-              <Button variant={s.reviewStatus === 'APPROVED' ? 'primary' : 'outline'} onClick={() => review.mutate('APPROVED')}><CheckCircle2 className="h-4 w-4" /> {tr('Approve')}</Button>
-            </>
-          )}
-          {!isAdmin && (
-            <Badge tone={s.reviewStatus === 'APPROVED' ? 'green' : s.reviewStatus === 'CHANGES_REQUESTED' ? 'orange' : 'gray'} className="h-8 px-3 text-sm">
-              {s.reviewStatus === 'APPROVED' ? tr('Approved') : s.reviewStatus === 'CHANGES_REQUESTED' ? tr('Changes requested') : tr('Waiting for review')}
-            </Badge>
-          )}
-        </div>
+      <div className="mb-4 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <Link href={`/projects/${s.project.slug}`} className="inline-flex items-center gap-1 font-medium text-muted hover:text-ink"><ChevronLeft className="h-4 w-4" /> {s.project.name}</Link>
+        {s.linkedTasks?.map((task) => (
+          <Link key={task.id} href={`/tasks/${task.id}`} className="truncate text-muted hover:text-ink hover:underline">{task.project.key ?? 'TSK'}-{task.number} · {task.title}</Link>
+        ))}
       </div>
 
+      <RequestChanges delivery={s} trigger={(requestChanges) => (
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="headline text-[26px] leading-tight md:text-[30px]">{s.title}</h1>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+              <Avatar user={s.author} size={22} /> <Link href={`/u/${s.author.username}`} className="font-medium text-ink hover:underline">{s.author.name}</Link> · {typeLabel[s.type]} · <span title={dateLabel(s.createdAt)}>{timeAgo(s.createdAt)}</span>
+              {s.reviewStatus !== 'PENDING' || !isAdmin ? (
+                <Badge key={s.reviewStatus} tone={s.reviewStatus === 'APPROVED' ? 'green' : s.reviewStatus === 'CHANGES_REQUESTED' ? 'amber' : 'gray'} className="animate-confirm">
+                  {s.reviewStatus === 'APPROVED' ? tr('Approved') : s.reviewStatus === 'CHANGES_REQUESTED' ? tr('Changes requested') : tr('Waiting for review')}
+                </Badge>
+              ) : null}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {versionList.length > 1 ? (
+              <Menu align="start" trigger={<Button variant="outline">{tr('Version {n}', { n: s.version })}</Button>}>
+                {versionList.map((v) => <MenuItem key={v.id} icon={v.id === s.id ? <CheckCircle2 /> : <Circle className="text-transparent" />} onSelect={() => v.id !== s.id && router.push(`/deliveries/${v.id}`)}>{tr('Version {n}', { n: v.version })}<span className="ml-auto pl-4 text-xs text-muted">{dateLabel(v.createdAt)}</span></MenuItem>)}
+                {current && <MenuItem icon={<Columns2 />} onSelect={() => setCompareWith(compareWith ? null : versionList.find((v) => v.id !== s.id)?.id ?? null)}>{compareWith ? tr('Exit compare') : tr('Compare versions')}</MenuItem>}
+              </Menu>
+            ) : null}
+            <Menu trigger={<Button variant="outline" size="icon" aria-label={tr('More')}><MoreHorizontal className="h-4 w-4" /></Button>}>
+              {current && <MenuItem icon={<Download />} onSelect={() => window.location.assign(assetUrl.download(current.id))}>{tr('Download video')}</MenuItem>}
+              {current?.driveUrl && <MenuItem icon={<ExternalLink />} onSelect={() => window.open(current.driveUrl!, '_blank', 'noopener')}>{tr('Open in Drive')}</MenuItem>}
+              {s.externalUrl && <MenuItem icon={<Link2 />} onSelect={() => window.open(s.externalUrl!, '_blank', 'noopener')}>{tr('Open link')}</MenuItem>}
+              {s.project.driveFolderUrl && <MenuItem icon={<FolderOpen />} onSelect={() => window.open(s.project.driveFolderUrl!, '_blank', 'noopener')}>{tr('Project Drive folder')}</MenuItem>}
+              {isAdmin && s.reviewStatus === 'CHANGES_REQUESTED' && <MenuItem icon={<CheckCircle2 />} onSelect={decide}>{tr('Approve')}</MenuItem>}
+              {isAdmin && s.reviewStatus !== 'PENDING' && <MenuItem icon={<RotateCcw />} onSelect={requestChanges}>{s.reviewStatus === 'APPROVED' ? tr('Request changes') : tr('Edit the change request')}</MenuItem>}
+              <MenuItem icon={<Film />} onSelect={() => router.push(`/projects/${s.project.slug}`)}>{tr('Go to the project')}</MenuItem>
+            </Menu>
+            {isAdmin && s.reviewStatus === 'PENDING' && <>
+              <Button variant="outline" onClick={requestChanges}>{tr('Request changes')}</Button>
+              <Button onClick={decide} disabled={approve.isPending}><CheckCircle2 className="h-4 w-4" /> {tr('Approve')}</Button>
+            </>}
+            {isAdmin && s.reviewStatus !== 'PENDING' && next && <Button onClick={() => router.push(`/deliveries/${next.id}`)}>{tr('Review the next one')} <ArrowRight className="h-4 w-4" /></Button>}
+            {s.author.id === me.id && s.reviewStatus === 'CHANGES_REQUESTED' && <Button loading={newVersion.isPending} onClick={() => newVersion.mutate()}><Send className="h-4 w-4" /> {tr('Send new version')}</Button>}
+          </div>
+        </div>
+      )} />
+
       {s.reviewStatus === 'CHANGES_REQUESTED' && s.reviewNote && (
-        <section className="mb-5 rounded-xl border border-line bg-surface px-4 py-3">
-          <h2 className="text-sm font-semibold">Changes requested by {s.reviewedBy?.name ?? 'reviewer'}</h2>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-2">{s.reviewNote}</p>
+        <section className="mb-5 rounded-xl bg-amber-500/10 px-4 py-3 text-ink ring-1 ring-inset ring-amber-500/25">
+          <h2 className="text-sm font-semibold">{tr('{name} asked for changes', { name: s.reviewedBy?.name ?? tr('Reviewer') })}</h2>
+          <p className="mt-1 whitespace-pre-wrap break-words text-base">{s.reviewNote}</p>
         </section>
       )}
 
@@ -165,7 +175,7 @@ function Review() {
           <div className="min-w-0 space-y-4">
             {current ? (
               <Card className="overflow-hidden">
-                <div className="bg-black">
+                <DeliveryMedia id={id}><div className="bg-black">
                   <video
                     key={current.id}
                     ref={videoRef}
@@ -174,13 +184,13 @@ function Review() {
                     controls
                     playsInline
                     preload="metadata"
-                    className="mx-auto max-h-[64vh] w-full"
+                    className="mx-auto aspect-video max-h-[64vh] w-full"
                     onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
                     onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
                     onPlay={() => setPlaying(true)}
                     onPause={() => setPlaying(false)}
                   />
-                </div>
+                </div></DeliveryMedia>
                 {/* Review timeline with comment markers */}
                 <div className="px-5 py-4">
                   <div className="flex items-center gap-3">
@@ -215,8 +225,17 @@ function Review() {
                   <p className="mt-2 text-xs text-muted">{tr('Click a dot to jump to its note.')}</p>
                 </div>
               </Card>
+            ) : picture ? (
+              <DeliveryMedia id={id}>
+                {/* Space is kept for the picture and the small version shows at once, so nothing jumps. */}
+                <button type="button" onClick={() => setViewing(picture)} aria-label={tr('Open {name} full screen', { name: picture.name })}
+                  className="mx-auto block w-full cursor-zoom-in overflow-hidden rounded-2xl bg-surface bg-cover bg-center"
+                  style={{ aspectRatio: `${picture.width ?? 4} / ${picture.height ?? 3}`, maxWidth: `calc(72vh * ${(picture.width ?? 4) / (picture.height ?? 3)})`, backgroundImage: picture.thumbnailKey ? `url("${assetUrl.thumb(picture.id)}")` : undefined }}>
+                  <img src={assetUrl.content(picture.id)} alt={picture.name} className="h-full w-full object-contain" />
+                </button>
+              </DeliveryMedia>
             ) : (
-              <Card className="p-6 text-sm text-muted">This delivery has no video{s.externalUrl ? ' — it points to an external link.' : '.'}</Card>
+              (!others.length || s.externalUrl) && <Card className="flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-muted">{s.externalUrl ? <>{tr('This work lives behind a link.')} <Button onClick={() => window.open(s.externalUrl!, '_blank', 'noopener')}><ExternalLink className="h-4 w-4" /> {tr('Open link')}</Button></> : tr('No file here yet. It may still be uploading.')}</Card>
             )}
 
             {videos.length > 1 && (
@@ -229,40 +248,34 @@ function Review() {
               </div>
             )}
 
-            <Card className="p-5">
+            <Card className="p-4">
               {s.note && <p className="mb-4 whitespace-pre-line text-base leading-relaxed text-ink-2">{s.note}</p>}
-              <div className="flex flex-wrap gap-2">
-                {current && <a href={assetUrl.download(current.id)}><Button variant="outline" size="sm"><Download className="h-4 w-4" /> {tr('Download video')}</Button></a>}
-                {current?.driveUrl && <a href={current.driveUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> {tr('Open in Drive')}</Button></a>}
-                {s.externalUrl && <a href={s.externalUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> {tr('Open link')}</Button></a>}
-                {s.project.driveFolderUrl && <a href={s.project.driveFolderUrl} target="_blank" rel="noreferrer"><Button variant="outline" size="sm"><ExternalLink className="h-4 w-4" /> {tr('Project Drive folder')}</Button></a>}
-              </div>
               {others.length > 0 && (
-                <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4">
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {others.map((a) => (
                     <div key={a.id}>
-                      <AssetThumb asset={a} onClick={() => setViewing(a)} className="aspect-square" />
+                      <AssetThumb asset={a} onClick={() => (a.kind === 'IMAGE' && picture ? setAssetId(a.id) : setViewing(a))} className="aspect-square" />
                       <p className="mt-1 truncate text-xs text-muted">{a.name}</p>
                     </div>
                   ))}
                 </div>
               )}
-              <div className="-mx-5 -mb-3"><Reactions s={s} /></div>
+              <Reactions s={s} />
             </Card>
           </div>
 
           {/* Notes panel */}
-          <Card className="flex max-h-[calc(100svh-120px)] flex-col xl:sticky xl:top-8">
+          <Card className="flex max-h-[calc(100svh-120px)] flex-col xl:sticky xl:top-16">
             <div className="flex items-center justify-between border-b border-line/60 px-5 py-4">
-              <h2 className="headline text-lg">{tr('Notes')} <span className="text-sm font-medium text-muted">· {openCount} open</span></h2>
-              <button onClick={() => setShowResolved((v) => !v)} className="text-xs font-medium text-teal-600 hover:underline">{showResolved ? tr('Hide resolved') : tr('Show resolved')}</button>
+              <h2 className="headline text-lg">{tr('Notes')} <span className="text-sm font-medium text-muted">· {tr('{n} open', { n: openCount })}</span></h2>
+              {assetComments.some((c) => c.resolved) && <button onClick={() => setShowResolved((v) => !v)} className="text-xs font-medium text-teal-600 hover:underline">{showResolved ? tr('Hide resolved') : tr('Show resolved')}</button>}
             </div>
             <div className="flex-1 space-y-1 overflow-y-auto p-3">
-              {!visible.length && (
+              {!visible.length && !comments.isLoading && (
                 <div className="px-4 py-10 text-center">
                   <MessageSquarePlus className="mx-auto mb-2 h-7 w-7 text-faint" />
                   <p className="text-sm font-medium">{tr('No notes yet')}</p>
-                  <p className="mt-0.5 text-xs text-muted">{tr('Pause the video and write a note — it’s pinned to that exact moment.')}</p>
+                  <p className="mt-0.5 text-xs text-muted">{current ? tr('Pause the video and write a note — it’s pinned to that exact moment.') : tr('Say what works and what should change.')}</p>
                 </div>
               )}
               {visible.map((c) => (
@@ -273,7 +286,7 @@ function Review() {
           </Card>
         </div>
       )}
-      <AssetViewer asset={viewing} onClose={() => setViewing(null)} />
+      <AssetViewer asset={viewing} onClose={() => setViewing(null)} canShare={canShareFile(me, viewing)} />
     </>
   );
 }
@@ -306,14 +319,14 @@ function NoteRow({ c, submissionId, authorId, onSeek, confirm }: {
         </div>
         <div className="flex shrink-0 gap-0.5">
           {canResolve && (
-            <button onClick={() => resolve.mutate()} title={c.resolved ? tr('Reopen') : tr('Mark as done')} className={cn('rounded-full p-1.5', c.resolved ? 'text-emerald-500' : 'text-faint hover:text-emerald-500')}>
+            <button onClick={() => resolve.mutate()} title={c.resolved ? tr('Reopen') : tr('Mark as done')} className={cn('rounded-full p-1.5', c.resolved ? 'animate-confirm text-emerald-500' : 'text-faint hover:text-emerald-500')}>
               {c.resolved ? <CheckCircle2 className="h-[18px] w-[18px]" /> : <Circle className="h-[18px] w-[18px]" />}
             </button>
           )}
           {canDelete && (
             <button
               onClick={async () => (await confirm({ title: tr('Delete this note?'), confirmLabel: tr('Delete'), danger: true })) && remove.mutate()}
-              title={tr('Delete')} className="rounded-full p-1.5 text-faint opacity-0 transition hover:text-red-500 group-hover:opacity-100"
+              title={tr('Delete')} className="rounded-full p-1.5 text-faint transition hover:text-red-500 focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -362,7 +375,7 @@ function Composer({ submissionId, asset, getTime, pause }: { submissionId: strin
           <Send className="h-4 w-4" />
         </button>
       </div>
-      <p className="mt-1.5 text-[.75rem] text-faint">⌘ + Enter to send</p>
+      <p className="mt-1.5 text-[.75rem] text-faint">{tr('⌘ + Enter to send')}</p>
     </form>
   );
 }

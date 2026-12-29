@@ -24,6 +24,7 @@ import { UploadsModule } from './uploads/uploads.module';
 import { MailModule } from './mail/mail.module';
 import { ChatModule } from './chat/chat.module';
 import { TasksModule } from './tasks/tasks.module';
+import { SharesModule } from './shares/shares.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { TasksModule } from './tasks/tasks.module';
     UploadsModule,
     ChatModule,
     TasksModule,
+    SharesModule,
   ],
   controllers: [HealthController],
   providers: [

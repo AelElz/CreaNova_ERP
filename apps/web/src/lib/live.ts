@@ -1,7 +1,8 @@
 'use client';
-import { useEffect } from 'react';
+import { createElement, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { Bell } from 'lucide-react';
 import type { Task } from './types';
 import { directBase } from './api';
 
@@ -39,7 +40,7 @@ export function useLiveEvents(enabled: boolean) {
           }
         } else if (e.type === 'notification') {
           qc.invalidateQueries({ queryKey: ['notifications'] });
-          toast(e.title, { icon: '🔔' });
+          toast(e.title, { icon: createElement(Bell, { className: 'h-[18px] w-[18px] fill-alert text-alert' }) });
         } else if (e.type === 'tasks') {
           qc.invalidateQueries({ queryKey: ['tasks'] });
         } else if (e.type === 'asset') {

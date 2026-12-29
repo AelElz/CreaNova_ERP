@@ -153,6 +153,14 @@ export interface Overview {
   members: MemberStatRow[];
 }
 
+/** Space on the drive that holds the uploaded files (admins only). */
+export interface StorageSpace {
+  total: number;
+  free: number;
+  hub: number;
+  level: 'ok' | 'low' | 'full';
+}
+
 export interface MemberStats {
   today: number;
   week: number;
@@ -181,7 +189,7 @@ export interface Reaction {
 
 export interface Notification {
   id: string;
-  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT' | 'DIRECT_MESSAGE' | 'MESSAGE_MENTION' | 'TASK_ASSIGNED' | 'TASK_STATUS' | 'TASK_COMMENT';
+  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT' | 'DIRECT_MESSAGE' | 'MESSAGE_MENTION' | 'TASK_ASSIGNED' | 'TASK_STATUS' | 'TASK_COMMENT' | 'FILE_SHARED';
   title: string;
   body: string | null;
   link: string | null;

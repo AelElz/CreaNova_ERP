@@ -20,7 +20,11 @@ export function Dropzone({ files, onChange, compact }: { files: File[]; onChange
   return (
     <div>
       <div
+        role="button"
+        tabIndex={0}
+        data-autofocus
         onClick={() => input.current?.click()}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); input.current?.click(); } }}
         onDragOver={(e) => {
           e.preventDefault();
           setOver(true);
@@ -32,16 +36,19 @@ export function Dropzone({ files, onChange, compact }: { files: File[]; onChange
           add(e.dataTransfer.files);
         }}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed text-center transition',
-          compact ? 'px-4 py-6' : 'px-6 py-10',
+          'flex cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed text-center transition',
+          // Once files are in, this is only for adding more.
+          files.length ? 'gap-2 px-4 py-3' : cn('flex-col', compact ? 'px-4 py-6' : 'px-6 py-10'),
           over ? 'border-teal-500 bg-teal-50' : 'border-line bg-surface/60 hover:border-teal-300 hover:bg-teal-50/50',
         )}
       >
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-card text-teal-500 shadow-card">
-          <UploadCloud className="h-6 w-6" />
-        </div>
-        <p className="text-base font-semibold">{tr('Drop videos, photos or documents')}</p>
-        <p className="mt-0.5 text-sm text-muted">{tr('or click to browse — up to 50 files')}</p>
+        {files.length ? <><UploadCloud className="h-4 w-4 text-teal-600" /><p className="text-sm font-medium">{tr('Add more files')}</p></> : <>
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-card text-teal-500 shadow-card">
+            <UploadCloud className="h-6 w-6" />
+          </div>
+          <p className="text-base font-semibold">{tr('Drop videos, photos or documents')}</p>
+          <p className="mt-0.5 text-sm text-muted">{tr('or click to browse — up to 50 files')}</p>
+        </>}
         <input ref={input} type="file" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </div>
       {files.length > 0 && (

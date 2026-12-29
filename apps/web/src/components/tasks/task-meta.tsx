@@ -16,7 +16,7 @@ export const statusMeta: Record<TaskStatus, { label: string; icon: typeof Circle
 };
 
 export const priorityMeta: Record<TaskPriority, { label: string; icon: typeof Circle; className: string }> = {
-  URGENT: { get label() { return tr('Urgent'); }, icon: AlertOctagon, className: 'text-orange-500' },
+  URGENT: { get label() { return tr('Urgent'); }, icon: AlertOctagon, className: 'text-amber-600 dark:text-amber-400' },
   HIGH: { get label() { return tr('High'); }, icon: SignalHigh, className: 'text-ink-2' },
   MEDIUM: { get label() { return tr('Medium'); }, icon: SignalMedium, className: 'text-ink-2' },
   LOW: { get label() { return tr('Low'); }, icon: SignalLow, className: 'text-muted' },

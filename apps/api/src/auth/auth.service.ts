@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -25,6 +25,13 @@ export class AuthService {
   async login(identifier: string, password: string) {
     const id = identifier.trim().toLowerCase();
     const user = await this.prisma.user.findFirst({ where: { OR: [{ email: id }, { username: id }] } });
+    if (!user) {
+      // Signed up but not approved yet: say so, but only to someone who knows the password.
+      const waiting = await this.prisma.accessRequest.findFirst({ where: { email: id, rejected: false, passwordHash: { not: null } } });
+      if (waiting?.passwordHash && (await this.passwords.verify(waiting.passwordHash, password))) {
+        throw new ForbiddenException('Your account is waiting for approval by a studio admin.');
+      }
+    }
     // Same error for unknown user / wrong password / disabled account
     if (!user || user.googleId || !user.passwordHash || !user.isActive || !(await this.passwords.verify(user.passwordHash, password))) {
       throw new UnauthorizedException('Wrong e-mail or password');
@@ -35,7 +42,14 @@ export class AuthService {
     await this.activity.record(user.id, 'auth.login');
     const token = await this.jwt.signAsync({ sub: user.id, role: user.role });
     const publicUser = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: userPublicSelect });
-    return { token, user: publicUser };
+    return { token, user: publicUser, first: !user.lastLoginAt };
+  }
+
+  /** The app is open. Answers how many days this person was away, on every device. */
+  async seen(userId: string) {
+    const { lastSeenAt } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { lastSeenAt: true } });
+    await this.prisma.user.update({ where: { id: userId }, data: { lastSeenAt: new Date() } });
+    return { awayDays: lastSeenAt ? Math.floor((Date.now() - lastSeenAt.getTime()) / 86_400_000) : 0 };
   }
 
   async changePassword(userId: string, current: string, next: string) {

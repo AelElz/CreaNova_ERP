@@ -35,7 +35,8 @@ export function Dialog({
   const phone = useRef(false);
   const drag = useRef<{ offset: number; tracker: VelocityTracker } | null>(null);
 
-  const height = () => content.current?.getBoundingClientRect().height ?? 600;
+  const height = () => content.current?.offsetHeight ?? 600;
+  const tall = useRef(600); // measured when a movement starts, not again on every frame
 
   const paint = useCallback((v: number) => {
     pos.current = v;
@@ -43,7 +44,7 @@ export function Dialog({
     const ov = overlay.current;
     if (!el) return;
     if (phone.current) {
-      const h = height();
+      const h = tall.current;
       el.style.opacity = '1';
       el.style.transform = `translate3d(0, ${v}px, 0)`;
       if (ov) ov.style.opacity = String(Math.max(0, Math.min(1, 1 - v / h)));
@@ -55,6 +56,7 @@ export function Dialog({
   }, []);
 
   const animateTo = useCallback((target: number, opts: { dampingRatio?: number; response?: number; velocity?: number } = {}, done?: () => void) => {
+    tall.current = height();
     const from = anim.current ? anim.current.stop().value : pos.current;
     anim.current = spring(from, target, { ...opts, onUpdate: paint, onComplete: () => { anim.current = null; done?.(); } });
   }, [paint]);
@@ -63,8 +65,8 @@ export function Dialog({
   useEffect(() => {
     if (open) setMounted(true);
     else if (mounted) {
-      if (phone.current) animateTo(height(), { dampingRatio: 1, response: 0.3 }, () => setMounted(false));
-      else animateTo(0, { dampingRatio: 1, response: 0.2 }, () => setMounted(false));
+      if (phone.current) animateTo(height(), { dampingRatio: 1, response: 0.2 }, () => setMounted(false));
+      else animateTo(0, { dampingRatio: 1, response: 0.15 }, () => setMounted(false));
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -75,9 +77,10 @@ export function Dialog({
     content.current = node;
     if (!node || !openRef.current) return;
     phone.current = isPhone();
-    paint(phone.current ? node.getBoundingClientRect().height || window.innerHeight : 0);
+    tall.current = node.offsetHeight || window.innerHeight;
+    paint(phone.current ? tall.current : 0);
     // no overshoot on entry — bounce is reserved for momentum the user created
-    requestAnimationFrame(() => animateTo(phone.current ? 0 : 1, { dampingRatio: 1, response: phone.current ? 0.38 : 0.28 }));
+    requestAnimationFrame(() => animateTo(phone.current ? 0 : 1, { dampingRatio: 1, response: phone.current ? 0.24 : 0.2 }));
   }, [paint, animateTo]);
 
   useEffect(() => () => { anim.current?.stop(); }, []);
@@ -108,19 +111,24 @@ export function Dialog({
     const projected = pos.current + project(v);
     if (projected > h * 0.5) {
       haptic();
-      animateTo(h, { dampingRatio: 1, response: 0.3, velocity: v }, () => { setMounted(false); onOpenChange(false); });
+      animateTo(h, { dampingRatio: 1, response: 0.22, velocity: v }, () => { setMounted(false); onOpenChange(false); });
     } else {
-      // springing home after a throw: a touch of bounce (Apple's sheet: 0.8 / 0.3)
-      animateTo(0, { dampingRatio: 0.8, response: 0.3, velocity: v });
+      // springing home after a throw: a touch of bounce
+      animateTo(0, { dampingRatio: 0.85, response: 0.24, velocity: v });
     }
   };
 
   return (
     <D.Root open={mounted} onOpenChange={(v) => { if (!v) onOpenChange(false); }}>
       <D.Portal>
-        <D.Overlay ref={overlay} className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" style={{ opacity: 0 }} />
+        <D.Overlay ref={overlay} className="fixed inset-0 z-50 bg-black/45 lg:backdrop-blur-[2px]" style={{ opacity: 0 }} />
         <D.Content
           ref={setContent}
+          onOpenAutoFocus={(e) => {
+            // Start on the first thing to do, never on the close button.
+            const first = content.current?.querySelector<HTMLElement>('[data-autofocus]');
+            if (first) { e.preventDefault(); first.focus({ preventScroll: true }); }
+          }}
           style={{ opacity: 0 }}
           className={cn(
             'fixed z-50 flex flex-col bg-card shadow-float will-change-transform focus:outline-none',

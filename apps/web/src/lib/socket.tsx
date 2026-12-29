@@ -4,8 +4,8 @@ import { io, type Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { directBase } from './api';
 
-type Ctx = { socket: Socket | null; online: Set<string>; connected: boolean };
-const SocketCtx = createContext<Ctx>({ socket: null, online: new Set(), connected: false });
+type Ctx = { socket: Socket | null; online: Set<string>; onlineKnown: boolean; connected: boolean };
+const SocketCtx = createContext<Ctx>({ socket: null, online: new Set(), onlineKnown: false, connected: false });
 export const useSocketCtx = () => useContext(SocketCtx);
 
 /** Subscribe to a socket event for the lifetime of a component. */
@@ -28,6 +28,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [online, setOnline] = useState<Set<string>>(new Set());
+  const [onlineKnown, setOnlineKnown] = useState(false);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
@@ -44,12 +45,21 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         return next;
       }),
     );
+    // Full list on every (re)connection: replaces anything missed while disconnected.
+    s.on('presence:all', (ids: string[]) => {
+      setOnline(new Set(ids));
+      setOnlineKnown(true);
+    });
     // keep sidebar unread counters fresh
     const refreshLists = () => {
       qc.invalidateQueries({ queryKey: ['chat', 'channels'] });
       qc.invalidateQueries({ queryKey: ['chat', 'unread'] });
     };
     s.on('message:new', refreshLists);
+    // A conversation kept in memory is out of date now: it loads again when it is opened.
+    const outdated = ({ channelId }: { channelId: string }) => void qc.invalidateQueries({ queryKey: ['chat', 'messages', channelId], refetchType: 'none' });
+    s.on('message:new', outdated);
+    s.on('message:updated', outdated);
     s.on('channels:changed', refreshLists);
     s.on('read', refreshLists);
     return () => {
@@ -57,11 +67,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, [qc]);
 
-  return <SocketCtx.Provider value={{ socket, online, connected }}>{children}</SocketCtx.Provider>;
+  return <SocketCtx.Provider value={{ socket, online, onlineKnown, connected }}>{children}</SocketCtx.Provider>;
 }
 
-/** Seed presence from a REST response (online ids) without losing live updates. */
-export function useSeedPresence(ids?: string[]) {
-  const ctx = useSocketCtx();
-  return ids ? new Set([...ids, ...ctx.online]) : ctx.online;
+/** Who is online: the live list, or the ids of a REST response until the socket has sent it. */
+export function onlineNow({ online, onlineKnown }: Pick<Ctx, 'online' | 'onlineKnown'>, ids?: string[]) {
+  return onlineKnown || !ids ? online : new Set(ids);
 }

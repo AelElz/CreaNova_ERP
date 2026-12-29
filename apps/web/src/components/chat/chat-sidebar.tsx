@@ -1,4 +1,5 @@
 'use client';
+import { CountBadge } from '../ui/count-badge';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -10,7 +11,8 @@ import { locale } from '@/lib/i18n';
 import { api, friendlyError } from '@/lib/api';
 import type { ChannelList, ChannelSummary } from '@/lib/types';
 import { useMe } from '@/lib/session';
-import { useSocketCtx } from '@/lib/socket';
+import { prefetchConversation } from '@/lib/conversation';
+import { onlineNow, useSocketCtx } from '@/lib/socket';
 import { cn } from '@/lib/utils';
 import { Avatar, Skeleton, ErrorState } from '../ui/misc';
 import { useShell } from '../shell-context';
@@ -28,7 +30,7 @@ export function ChatSidebar({ className }: { className?: string }) {
   const { id } = useParams<{ id?: string }>();
   const me = useMe();
   const { newMessage } = useShell();
-  const { online } = useSocketCtx();
+  const { online, onlineKnown } = useSocketCtx();
   const qc = useQueryClient();
   const list = useChannels();
   const [filter, setFilter] = useState('');
@@ -39,7 +41,7 @@ export function ChatSidebar({ className }: { className?: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['chat'] }),
     onError: error => toast.error(friendlyError(error)),
   });
-  const presence = new Set([...(list.data?.online ?? []), ...online]);
+  const presence = onlineNow({ online, onlineKnown }, list.data?.online);
   const query = filter.trim().toLowerCase();
   const rows = (list.data?.channels ?? []).filter(c => {
     const name = c.type === 'DIRECT' ? dmName(c, me.id) : c.name;
@@ -91,12 +93,13 @@ export function dmName(c: Pick<ChannelSummary, 'members' | 'name'>, meId: string
 }
 
 function Row({ c, active, meId, online }: { c: ChannelSummary; active: boolean; meId: string; online: Set<string> }) {
+  const qc = useQueryClient();
   const Icon = channelIcon(c);
   const isDm = c.type === 'DIRECT';
   const others = (c.members ?? []).filter((m) => m.id !== meId);
   const unread = c.unread > 0 && !c.muted;
   return (
-    <Link href={`/chat/${c.id}`} aria-current={active ? 'page' : undefined}
+    <Link href={`/chat/${c.id}`} prefetch onPointerEnter={() => prefetchConversation(qc, c.id)} aria-current={active ? 'page' : undefined}
       className={cn('flex min-h-[74px] items-center gap-3 border-t border-line/70 px-4 py-3 text-sm transition-colors',
         active ? 'bg-emerald-50 text-ink dark:bg-teal-50' : unread ? 'font-semibold text-ink hover:bg-hover' : 'text-ink-2 hover:bg-hover', c.muted && 'opacity-60')}>
       {isDm ? (
@@ -112,9 +115,9 @@ function Row({ c, active, meId, online }: { c: ChannelSummary; active: boolean; 
       </span>
       {c.starred && !active && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />}
       {c.mentions > 0 && !c.muted ? (
-        <span className="rounded-full bg-orange-500 px-1.5 text-[.6875rem] font-bold text-white">@{c.mentions}</span>
+        <span className="rounded-full bg-alert px-1.5 text-[.6875rem] font-bold text-white">@{c.mentions}</span>
       ) : unread ? (
-        <span className="rounded-full bg-teal-500 px-1.5 text-[.6875rem] font-bold text-white tabular-nums">{c.unread > 99 ? '99+' : c.unread}</span>
+        <CountBadge count={c.unread} />
       ) : null}
     </Link>
   );

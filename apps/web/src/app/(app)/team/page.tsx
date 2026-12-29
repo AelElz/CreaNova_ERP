@@ -1,7 +1,6 @@
 'use client';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { brandLabel } from '@/lib/format';
@@ -12,7 +11,7 @@ export default function TeamPage() {
   const users = useQuery({ queryKey: ['users'], queryFn: () => api<User[]>('/users') });
   return (
     <>
-      <PageHeader icon={<Users />} title={tr('Team')} subtitle={tr('Everyone at CreaNova & Roll Studio — open a profile to see their portfolio.')} />
+      <PageHeader title={tr('Team')} subtitle={tr('Everyone at CreaNova & Roll Studio — open a profile to see their portfolio.')} />
       {users.isLoading ? <GridSkeleton count={6} aspect="h-20" /> : users.isError && !users.data ? <ErrorState what="the team" error={users.error} retry={() => users.refetch()} /> : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {users.data?.map((u) => (

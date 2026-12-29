@@ -1,12 +1,11 @@
 'use client';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Activity as ActivityIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { Activity } from '@/lib/types';
 import { AdminOnly } from '@/components/admin-guard';
 import { ActivityList } from '@/components/activity-list';
-import { Card, PageHeader, Skeleton } from '@/components/ui/misc';
+import { Card, Skeleton } from '@/components/ui/misc';
 import { tr } from '@/lib/i18n';
 
 export default function ActivityPage() {
@@ -20,7 +19,7 @@ function ActivityLog() {
   const items = q.data?.filter((a) => !member || a.user.id === member);
   return (
     <>
-      <PageHeader icon={<ActivityIcon />} title={tr('Activity log')} subtitle={tr('The latest 200 studio events.')} />
+      <title>{`${tr('Activity')} · CreaNova Hub`}</title>
       <label className="mb-4 flex items-center gap-3 text-sm font-medium">{tr('Member')}
         <select className="max-w-full rounded-lg border border-line bg-card px-3 py-2" value={member} onChange={(e) => setMember(e.target.value)}>
           <option value="">{tr('Everyone')}</option>

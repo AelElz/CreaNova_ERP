@@ -32,6 +32,7 @@
   --c-action: #edf3ef;
   --c-action-hover: #dce8df;
   --c-action-ink: #20332b;
+  --c-alert: #ff3040; /* new for you: notification numbers and dots */
   --c-shadow: 0 0 0;
   color-scheme: light;
 }
@@ -79,6 +80,7 @@
   --color-card: var(--c-card);
   --color-surface: var(--c-surface);
   --color-line: var(--c-line);
+  --color-alert: var(--c-alert);
   --color-ink: var(--c-ink);
   --color-ink-2: var(--c-ink-2);
   --color-muted: var(--c-muted);
@@ -178,28 +180,69 @@ body {
     linear-gradient(180deg, #13666c 0%, #0c4c51 55%, #07363a 100%);
 }
 
-.glass {
-  background: color-mix(in srgb, var(--c-card) 72%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+/* Nearly solid on purpose: a blur this wide is redrawn on every scrolled frame, and phones pay for it. */
+.glass { background: color-mix(in srgb, var(--c-card) 96%, transparent); }
+.phone-top { border-color: transparent; transition: border-color .15s ease, box-shadow .15s ease, translate .2s cubic-bezier(.22, 1, .36, 1); }
+:root[data-scrolled="true"] .phone-top { border-color: color-mix(in srgb, var(--c-line) 50%, transparent); box-shadow: 0 10px 24px -18px rgb(0 0 0 / .45); }
+:root[data-tucked="true"] .phone-top:not(:focus-within) { translate: 0 -100%; }
+/* The phone bar: a floating capsule of liquid glass. A thin tint, a strong blur behind it,
+   and light caught on the rim (bright on top, a softer return below). */
+:root {
+  --glass-blur: saturate(180%) blur(12px);
+  --tabbar-bottom: max(12px, calc(env(safe-area-inset-bottom) - 8px));
+  --tabbar-space: calc(var(--tabbar-bottom) + 58px + 10px); /* what pages keep free under their content */
 }
-/* bars: a heavier material, with a bright top edge = light catching the glass */
-.glass-bar {
-  background: color-mix(in srgb, var(--c-card) 68%, transparent);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55), 0 -0.5px 0 var(--c-line);
+.tabbar-place {
+  bottom: var(--tabbar-bottom);
+  left: 50%;
+  translate: -50%;
+  width: min(calc(100% - 32px), 400px);
+  height: 58px;
+  transform-origin: bottom;
+  transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.dark .glass-bar { box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.08), 0 -0.5px 0 var(--c-line); }
+:root[data-tucked="true"] .tabbar-place { scale: 0.88; }
+.glass-capsule {
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.66), rgb(246 248 249 / 0.5));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.95), inset 0 -1px 1px rgb(255 255 255 / 0.55),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.5), 0 0 0 0.5px rgb(0 0 0 / 0.1),
+    0 12px 32px -8px rgb(0 0 0 / 0.24), 0 2px 8px rgb(0 0 0 / 0.07);
+}
+.dark .glass-capsule {
+  background: linear-gradient(180deg, rgb(50 53 59 / 0.62), rgb(22 23 27 / 0.58));
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.26), inset 0 -1px 1px rgb(255 255 255 / 0.08),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 0 0 0.5px rgb(0 0 0 / 0.5),
+    0 14px 36px -8px rgb(0 0 0 / 0.7);
+}
+.glass-drop {
+  background: linear-gradient(180deg, rgb(15 114 121 / 0.09), rgb(15 114 121 / 0.17));
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.9), inset 0 -1px 1px rgb(255 255 255 / 0.5), 0 1px 4px rgb(6 53 56 / 0.12);
+}
+.dark .glass-drop {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.07));
+  box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.32), inset 0 -1px 1px rgb(255 255 255 / 0.1), 0 2px 8px rgb(0 0 0 / 0.3);
+}
+.glass-create {
+  background: linear-gradient(180deg, #279ea7, #12777f);
+  box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.5), inset 0 -1px 1px rgb(255 255 255 / 0.16), 0 4px 12px -2px rgb(6 53 56 / 0.45);
+}
+.tab-icon { transition: scale 0.18s cubic-bezier(0.34, 1.5, 0.64, 1); }
+.tab-icon[data-active="true"] { scale: 1.06; }
+a:active > .tab-icon { scale: 0.86; transition-duration: 0.06s; }
 
 /* menus & popovers grow from the control that opened them (spatial consistency) */
 @keyframes menu-in {
   from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: none; }
 }
-.animate-menu-in { animation: menu-in 0.16s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.animate-menu-in { animation: menu-in 0.12s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 
-:focus-visible {
+:focus-visible:not(.focus-visible\:outline-none) {
   outline: 2px solid #1f8f97;
   outline-offset: 2px;
 }
@@ -209,7 +252,7 @@ body {
   to { opacity: 1; transform: none; }
 }
 .animate-fade-up {
-  animation: fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes shimmer {
@@ -227,13 +270,15 @@ body {
 }
 /* Reduce transparency → frosted surfaces become solid */
 @media (prefers-reduced-transparency: reduce) {
-  .glass, .glass-bar { background: var(--c-card); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root { --glass-blur: none; }
+  .glass, .glass-capsule, .dark .glass-capsule { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* Increase contrast → solid surfaces with defined borders */
 @media (prefers-contrast: more) {
   :root { --c-line: #b8bcc2; --c-muted: #4b4f56; --c-faint: #6b6f76; }
   .dark { --c-line: #4a4f57; --c-muted: #b7bcc4; --c-faint: #9aa0a8; }
-  .glass, .glass-bar { background: var(--c-card); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root { --glass-blur: none; }
+  .glass, .glass-capsule, .dark .glass-capsule { background: var(--c-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Type: tracking is size-specific — tight for display, slightly open for tiny labels */
@@ -245,6 +290,8 @@ h1.headline { letter-spacing: -0.026em; }
 
 /* thin scrollbars */
 * { scrollbar-width: thin; scrollbar-color: var(--c-line) transparent; }
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }
 
 /* ── Mobile ───────────────────────────────────────────────────────────── */
 @keyframes sheet-up {
@@ -255,8 +302,8 @@ h1.headline { letter-spacing: -0.026em; }
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.animate-sheet-up { animation: sheet-up 0.32s cubic-bezier(0.32, 0.72, 0, 1) both; }
-.animate-fade-in { animation: fade-in 0.2s ease both; }
+.animate-sheet-up { animation: sheet-up 0.22s cubic-bezier(0.32, 0.72, 0, 1) both; }
+.animate-fade-in { animation: fade-in 0.14s ease both; }
 
 html { -webkit-tap-highlight-color: transparent; }
 
@@ -268,12 +315,13 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 
 /* room for the bottom tab bar + home indicator on phones */
-.pb-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.pb-tabbar { padding-bottom: var(--tabbar-space); }
 .safe-top { padding-top: env(safe-area-inset-top); }
 
-/* press feedback for touch */
+/* press feedback for touch: whatever is under the finger answers at once */
+:where(a, button, [role="button"], label, summary) { touch-action: manipulation; }
 @media (hover: none) {
+  :where(a, button):active { opacity: 0.65; }
   .touch-press:active { transform: scale(0.96); opacity: 0.85; }
 }
 
@@ -286,43 +334,26 @@ html { -webkit-tap-highlight-color: transparent; }
 
 @media (min-width: 64rem) {
   .studio-shell { --sidebar-space: var(--sidebar-width); }
-  .studio-shell[data-compact="true"] { --sidebar-space: 60px; }
   .studio-shell > main {
     padding-left: var(--sidebar-space);
-    transition: padding-left 190ms ease-out;
   }
   .desktop-sidebar {
     width: var(--sidebar-space);
     overflow: hidden;
     background: var(--c-frame);
-    transition: width 190ms ease-out, box-shadow 190ms ease-out;
   }
   .desktop-sidebar > aside {
     width: var(--sidebar-width);
     overflow-y: auto;
     white-space: nowrap;
   }
-  .studio-shell[data-compact="true"] .desktop-sidebar:is(:hover, :focus-within) {
-    width: var(--sidebar-width);
-    box-shadow: 5px 0 16px rgb(0 0 0 / 8%);
-  }
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside {
-    width: 60px;
-  }
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside :is(nav a > span, aside > p, aside > div:last-child a > span:not(:first-child)) {
-    visibility: hidden;
-  }
   .desktop-sidebar nav a > svg { flex-shrink: 0; }
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside > div:first-child > button:not(:first-child),
-  .studio-shell[data-compact="true"] .desktop-sidebar:not(:hover):not(:focus-within) aside > div:first-child button > svg:last-child {
-    display: none;
-  }
   .sidebar-resizer::after {
     content: ''; position: absolute; inset: 0 0 0 auto; width: 2px; background: transparent;
   }
   .sidebar-resizer:is(:hover, :focus-visible)::after,
   .studio-shell[data-dragging="true"] .sidebar-resizer::after { background: var(--color-teal-500); }
-  .studio-shell[data-dragging="true"] > :is(main, .desktop-sidebar) { transition: none; user-select: none; }
+  .studio-shell[data-dragging="true"] > :is(main, .desktop-sidebar) { user-select: none; }
 }
 
 /* Chat panels use the same deceleration as the assistant composer. */
@@ -332,7 +363,7 @@ html { -webkit-tap-highlight-color: transparent; }
   flex: none;
   width: 14rem;
   overflow: hidden;
-  transition: width 320ms var(--settle);
+  transition: width 220ms var(--settle);
 }
 @media (min-width: 96rem) {
   .conversation-rail { width: 16rem; }
@@ -342,7 +373,7 @@ html { -webkit-tap-highlight-color: transparent; }
   opacity: 0;
   visibility: hidden;
   transform: translateX(22px);
-  transition: transform 300ms var(--settle), opacity 190ms ease, visibility 0s 300ms;
+  transition: transform 200ms var(--settle), opacity 140ms ease, visibility 0s 200ms;
 }
 .conversation-rail[data-wide="true"] .conversation-tools {
   opacity: 1;
@@ -360,7 +391,7 @@ html { -webkit-tap-highlight-color: transparent; }
     box-shadow: var(--shadow-float);
     visibility: hidden;
     transform: translateX(100%);
-    transition: transform 320ms var(--settle), width 320ms var(--settle), visibility 0s 320ms;
+    transition: transform 220ms var(--settle), width 220ms var(--settle), visibility 0s 220ms;
   }
   /* Keep the current view intact as the whole drawer slides offscreen. */
   .conversation-rail[data-content]:not([data-content="details"]) { width: min(100%, 380px); }
@@ -375,13 +406,101 @@ html { -webkit-tap-highlight-color: transparent; }
     transition-delay: 0s;
   }
 }
-.channel-disclosure {
+.channel-disclosure, .disclosure {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 300ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease;
+  transition: grid-template-rows 200ms cubic-bezier(.22, 1, .36, 1), opacity 140ms ease;
 }
-.channel-disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.channel-disclosure[data-open="true"], .disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .conversation-rail, .conversation-tools { transition-delay: 0s; }
+}
+
+/* ── Motion that explains ─────────────────────────────────────────────
+   Pages: the old one leaves fast, the new one arrives from the direction you went.
+   Deliveries: the picture you clicked becomes the picture on the next page. */
+::view-transition { pointer-events: none; }
+::view-transition-group(.morph) { animation-duration: 220ms; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+::view-transition-old(.morph), ::view-transition-new(.morph) { height: 100%; width: 100%; object-fit: cover; }
+::view-transition-group(.row) { animation-duration: 200ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+::view-transition-old(.row), ::view-transition-new(.row) { animation-duration: 120ms; }
+::view-transition-old(.page) { animation: vt-fade 60ms ease-in both reverse; }
+::view-transition-new(.page) { animation: vt-fade 120ms ease-out both; }
+::view-transition-new(.page-forward) { --from: 18px; animation: vt-fade 120ms ease-out both, vt-slide 180ms cubic-bezier(.22, 1, .36, 1) both; }
+::view-transition-new(.page-back) { --from: -18px; animation: vt-fade 120ms ease-out both, vt-slide 180ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes vt-fade { from { opacity: 0; } }
+@keyframes vt-slide { from { translate: var(--from); } }
+::view-transition-new(.tab-next), ::view-transition-new(.tab-prev) { animation: vt-fade 120ms ease-out both; }
+/* Phones: the new page is there on the tap and settles from the side you went. No snapshots, so the
+   next tap never waits for this one, and fast fingers can go as fast as they like. */
+.page-in { animation: page-in .17s cubic-bezier(.2, .8, .2, 1) backwards; }
+.page-in[data-enter="first"] { animation: none; } /* opening the app: show it at once */
+.page-in[data-enter="tab-next"], .page-in[data-enter="page-forward"] { --from: 26px; }
+.page-in[data-enter="tab-prev"], .page-in[data-enter="page-back"] { --from: -26px; }
+@keyframes page-in { from { opacity: 0; transform: translate3d(var(--from, 0), 0, 0); } }
+@media (max-width: 767px) { .conversation-in { animation: conversation-in .19s cubic-bezier(.2, .8, .2, 1) backwards; } }
+@keyframes conversation-in { from { opacity: 0; transform: translate3d(32%, 0, 0); } }
+/* the ring around your photo on the You page */
+.you-ring { background: linear-gradient(140deg, #35c3cd, #1f8f97 45%, #0e646a); }
+/* the sidebar and the phone bars are the fixed points: pages pass behind them */
+::view-transition-group(app-nav), ::view-transition-group(app-tabs), ::view-transition-group(app-top), ::view-transition-group(app-bell) { animation: none; z-index: 10; }
+::view-transition-old(app-nav), ::view-transition-old(app-tabs), ::view-transition-old(app-top), ::view-transition-old(app-bell) { display: none; }
+::view-transition-new(app-nav), ::view-transition-new(app-tabs), ::view-transition-new(app-top), ::view-transition-new(app-bell) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+
+/* a small pulse says "done" at the exact spot you clicked */
+@keyframes confirm-pop {
+  0% { transform: scale(.7); }
+  55% { transform: scale(1.12); }
+  100% { transform: none; }
+}
+.animate-confirm { animation: confirm-pop 180ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes check-draw { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
+.check-draw { stroke-dasharray: 18; animation: check-draw 220ms ease-out 60ms both; }
+
+/* big screens: rows arrive one after the other. On a phone the page's own movement is enough. */
+@media (min-width: 64rem) {
+  .stagger > * { animation: fade-up .2s cubic-bezier(.22, 1, .36, 1) both; }
+  .stagger > :nth-child(2) { animation-delay: 15ms; }
+  .stagger > :nth-child(3) { animation-delay: 30ms; }
+  .stagger > :nth-child(n + 4) { animation-delay: 45ms; }
+}
+
+/* welcome screen after signing in */
+@keyframes welcome-pop { from { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } to { transform: scale(1); } }
+.welcome-pop { animation: welcome-pop .55s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes welcome-rise { from { opacity: 0; transform: translateY(14px); } }
+.welcome-rise { animation: welcome-rise .5s cubic-bezier(.22, 1, .36, 1) .12s both; }
+@keyframes welcome-fall { from { transform: translateY(-10vh) rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: translateY(105vh) rotate(620deg); opacity: 0; } }
+.welcome-confetti > i { position: absolute; top: 0; height: 12px; border-radius: 2px; animation: welcome-fall 3s cubic-bezier(.3, .2, .6, 1) both; }
+@media (prefers-reduced-motion: reduce) { .welcome-confetti { display: none; } }
+
+/* cards rise softly into place as they enter the screen. The browser ties this to the scroll itself,
+   so it never lags behind the pointer. Not on phones: every card would be a layer of its own, and
+   plain momentum scrolling is what feels right under a thumb. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 64rem) {
+  @supports (animation-timeline: view()) {
+    .scroll-soft > * {
+      animation: scroll-soft linear both !important;
+      animation-timeline: view() !important;
+      animation-range: entry 0% entry min(100%, 220px) !important;
+    }
+  }
+}
+@keyframes scroll-soft { from { opacity: .35; transform: translateY(36px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* behind the bell */
+@keyframes notif-in { from { transform: translateX(100%); } }
+@keyframes notif-drop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.notif-panel { transform-origin: calc(100% - 20px) 0; }
+.notif-panel[data-state="open"] { animation: notif-in .22s cubic-bezier(.2, .8, .2, 1) backwards; }
+.notif-panel[data-state="closed"] { animation: notif-in .16s cubic-bezier(.4, 0, 1, 1) both reverse; }
+.notif-veil[data-state="open"] { animation: fade-in .18s ease both; }
+.notif-veil[data-state="closed"] { animation: fade-in .16s ease both reverse; }
+@media (min-width: 64rem) {
+  .notif-panel[data-state="open"] { animation: notif-drop .14s cubic-bezier(.22, 1, .36, 1) both; }
+  .notif-panel[data-state="closed"] { animation: notif-drop .1s ease-in both reverse; }
 }

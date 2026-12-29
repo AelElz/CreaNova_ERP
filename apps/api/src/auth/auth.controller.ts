@@ -6,6 +6,7 @@ import type { Request, Response } from 'express';
 import { csrfConfig, csrfCookieOptions, issueCsrfToken } from '../security/csrf';
 import { IsEmail, IsString, MinLength } from 'class-validator';
 import { AuthService } from './auth.service';
+import { renewSession, sessionCookieName, sessionCookieOptions, setSessionCookie } from './session';
 import { CurrentUser, Public, type AuthUser } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { userPublicSelect } from '../common/selects';
@@ -26,15 +27,6 @@ class ChangePasswordDto {
   @IsString() @MinLength(8) next: string;
 }
 
-const cookieName = () => process.env.COOKIE_NAME ?? 'cnh_session';
-/** Session cookie: HttpOnly (JavaScript — and so any XSS — can't read it), Secure over HTTPS, SameSite. */
-const cookieOpts = () => ({
-  httpOnly: true,
-  sameSite: 'lax' as const,
-  secure: process.env.NODE_ENV === 'production',
-  path: '/',
-  maxAge: 7 * 24 * 3600 * 1000,
-});
 const csrf = csrfConfig();
 
 @Controller('auth')
@@ -57,26 +49,34 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const { token, user } = await this.auth.login(dto.identifier, dto.password);
-    res.cookie(cookieName(), token, cookieOpts());
+    const { token, user, first } = await this.auth.login(dto.identifier, dto.password);
+    setSessionCookie(res, this.jwt, token);
     // New session → new CSRF secret, so a token planted before sign-in is worthless afterwards.
-    return { user, csrfToken: issueCsrfToken(req, res, csrf, true) };
+    return { user, first, csrfToken: issueCsrfToken(req, res, csrf, true) };
   }
 
   @Public()
   @Post('logout')
   @HttpCode(200)
   logout(@Res({ passthrough: true }) res: Response) {
-    const { maxAge: _s, ...session } = cookieOpts();
     const { maxAge: _c, ...csrfCookie } = csrfCookieOptions(csrf);
-    res.clearCookie(cookieName(), session);
+    res.clearCookie(sessionCookieName(), sessionCookieOptions());
     res.clearCookie(csrf.cookieName, csrfCookie);
     return { ok: true };
   }
 
+  /** Who is signed in. The app asks this every time it opens, so this is also where the session is renewed. */
   @Get('me')
-  me(@CurrentUser() user: AuthUser) {
+  @Header('Cache-Control', 'no-store')
+  async me(@CurrentUser() user: AuthUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await renewSession(req, res, this.jwt, user);
     return this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: userPublicSelect });
+  }
+
+  @Post('seen')
+  @HttpCode(200)
+  seen(@CurrentUser() user: AuthUser) {
+    return this.auth.seen(user.id);
   }
 
   @Post('change-password')
@@ -115,7 +115,7 @@ export class AuthController {
   @Get('google')
   async google(@Res() res: Response) {
     const { binding, url } = await this.googleLogin.start();
-    res.cookie('cnh_google_flow', binding, { ...cookieOpts(), maxAge: 600000 });
+    res.cookie('cnh_google_flow', binding, { ...sessionCookieOptions(), maxAge: 600000 });
     res.set('Cache-Control', 'no-store').redirect(url);
   }
 
@@ -129,7 +129,7 @@ export class AuthController {
     if (!user) return res.redirect(home + '/login?access=pending');
     const token = await this.jwt.signAsync({ sub: user.id, role: user.role });
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    res.cookie(cookieName(), token, cookieOpts());
+    setSessionCookie(res, this.jwt, token);
     issueCsrfToken(req, res, csrf, true);
     return res.redirect(home + (user.role === 'ADMIN' ? '/admin' : '/'));
   }

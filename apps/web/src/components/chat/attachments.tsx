@@ -50,7 +50,7 @@ export function Attachments({ items, voiceDuration }: { items: Asset[]; voiceDur
               {a.status === 'PROCESSING' && !a.thumbnailKey ? (
                 <div className="flex aspect-video items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-teal-500" /></div>
               ) : (
-                <img src={images.length === 1 ? assetUrl.content(a.id) : a.thumbnailKey ? assetUrl.thumb(a.id) : assetUrl.content(a.id)} alt={a.name} loading="lazy"
+                <img src={a.thumbnailKey && !/\.gif$/i.test(a.name) ? assetUrl.thumb(a.id) : assetUrl.content(a.id)} alt={a.name} loading="lazy" decoding="async"
                   className={cn('w-full object-cover transition group-hover:opacity-90', images.length === 1 ? 'max-h-[360px] object-contain' : 'aspect-square')} />
               )}
             </button>

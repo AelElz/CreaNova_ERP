@@ -69,3 +69,34 @@ Open UDP/TCP 3478 (and the relay port range) in the firewall. For larger calls (
 ## 6. Backups
 `crontab -e` → `15 2 * * * cd /srv/creanova-hub && ./scripts/backup-db.sh >> backups/backup.log 2>&1`
 Copy `backups/` off the server (e.g. to Google Drive or Cloudflare R2) regularly.
+
+### Docker stack (home server)
+
+`scripts/backup-docker-db.sh` saves the database every night at 02:15 (or as soon as the computer is
+back on) to `~/creanova-backups/nightly`, then copies it to `/mnt/e/CreaNova/backups`. Both keep 14 days.
+Uploaded files are not included.
+
+```bash
+# Install the schedule (once)
+mkdir -p ~/.config/systemd/user
+cp infra/backup/creanova-backup.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now creanova-backup.timer
+loginctl enable-linger ayoub    # your Linux user name: runs even when nobody is signed in
+
+systemctl --user list-timers creanova-backup.timer    # next run
+journalctl --user -u creanova-backup.service -n 20    # did the last one work?
+./scripts/backup-docker-db.sh                         # back up now
+```
+
+Restore — this REPLACES everything in the hub's database with the backup:
+
+```bash
+DC="docker compose -f docker-compose.prod.yml --env-file .env.docker"
+$DC stop api
+docker exec -i creanova-hub-postgres-1 pg_restore --clean --if-exists --no-owner --single-transaction \
+  -U creanova -d creanova_hub < ~/creanova-backups/nightly/creanova_hub-<date>.dump
+$DC start api
+```
+
+Keep a private copy of `.env.docker` somewhere safe: without its `FIELD_ENCRYPTION_KEYS`, the passwords
+in a backup can't be read and everyone needs a new one.

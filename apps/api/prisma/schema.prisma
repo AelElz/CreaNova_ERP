@@ -71,12 +71,15 @@ model User {
   googleId     String?   @unique // filled once Google sign-in is enabled
   role         Role      @default(MEMBER)
   jobTitle     String? // "Video editor", "Videographer", ...
+  phone        String? // shown to admins only
+  termsAcceptedAt DateTime? // set when the account came from the sign-up form
   brand        Brand     @default(CREANOVA)
   bio          String?
   avatarKey    String? // storage key of the avatar image
   isActive     Boolean   @default(true)
   mustChangePassword Boolean @default(false) // set when an admin creates / resets the account
   lastLoginAt  DateTime?
+  lastSeenAt   DateTime? // last time the app was open, on any device
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -102,6 +105,7 @@ model User {
   tasksCreated   Task[]          @relation("TaskCreator")
   taskComments   TaskComment[]
   channelsCreated Channel[]      @relation("ChannelCreator")
+  shares         Share[]
 }
 
 model Project {
@@ -131,6 +135,7 @@ model Project {
   folders     Folder[]
   tasks       Task[]
   channel     Channel?
+  shares      Share[]
 
   key         String? // short code used in task ids, e.g. "PUM" → PUM-12
   taskCounter Int     @default(0)
@@ -161,6 +166,7 @@ model Folder {
   driveFolderId String?
 
   assets    Asset[]
+  shares    Share[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -197,6 +203,7 @@ model Asset {
   comments     Comment[]
   messageId    String?
   message      Message?    @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  shares       Share[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -204,6 +211,29 @@ model Asset {
   @@index([ownerId, folderId])
   @@index([projectId])
   @@index([createdAt])
+}
+
+/// A link that opens one file, one folder or the files delivered to one project, without an account. With an e-mail it belongs to that
+/// person; without one it is the "anyone with the link" link. Deleting the row ends the access.
+model Share {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique // sha256 of the token in the link
+  token       String // the token, encrypted (see security/field-crypto.ts), to show the link again
+  email       String? // lower case
+  folderId    String?
+  folder      Folder?  @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  assetId     String?
+  asset       Asset?   @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([folderId])
+  @@index([assetId])
+  @@index([projectId])
+  @@index([email])
 }
 
 /// A "delivery" post in the feed: "I pushed the edit for project X" — replaces
@@ -296,6 +326,7 @@ enum NotificationType {
   TASK_ASSIGNED
   TASK_STATUS
   TASK_COMMENT
+  FILE_SHARED // someone gave you access to a file or folder
 }
 
 model Notification {
@@ -495,10 +526,17 @@ model StudioRole {
   users User[]
 }
 
+/// Someone waiting for an admin: a Google sign-in (subject = Google id) or the sign-up form
+/// (subject = "signup-<uuid>", with the fields below filled in).
 model AccessRequest {
   subject String @id
   email String
   name String
   rejected Boolean @default(false)
+  passwordHash String? // sealed like User.passwordHash; never returned by the API
+  phone String?
+  roleKey String? // studio role the person asked for; the admin decides
+  photoKey String?
+  termsAcceptedAt DateTime?
   createdAt DateTime @default(now())
 }

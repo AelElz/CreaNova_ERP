@@ -27,11 +27,13 @@ export class NotificationsService {
     }
   }
 
-  list(userId: string, take = 30) {
+  /** Newest first. `cursor` = the last one already shown: answers the ones before it. */
+  list(userId: string, take = 30, { cursor, unread }: { cursor?: string; unread?: boolean } = {}) {
     return this.prisma.notification.findMany({
-      where: { recipientId: userId },
-      orderBy: { createdAt: 'desc' },
-      take: Math.min(take, 100),
+      where: { recipientId: userId, ...(unread ? { readAt: null } : {}) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: Math.min(Math.max(take, 1), 100),
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       include: { actor: { select: userMiniSelect } },
     });
   }

@@ -21,7 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
   }, []);
   const [client] = useState(
     () => new QueryClient({
-      defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: true } },
+      defaultOptions: { queries: { staleTime: 15_000, gcTime: 60 * 60_000, retry: 1, refetchOnWindowFocus: true } },
       // Safety net: a save that fails must never fail silently. Mutations with their own onError
       // keep their wording; every other one still tells people what happened.
       mutationCache: new MutationCache({

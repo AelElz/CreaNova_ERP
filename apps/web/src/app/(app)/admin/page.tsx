@@ -12,6 +12,7 @@ import { AdminOnly } from '@/components/admin-guard';
 import { ActivityList } from '@/components/activity-list';
 import { BarChart, dayLabel } from '@/components/bar-chart';
 import { DataTable } from '@/components/data-table';
+import { StorageBar } from '@/components/storage-bar';
 import { Input } from '@/components/ui/input';
 import { Avatar, Card, PageSkeleton, SectionTitle, Skeleton } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
@@ -52,13 +53,6 @@ function Dashboard() {
   return (
     <>
       <title>{`${tr('Studio overview')} · CreaNova Hub`}</title>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="mb-1 text-sm text-muted">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: o.timeZone })}</p>
-          <h1 className="headline text-3xl sm:text-4xl">{tr('Studio overview')}</h1>
-        </div>
-        <Link className="inline-flex items-center gap-2 py-2 text-sm font-semibold text-teal-700 hover:underline" href="/admin/members">{tr('Manage team')} <ArrowRight size={16} /></Link>
-      </header>
       {overview.isError && <Retry message={tr('Refresh failed. Showing the last loaded overview.')} retry={() => overview.refetch()} />}
       <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-teal-700 sm:grid-cols-4">
         {[
@@ -73,6 +67,7 @@ function Dashboard() {
           </div>
         ))}
       </dl>
+      <StorageBar className="mb-6" />
       <div className="mb-6 grid gap-4 md:grid-cols-2">
         <Queue title={tr('Review queue')} detail={tr('Oldest pending deliveries first')} href="/?review=PENDING" link={tr('All reviews')} empty={tr('All caught up. No deliveries awaiting review.')}
           rows={o.reviews.map((r) => ({ href: `/deliveries/${r.id}`, title: r.title, detail: `${r.project.name} · ${r.author.name}`, label: `v${r.version}` }))} />
@@ -152,7 +147,7 @@ function Queue({ title, detail, link, href, rows, empty }: {
         {rows.map((row) => <li key={row.href}>
           <Link href={row.href} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface sm:px-5">
             <span className="min-w-0"><span className="block truncate text-sm font-semibold">{row.title}</span><span className="block truncate text-xs text-muted">{row.detail}</span></span>
-            <span className={cn('shrink-0 rounded px-2 py-1 text-xs tabular-nums', row.late ? 'bg-orange-50 text-orange-600 dark:text-orange-300' : 'bg-surface text-ink-2')}>{row.label}</span>
+            <span className={cn('shrink-0 rounded px-2 py-1 text-xs tabular-nums', row.late ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-surface text-ink-2')}>{row.label}</span>
           </Link>
         </li>)}
       </ul> : <p className="mx-4 mb-4 rounded-lg bg-surface px-4 py-5 text-sm text-muted">{empty}</p>}

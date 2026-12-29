@@ -1,7 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ChannelType, NotificationType, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { RedisService } from '../redis/redis.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuthUser } from '../common/decorators';
 import { assetSelect, userMiniSelect } from '../common/selects';
@@ -20,7 +19,6 @@ export class ChatService implements OnModuleInit {
   private log = new Logger('Chat');
   constructor(
     private prisma: PrismaService,
-    private redis: RedisService,
     private rt: RealtimeService,
     private notifications: NotificationsService,
   ) {}
@@ -77,8 +75,8 @@ export class ChatService implements OnModuleInit {
     return ch;
   }
 
-  async onlineIds() {
-    return Object.keys(await this.redis.client.hgetall('presence'));
+  onlineIds() {
+    return this.rt.onlineIds();
   }
 
   // ── channels ───────────────────────────────────────────────────────────

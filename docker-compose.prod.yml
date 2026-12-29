@@ -24,7 +24,7 @@ x-api-env: &api-env
   COOKIE_NAME: __Host-cnh_session
   CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET}
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
-  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-90d}
   FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:?set FIELD_ENCRYPTION_KEYS}
   # TLS to PostgreSQL and Redis inside the private network; the API trusts the internal CA.
   DATABASE_URL: postgresql://${POSTGRES_USER:-creanova}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-creanova_hub}?schema=public&sslmode=require
@@ -150,7 +150,8 @@ services:
       GOOGLE_ALLOWED_DOMAINS: ${GOOGLE_ALLOWED_DOMAINS:-}
       GOOGLE_CALLBACK_URL: ${PUBLIC_ORIGIN:-https://${SERVER_NAME:-localhost}}/api/auth/google/callback
     volumes:
-      - storage:/data/storage
+      # Uploaded files: the Docker volume by default, or a folder on another drive (STORAGE_PATH).
+      - ${STORAGE_PATH:-storage}:/data/storage
       - internal-tls:/tls:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -180,6 +181,7 @@ services:
       web: { condition: service_healthy }
     environment:
       SERVER_NAME: ${SERVER_NAME:-localhost}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1}
     # TCP only — no UDP port is published.
     ports:
       - "${HTTP_PORT:-80}:80/tcp"

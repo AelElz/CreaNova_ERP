@@ -49,8 +49,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       await socket.join(`user:${user.id}`);
       const memberships = await this.prisma.channelMember.findMany({ where: { userId: user.id }, select: { channelId: true } });
       await socket.join(memberships.map((m) => `channel:${m.channelId}`));
-      const count = await this.redis.client.hincrby('presence', user.id, 1);
-      if (count === 1) this.server.emit('presence', { userId: user.id, online: true });
+      this.server.emit('presence', { userId: user.id, online: true });
+      socket.emit('presence:all', await this.rt.onlineIds());
     } catch {
       socket.emit('auth_error');
       socket.disconnect(true);
@@ -61,12 +61,13 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     const user = socket.data.user as SocketUser | undefined;
     if (!user) return;
     // leave any call this socket was in
-    for (const room of socket.data.calls ?? []) await this.leaveCall(socket, room);
-    const count = await this.redis.client.hincrby('presence', user.id, -1);
-    if (count <= 0) {
-      await this.redis.client.hdel('presence', user.id);
-      this.server.emit('presence', { userId: user.id, online: false });
+    try {
+      for (const room of socket.data.calls ?? []) await this.leaveCall(socket, room);
+    } catch (e) {
+      this.log.warn(`Leaving call: ${(e as Error).message}`); // e.g. Redis already closed during shutdown
     }
+    // Other tabs may still be open.
+    if (!(await this.rt.isOnline(user.id))) this.server.emit('presence', { userId: user.id, online: false });
   }
 
   /** Socket may still be loading its rooms right after connecting — fall back to the database. */
