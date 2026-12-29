@@ -24,7 +24,7 @@ x-api-env: &api-env
   COOKIE_NAME: __Host-cnh_session
   CSRF_SECRET: ${CSRF_SECRET:?set CSRF_SECRET}
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
-  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-90d}
   FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:?set FIELD_ENCRYPTION_KEYS}
   # TLS to PostgreSQL and Redis inside the private network; the API trusts the internal CA.
   DATABASE_URL: postgresql://${POSTGRES_USER:-creanova}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-creanova_hub}?schema=public&sslmode=require

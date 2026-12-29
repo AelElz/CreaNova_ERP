@@ -32,6 +32,19 @@ function Login() {
     api<{ google: boolean }>('/auth/providers').then((p) => setGoogle(p.google)).catch(() => undefined);
   }, []);
 
+  function enter() {
+    const next = params.get('next');
+    const destination = next && next.startsWith('/') ? new URL(next, window.location.origin) : null;
+    const resume = destination?.origin === window.location.origin && !['/', '/login'].includes(destination.pathname);
+    router.replace(resume && destination ? destination.pathname + destination.search + destination.hash : '/');
+  }
+
+  // Still signed in on this browser: go straight in instead of asking for the password again.
+  useEffect(() => {
+    api('/auth/me').then(() => { qc.removeQueries(); enter(); }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -39,10 +52,7 @@ function Login() {
     try {
       await api('/auth/login', { method: 'POST', json: { identifier, password } });
       qc.removeQueries(); // drop any cached "not signed in" answer
-      const next = params.get('next');
-      const destination = next && next.startsWith('/') ? new URL(next, window.location.origin) : null;
-      const resume = destination?.origin === window.location.origin && !['/', '/login'].includes(destination.pathname);
-      router.replace(resume && destination ? destination.pathname + destination.search + destination.hash : '/');
+      enter();
     } catch (err) {
       setError(err instanceof ApiError && err.status > 0 && err.status < 500 ? tr(err.message) : friendlyError(err));
       setLoading(false);

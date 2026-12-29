@@ -7,6 +7,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { PasswordService } from './password.service';
+import { SESSION_LIFETIME } from './session';
 
 @Global()
 @Module({
@@ -14,7 +15,7 @@ import { PasswordService } from './password.service';
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET,
-      signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '7d') as any },
+      signOptions: { expiresIn: SESSION_LIFETIME as any },
     }),
   ],
   controllers: [AuthController, SignupController, AccessController],
