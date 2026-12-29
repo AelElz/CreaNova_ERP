@@ -1,18 +1,25 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Clapperboard, Download, Inbox, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, SunMedium, Plus, Share, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { haptic, spring, type SpringHandle } from '@/lib/spring';
 import { Dialog } from './ui/dialog';
 import { tr } from '@/lib/i18n';
 
 type Tab = { href: string; label: string; icon: typeof SunMedium; badge?: number };
 
-/** Phone-only bottom navigation — the main way to move around on a phone. */
+/** The tabs from left to right: pages slide the same way the thumb moves. */
+export const TAB_ORDER = ['/', '/tasks', '/chat', '/inbox'];
+
+/** Phone-only bottom navigation — a floating glass capsule, the main way to move around on a phone. */
 export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { chatUnread?: number; inboxUnread?: number; myOpen?: number; onCreate: () => void }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/'));
+  // The drop leaves as soon as a tab is tapped; it does not wait for the page.
+  const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
+  const isActive = (href: string) =>
+    tapped?.from === pathname ? tapped.href === href : href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
   const left: Tab[] = [
     { href: '/', label: tr('Today'), icon: SunMedium },
     { href: '/tasks', label: tr('Tasks'), icon: ListChecks, badge: myOpen },
@@ -21,29 +28,62 @@ export function MobileTabBar({ chatUnread, inboxUnread, myOpen, onCreate }: { ch
     { href: '/chat', label: tr('Chat'), icon: MessagesSquare, badge: chatUnread },
     { href: '/inbox', label: tr('Inbox'), icon: Inbox, badge: inboxUnread },
   ];
+  const slot = [...left, null, ...right].findIndex((t) => !!t && isActive(t.href)); // null = the "+" in the middle
+
+  // One drop of glass moves between the five equal slots; 100 = one slot. It stretches with its speed.
+  const drop = useRef<HTMLSpanElement>(null);
+  const motion = useRef<SpringHandle | null>(null);
+  const shown = useRef(-1);
+  useLayoutEffect(() => {
+    const el = drop.current;
+    if (!el || slot < 0) { shown.current = -1; return; }
+    const place = (x: number, speed = 0) => {
+      const stretch = Math.min(Math.abs(speed) / 6000, 0.2);
+      el.style.transform = `translateX(${x}%) scale(${1 + stretch}, ${1 - stretch * 0.45})`;
+    };
+    const to = slot * 100;
+    if (shown.current < 0) place(to); // first time on a tab: simply be there
+    else {
+      const now = motion.current?.stop() ?? { value: shown.current * 100, velocity: 0 };
+      const s = spring(now.value, to, { dampingRatio: 0.84, response: 0.42, velocity: now.velocity, onUpdate: (x) => place(x, motion.current?.velocity) });
+      motion.current = s;
+    }
+    shown.current = slot;
+  }, [slot]);
+  useEffect(() => () => { motion.current?.stop(); }, []);
+
+  const onTap = (e: MouseEvent, href: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // opens another browser tab
+    if (href === pathname) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    haptic();
+    setTapped({ href, from: pathname });
+  };
   const item = (t: Tab) => {
     const active = isActive(t.href);
     return (
-      <Link key={t.href} href={t.href} aria-current={active ? 'page' : undefined}
-        className={cn('touch-press relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[.75rem] font-medium transition', active ? 'text-teal-600 dark:text-teal-300' : 'text-muted')}>
-        <span className="relative">
-          <t.icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 1.9} />
+      <Link key={t.href} href={t.href} onClick={(e) => onTap(e, t.href)} aria-current={active ? 'page' : undefined}
+        className={cn('relative flex items-center justify-center rounded-full transition-colors duration-200', active ? 'text-teal-600 dark:text-teal-300' : 'text-ink-2')}>
+        <span className="tab-icon relative" data-active={active}>
+          <t.icon className="h-[26px] w-[26px]" strokeWidth={active ? 2.3 : 1.8} />
           {!!t.badge && (
-            <span className={cn('absolute -right-2.5 -top-1.5 min-w-[17px] rounded-full px-1 text-center text-[.6875rem] font-bold leading-[17px] text-white ring-2 ring-canvas', t.href === '/tasks' ? 'bg-faint' : 'bg-teal-600')}>
+            <span className={cn('absolute -right-3 -top-2 min-w-[18px] rounded-full px-1 text-center text-[.6875rem] font-bold leading-[18px] text-white', t.href === '/tasks' ? 'bg-[#5d6169]' : 'bg-[#0f7279]')}>
               {t.badge > 99 ? '99+' : t.badge}
             </span>
           )}
         </span>
-        {t.label}
+        <span className="sr-only">{t.label}</span>
       </Link>
     );
   };
   return (
-    <nav aria-label={tr('Main')} style={{ viewTransitionName: 'app-tabs' }} className="glass-bar fixed inset-x-0 bottom-0 z-30 safe-bottom lg:hidden">
-      <div className="mx-auto flex max-w-lg items-stretch px-1">
+    <nav aria-label={tr('Main')} style={{ viewTransitionName: 'app-tabs' }} className="glass-capsule tabbar-place fixed z-30 lg:hidden">
+      <div className="relative grid h-full grid-cols-5">
+        <span ref={drop} aria-hidden className={cn('pointer-events-none absolute inset-y-0 left-0 w-1/5 p-[5px] transition-opacity duration-200', slot < 0 && 'opacity-0')}>
+          <span className="glass-drop block h-full rounded-full" />
+        </span>
         {left.map(item)}
-        <div className="flex flex-1 items-center justify-center">
-          <button onClick={onCreate} aria-label={tr('Create')} className="touch-press flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-lg shadow-teal-900/20 transition active:scale-95 dark:bg-teal-500">
+        <div className="flex items-center justify-center">
+          <button onClick={onCreate} aria-label={tr('Create')} className="glass-create flex h-[46px] w-[46px] items-center justify-center rounded-full text-white transition-transform duration-200 active:scale-90">
             <Plus className="h-6 w-6" strokeWidth={2.4} />
           </button>
         </div>
@@ -101,7 +141,7 @@ export function InstallBanner() {
   if (!show) return null;
   const close = () => { setShow(false); try { localStorage.setItem('cnh-install-dismissed', '1'); } catch {} };
   return (
-    <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-float animate-fade-up lg:hidden">
+    <div className="fixed inset-x-3 bottom-[calc(var(--tabbar-space)+4px)] z-30 flex items-center gap-3 rounded-2xl border border-line bg-card p-3 shadow-float animate-fade-up lg:hidden">
       <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
       <div className="min-w-0 flex-1">
         <p className="text-base font-semibold">{tr('Install CreaNova Hub')}</p>

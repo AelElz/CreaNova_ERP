@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Menu as MenuIcon, Search, X } from 'lucide-react';
@@ -23,7 +23,7 @@ import { ShortcutsDialog } from './shortcuts-dialog';
 import { CreateTaskDialog } from './tasks/create-task-dialog';
 import { NewMessageDialog } from './chat/new-message-dialog';
 import { ShellContext } from './shell-context';
-import { CreateSheet, InstallBanner, MobileTabBar } from './mobile-nav';
+import { CreateSheet, InstallBanner, MobileTabBar, TAB_ORDER } from './mobile-nav';
 import { tr } from '@/lib/i18n';
 import { AssistantProvider } from './assistant-conversation';
 
@@ -72,12 +72,17 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   // Which way did we go? Deeper pages arrive from the right, coming back from the left, side steps just fade.
+  // Between two phone tabs the pages slide side by side, in the order of the tabs.
   const depth = pathname.split('/').filter(Boolean).length;
   const last = useRef({ pathname, depth, enter: 'page' });
   if (last.current.pathname !== pathname) {
     const step = Math.sign(depth - last.current.depth);
-    last.current = { pathname, depth, enter: step > 0 ? 'page-forward' : step < 0 ? 'page-back' : 'page' };
+    const [from, to] = [TAB_ORDER.indexOf(last.current.pathname), TAB_ORDER.indexOf(pathname)];
+    const enter = from >= 0 && to >= 0 ? (to > from ? 'tab-next' : 'tab-prev') : step > 0 ? 'page-forward' : step < 0 ? 'page-back' : 'page';
+    last.current = { pathname, depth, enter };
   }
+  // The page that leaves was rendered before we knew the direction: globals.css reads it here.
+  useLayoutEffect(() => { document.documentElement.dataset.nav = last.current.enter; }, [pathname]);
   // Chat and the studio pages have their own list or tabs that must stay still while the inside changes.
   const area = pathname.split('/')[1];
   const pageKey = area === 'chat' || area === 'admin' ? area : pathname;
@@ -165,7 +170,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
 
           {/* Mobile top bar */}
           {!inConversation && (
-            <header className={cn('glass safe-top sticky top-0 z-20 border-b transition-[border-color,box-shadow] duration-200 lg:hidden', scrolled ? 'border-line/50 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.45)]' : 'border-transparent')}>
+            <header style={{ viewTransitionName: 'app-top' }} className={cn('glass safe-top sticky top-0 z-20 border-b transition-[border-color,box-shadow] duration-200 lg:hidden', scrolled ? 'border-line/50 shadow-[0_10px_24px_-18px_rgb(0_0_0/0.45)]' : 'border-transparent')}>
               <div className="flex h-14 items-center gap-1 px-2">
                 <button onClick={() => setMobileOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label={tr('Open menu')}><MenuIcon className="h-5 w-5" /></button>
                 <span className="flex flex-1 items-center gap-2 truncate text-lg font-semibold tracking-tight">{mobileTitle}</span>
@@ -186,7 +191,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
               fullBleed
                 ? inConversation
                   ? 'h-[100dvh] overflow-hidden lg:h-[calc(100svh-16px)]'
-                  : 'h-[calc(100dvh-56px-64px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden lg:h-[calc(100svh-16px)]'
+                  : 'h-[calc(100dvh-56px-env(safe-area-inset-top))] overflow-hidden pb-tabbar lg:pb-0 lg:h-[calc(100svh-16px)]'
                 : 'min-h-[calc(100svh-56px)] pb-tabbar lg:min-h-[calc(100svh-16px)] lg:pb-0')}>
               <ViewTransition key={pageKey} enter={last.current.enter} exit="page" default="none">
                 <div className={fullBleed ? 'h-full' : 'mx-auto max-w-[1120px] px-4 py-6 md:px-8 md:py-10'}>
