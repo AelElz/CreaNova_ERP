@@ -12,7 +12,7 @@ export function Menu({ trigger, children, align = 'end', className }: { trigger:
           // A choice that opens a dialog hands the cursor to that dialog: don't pull it back to the menu button.
           // The menu also closes without a fade: while it fades it would hold on to the cursor.
           onCloseAutoFocus={(e) => { const at = document.activeElement; if (at && at !== document.body) e.preventDefault(); }}
-          className={cn('z-50 min-w-48 origin-[var(--radix-dropdown-menu-content-transform-origin)] rounded-xl border border-line/70 bg-card/90 p-1.5 shadow-float backdrop-blur-xl backdrop-saturate-150 animate-menu-in', className)}>
+          className={cn('z-50 min-w-48 origin-[var(--radix-dropdown-menu-content-transform-origin)] rounded-xl border border-line/70 bg-card p-1.5 shadow-float lg:bg-card/90 lg:backdrop-blur-xl lg:backdrop-saturate-150 animate-menu-in', className)}>
           {children}
         </M.Content>
       </M.Portal>

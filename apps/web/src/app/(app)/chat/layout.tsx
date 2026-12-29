@@ -11,7 +11,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       <title>Chat · CreaNova Hub</title>
       {/* phones: the list stays mounted underneath an open conversation, so the back-swipe reveals it */}
       <ChatSidebar className={cn(id && 'max-md:absolute max-md:inset-0')} />
-      <div className={cn('min-w-0 flex-1', id ? 'max-md:absolute max-md:inset-0 max-md:z-10' : 'max-md:hidden')}>
+      <div key={id ? 'conversation' : 'none'} className={cn('min-w-0 flex-1', id && 'conversation-in', id ? 'max-md:absolute max-md:inset-0 max-md:z-10' : 'max-md:hidden')}>
         {id ? <SwipeBack href="/chat">{children}</SwipeBack> : children}
       </div>
     </div>

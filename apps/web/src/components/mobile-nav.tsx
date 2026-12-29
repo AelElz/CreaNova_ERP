@@ -2,32 +2,43 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Clapperboard, Download, FolderKanban, ListChecks, ListPlus, MessageSquarePlus, MessagesSquare, SunMedium, Plus, Share, UploadCloud, X } from 'lucide-react';
+import { Clapperboard, Download, FolderKanban, ListPlus, MessageSquarePlus, MessagesSquare, SunMedium, Plus, Share, UploadCloud, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haptic, spring, type SpringHandle } from '@/lib/spring';
 import { Dialog } from './ui/dialog';
 import { CountBadge } from './ui/count-badge';
+import { Avatar } from './ui/misc';
+import { useMe } from '@/lib/session';
 import { tr } from '@/lib/i18n';
 
-type Tab = { href: string; label: string; icon: typeof SunMedium; badge?: number };
+type Tab = { href: string; label: string; icon?: typeof SunMedium; badge?: number };
 
 /** The tabs from left to right: pages slide the same way the thumb moves. */
-export const TAB_ORDER = ['/', '/tasks', '/chat', '/projects'];
+export const TAB_ORDER = ['/', '/projects', '/chat', '/you'];
+
+/** Every page belongs to a tab; places without a tab of their own are found under "You". */
+export function tabOf(pathname: string) {
+  const area = pathname.split('/')[1];
+  if (!area || area === 'inbox') return '/';
+  if (area === 'projects' || area === 'deliveries') return '/projects';
+  return area === 'chat' ? '/chat' : '/you';
+}
 
 /** Phone-only bottom navigation — a floating glass capsule, the main way to move around on a phone. */
-export function MobileTabBar({ chatUnread, tucked, myOpen, onCreate }: { chatUnread?: number; tucked?: boolean; myOpen?: number; onCreate: () => void }) {
+export function MobileTabBar({ chatUnread, myOpen, onCreate }: { chatUnread?: number; myOpen?: number; onCreate: () => void }) {
   const pathname = usePathname();
+  const me = useMe();
   // The drop leaves as soon as a tab is tapped; it does not wait for the page.
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
   const isActive = (href: string) =>
-    tapped?.from === pathname ? tapped.href === href : href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(href + '/');
+    (tapped?.from === pathname ? tapped.href : tabOf(pathname)) === href;
   const left: Tab[] = [
     { href: '/', label: tr('Today'), icon: SunMedium },
-    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, badge: myOpen },
+    { href: '/projects', label: tr('Projects'), icon: FolderKanban },
   ];
   const right: Tab[] = [
     { href: '/chat', label: tr('Chat'), icon: MessagesSquare, badge: chatUnread },
-    { href: '/projects', label: tr('Projects'), icon: FolderKanban },
+    { href: '/you', label: tr('You'), badge: myOpen },
   ];
   const slot = [...left, null, ...right].findIndex((t) => !!t && isActive(t.href)); // null = the "+" in the middle
 
@@ -46,7 +57,7 @@ export function MobileTabBar({ chatUnread, tucked, myOpen, onCreate }: { chatUnr
     if (shown.current < 0) place(to); // first time on a tab: simply be there
     else {
       const now = motion.current?.stop() ?? { value: shown.current * 100, velocity: 0 };
-      const s = spring(now.value, to, { dampingRatio: 0.84, response: 0.42, velocity: now.velocity, onUpdate: (x) => place(x, motion.current?.velocity) });
+      const s = spring(now.value, to, { dampingRatio: 0.9, response: 0.26, velocity: now.velocity, onUpdate: (x) => place(x, motion.current?.velocity) });
       motion.current = s;
     }
     shown.current = slot;
@@ -62,26 +73,27 @@ export function MobileTabBar({ chatUnread, tucked, myOpen, onCreate }: { chatUnr
   const item = (t: Tab) => {
     const active = isActive(t.href);
     return (
-      <Link key={t.href} href={t.href} onClick={(e) => onTap(e, t.href)} aria-current={active ? 'page' : undefined}
-        className={cn('relative flex items-center justify-center rounded-full transition-colors duration-200', active ? 'text-teal-600 dark:text-teal-300' : 'text-ink-2')}>
+      <Link key={t.href} href={t.href} prefetch onClick={(e) => onTap(e, t.href)} aria-current={active ? 'page' : undefined}
+        className={cn('relative flex items-center justify-center rounded-full transition-colors duration-100', active ? 'text-teal-600 dark:text-teal-300' : 'text-ink-2')}>
         <span className="tab-icon relative" data-active={active}>
-          <t.icon className="h-[26px] w-[26px]" strokeWidth={active ? 2.3 : 1.8} />
-          {/* red = something new for you; the number of open tasks is not news, so it stays grey */}
-          <CountBadge count={t.badge} className={cn('absolute -right-3 -top-2', t.href === '/tasks' && 'bg-[#5d6169]')} />
+          {t.icon
+            ? <t.icon className="h-[26px] w-[26px]" strokeWidth={active ? 2.3 : 1.8} />
+            : <Avatar user={me} size={28} className={cn('block text-center leading-7 ring-[1.5px] transition-shadow', active ? 'ring-teal-600 dark:ring-teal-300' : 'ring-ink/15')} />}
+          <CountBadge count={t.badge} className="absolute -right-3 -top-2" />
         </span>
         <span className="sr-only">{t.label}</span>
       </Link>
     );
   };
   return (
-    <nav aria-label={tr('Main')} style={{ viewTransitionName: 'app-tabs' }} data-tucked={tucked} className="glass-capsule tabbar-place fixed z-30 lg:hidden">
+    <nav aria-label={tr('Main')} style={{ viewTransitionName: 'app-tabs' }} className="glass-capsule tabbar-place fixed z-30 lg:hidden">
       <div className="relative grid h-full grid-cols-5">
         <span ref={drop} aria-hidden className={cn('pointer-events-none absolute inset-y-0 left-0 w-1/5 p-[5px] transition-opacity duration-200', slot < 0 && 'opacity-0')}>
           <span className="glass-drop block h-full rounded-full" />
         </span>
         {left.map(item)}
         <div className="flex items-center justify-center">
-          <button onClick={onCreate} aria-label={tr('Create')} className="glass-create flex h-[46px] w-[46px] items-center justify-center rounded-full text-white transition-transform duration-200 active:scale-90">
+          <button onClick={onCreate} aria-label={tr('Create')} className="glass-create flex h-[46px] w-[46px] items-center justify-center rounded-full text-white transition-transform duration-100 active:scale-90">
             <Plus className="h-6 w-6" strokeWidth={2.4} />
           </button>
         </div>
@@ -107,7 +119,7 @@ export function CreateSheet({ open, onOpenChange, actions }: {
       <ul className="-mx-1 space-y-1">
         {items.map((it) => (
           <li key={it.label}>
-            <button onClick={() => { onOpenChange(false); setTimeout(it.run, 120); }}
+            <button onClick={() => { onOpenChange(false); setTimeout(it.run, 30); }}
               className="touch-press flex w-full items-center gap-4 rounded-xl px-2 py-3 text-left hover:bg-hover">
               <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', it.accent ? 'bg-teal-600 text-white dark:bg-teal-500' : 'bg-teal-500/10 text-teal-600')}><it.icon className="h-5 w-5" /></span>
               <span><span className="block text-base font-semibold">{it.label}</span><span className="block text-sm text-muted">{it.hint}</span></span>

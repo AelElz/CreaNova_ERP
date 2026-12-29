@@ -47,7 +47,7 @@ export default function ProjectsPage() {
         <div className="stagger scroll-soft grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {projects.data.map((p) => (
             <Card key={p.id} className="group overflow-hidden transition-[transform,box-shadow] duration-150 hover:shadow-float active:scale-[0.99]">
-              <Link href={`/projects/${p.slug}`} onPointerEnter={() => qc.prefetchQuery({ queryKey: ['projects', 'one', p.slug], queryFn: () => api<Project>(`/projects/${p.slug}`), staleTime: 30_000 })} className="block">
+              <Link href={`/projects/${p.slug}`} prefetch onPointerEnter={() => qc.prefetchQuery({ queryKey: ['projects', 'one', p.slug], queryFn: () => api<Project>(`/projects/${p.slug}`), staleTime: 30_000 })} className="block">
                 <div className="relative aspect-[16/9] overflow-hidden bg-teal-50">
                   {p.coverAssetId ? (
                     <img src={assetUrl.thumb(p.coverAssetId)} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
@@ -55,7 +55,7 @@ export default function ProjectsPage() {
                     <div className="brand-gradient flex h-full w-full items-center justify-center"><img src="/logo-white.svg" alt="" className="h-12 w-12 opacity-80" /></div>
                   )}
                   {p.status !== 'ACTIVE' && <div className="absolute left-3 top-3 flex gap-1.5">
-                    <Badge tone={statusTone[p.status]} className="bg-card/90 backdrop-blur">{statusLabel[p.status]}</Badge>
+                    <Badge tone={statusTone[p.status]} className="bg-card">{statusLabel[p.status]}</Badge>
                   </div>}
                 </div>
                 <div className="p-5">

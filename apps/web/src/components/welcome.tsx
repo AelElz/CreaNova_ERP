@@ -23,12 +23,12 @@ export function Welcome() {
   useEffect(() => { try { sessionStorage.removeItem(KEY); } catch {} }, []);
   useEffect(() => {
     if (kind !== 'back') return;
-    const t = setTimeout(leave, 1500);
+    const t = setTimeout(leave, 800);
     return () => clearTimeout(t);
   }, [kind, leave]);
   useEffect(() => {
     if (!leaving) return;
-    const t = setTimeout(() => setKind(null), 380);
+    const t = setTimeout(() => setKind(null), 220);
     return () => clearTimeout(t);
   }, [leaving]);
 
@@ -38,7 +38,7 @@ export function Welcome() {
     <D.Root open onOpenChange={leave}>
       <D.Portal>
         <D.Content onClick={first ? undefined : leave}
-          className={cn('brand-gradient fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-hidden px-6 text-center text-white transition-[opacity,scale] duration-[380ms] ease-out focus:outline-none', leaving && 'pointer-events-none scale-105 opacity-0')}>
+          className={cn('brand-gradient fixed inset-0 z-[80] flex flex-col items-center justify-center overflow-hidden px-6 text-center text-white transition-[opacity,scale] duration-[220ms] ease-out focus:outline-none', leaving && 'pointer-events-none scale-105 opacity-0')}>
           {first && <Confetti />}
           <span className="welcome-pop relative grid h-24 w-24 place-items-center rounded-[28px] bg-white/15 shadow-float ring-1 ring-white/30">
             <img src="/logo-white.svg" alt="" className="h-14 w-14" />

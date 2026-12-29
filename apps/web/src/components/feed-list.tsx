@@ -2,8 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Clapperboard } from 'lucide-react';
-import { api } from '@/lib/api';
-import type { Submission } from '@/lib/types';
+import { feedQuery } from '@/lib/deliveries';
 import { SubmissionCard } from './submission-card';
 import { Empty, ErrorState, FeedSkeleton, Spinner } from './ui/misc';
 import { tr } from '@/lib/i18n';
@@ -12,10 +11,7 @@ import { tr } from '@/lib/i18n';
 export function FeedList({ params, emptyAction }: { params: Record<string, string | undefined>; emptyAction?: React.ReactNode }) {
   const qs = Object.entries(params).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v!)}`).join('&');
   const q = useInfiniteQuery({
-    queryKey: ['feed', qs],
-    queryFn: ({ pageParam }) => api<{ items: Submission[]; nextCursor: string | null }>(`/submissions?take=10${qs ? `&${qs}` : ''}${pageParam ? `&cursor=${pageParam}` : ''}`),
-    initialPageParam: '' as string,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    ...feedQuery(qs),
     refetchInterval: 120_000, // safety net — live updates arrive over Server-Sent Events
   });
   const sentinel = useRef<HTMLDivElement>(null);

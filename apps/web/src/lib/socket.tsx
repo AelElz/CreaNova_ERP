@@ -56,6 +56,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       qc.invalidateQueries({ queryKey: ['chat', 'unread'] });
     };
     s.on('message:new', refreshLists);
+    // A conversation kept in memory is out of date now: it loads again when it is opened.
+    const outdated = ({ channelId }: { channelId: string }) => void qc.invalidateQueries({ queryKey: ['chat', 'messages', channelId], refetchType: 'none' });
+    s.on('message:new', outdated);
+    s.on('message:updated', outdated);
     s.on('channels:changed', refreshLists);
     s.on('read', refreshLists);
     return () => {

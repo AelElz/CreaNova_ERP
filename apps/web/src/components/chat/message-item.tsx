@@ -162,7 +162,7 @@ export function MessageItem({
             const A = a as { icon: typeof Pin; label: string; run: () => void; danger?: boolean };
             return (
               <li key={A.label} className="border-b border-line/60 last:border-0">
-                <button onClick={() => { setSheet(false); setTimeout(A.run, 150); }} className={cn('touch-press flex w-full items-center gap-3 px-4 py-3.5 text-left text-base', A.danger ? 'text-red-500' : 'text-ink')}>
+                <button onClick={() => { setSheet(false); setTimeout(A.run, 30); }} className={cn('touch-press flex w-full items-center gap-3 px-4 py-3.5 text-left text-base', A.danger ? 'text-red-500' : 'text-ink')}>
                   <A.icon className="h-5 w-5 opacity-70" />{A.label}
                 </button>
               </li>

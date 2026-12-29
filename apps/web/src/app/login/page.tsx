@@ -1,4 +1,5 @@
 'use client';
+import { clearSaved } from '@/lib/saved-cache';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -42,7 +43,7 @@ function Login() {
 
   // Still signed in on this browser: go straight in instead of asking for the password again.
   useEffect(() => {
-    api('/auth/me').then(() => { qc.removeQueries(); enter(); }).catch(() => undefined);
+    api('/auth/me').then(() => { qc.removeQueries(); enter(); }).catch(clearSaved);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -53,6 +54,7 @@ function Login() {
     try {
       const { first } = await api<{ first: boolean }>('/auth/login', { method: 'POST', json: { identifier, password } });
       welcomeNext(first);
+      clearSaved();
       qc.removeQueries(); // drop any cached "not signed in" answer
       enter();
     } catch (err) {

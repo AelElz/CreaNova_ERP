@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { CloudUpload, Download, ExternalLink, FileText, Film, Image as ImageIcon, Loader2, Music, Play, Share2, X } from 'lucide-react';
 import * as D from '@radix-ui/react-dialog';
 import { assetUrl } from '@/lib/api';
@@ -21,8 +21,8 @@ export function AssetThumb({ asset, className, onClick, showMeta = true }: { ass
   return (
     <button type="button" onClick={onClick} className={cn('group relative block w-full overflow-hidden rounded-2xl bg-surface text-left', className)}>
       {asset.thumbnailKey && !broken ? (
-        <img src={assetUrl.thumb(asset.id)} alt={asset.name} loading="lazy" onError={() => setBroken(true)}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+        <img src={assetUrl.thumb(asset.id)} alt={asset.name} loading="lazy" decoding="async" onError={() => setBroken(true)}
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-3 text-teal-600">
           {asset.status === 'PROCESSING' ? <Loader2 className="h-7 w-7 animate-spin" /> : <Icon className="h-8 w-8" />}
@@ -31,7 +31,7 @@ export function AssetThumb({ asset, className, onClick, showMeta = true }: { ass
       )}
       {asset.kind === 'VIDEO' && asset.thumbnailKey && (
         <span className="absolute inset-0 flex items-center justify-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-md transition group-hover:scale-110">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50 text-white transition group-hover:scale-110">
             <Play className="ml-0.5 h-5 w-5 fill-white" />
           </span>
         </span>
@@ -46,6 +46,19 @@ export function AssetThumb({ asset, className, onClick, showMeta = true }: { ass
   );
 }
 
+/** The small version is there at once; the full picture takes its place when it has arrived. */
+function Photo({ small, full, alt }: { small?: string; full: string; alt: string }) {
+  const [ready, setReady] = useState(!small);
+  useEffect(() => {
+    if (ready) return;
+    const img = new Image();
+    img.onload = () => setReady(true);
+    img.src = full;
+    return () => { img.onload = null; };
+  }, [full, ready]);
+  return <img src={ready ? full : small} alt={alt} className={cn('rounded-xl object-contain', ready ? 'max-h-full max-w-full' : 'h-full w-full')} />;
+}
+
 /** Full-screen viewer: plays videos and shows photos. Other files (PDFs too: the security headers forbid framing them) offer a download. */
 export function AssetViewer({ asset, onClose, canShare = false }: { asset: Asset | null; onClose: () => void; canShare?: boolean }) {
   const assetUrl = useContext(AssetUrls);
@@ -55,7 +68,7 @@ export function AssetViewer({ asset, onClose, canShare = false }: { asset: Asset
     <>
     <D.Root open={!!asset} onOpenChange={(v) => !v && onClose()}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm" />
+        <D.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/90" />
         <D.Content className="fixed inset-0 z-50 flex flex-col focus:outline-none">
           {asset && (
             <>
@@ -83,7 +96,7 @@ export function AssetViewer({ asset, onClose, canShare = false }: { asset: Asset
                   <video src={assetUrl.content(asset.id)} controls autoPlay playsInline className="max-h-full max-w-full rounded-xl bg-black"
                     poster={asset.thumbnailKey ? assetUrl.thumb(asset.id) : undefined} />
                 ) : asset.kind === 'IMAGE' ? (
-                  <img src={assetUrl.content(asset.id)} alt={asset.name} className="max-h-full max-w-full rounded-xl object-contain" />
+                  <Photo key={asset.id} small={asset.thumbnailKey ? assetUrl.thumb(asset.id) : undefined} full={assetUrl.content(asset.id)} alt={asset.name} />
                 ) : asset.kind === 'AUDIO' ? (
                   <audio src={assetUrl.content(asset.id)} controls autoPlay className="w-full max-w-lg" />
                 ) : (

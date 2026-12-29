@@ -37,7 +37,7 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="hidden h-full min-h-0 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,1fr)]">
+    <div className="hidden h-full min-h-0 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,1fr)]"><title>{`${t('Studio assistant')} · CreaNova Hub`}</title>
       <section className="min-w-0 overflow-y-auto p-6 xl:p-9" aria-label={t('Feed')}>
         <Link href="/" className="inline-flex items-center gap-1.5 rounded text-sm text-muted hover:text-ink"><ArrowUpLeft size={16} />{t('Back to feed')}</Link>
         <h2 className="my-6 flex items-center gap-2 text-xl font-semibold"><Newspaper size={20} className="text-teal-600" />{t('Feed')}</h2>

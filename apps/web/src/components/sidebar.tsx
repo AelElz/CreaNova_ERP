@@ -2,22 +2,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen, CalendarDays, ChevronDown, ChevronsUpDown, CircleUserRound, Clapperboard, FolderKanban, HardDrive, LayoutDashboard, ListChecks, ListPlus,
   LogOut, MessageSquarePlus, MessagesSquare, Moon, Plus, Search, Settings, Sun, SunMedium, Users,
 } from 'lucide-react';
-import { api } from '@/lib/api';
 import type { User } from '@/lib/types';
-import { clearRecent } from '@/lib/recent';
+import { useLogout } from '@/lib/logout';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { Avatar } from './ui/misc';
+import { CountBadge } from './ui/count-badge';
 import { Disclosure } from './ui/disclosure';
 import { Menu, MenuItem, MenuSeparator } from './ui/menu';
 
-type Item = { href: string; label: string; icon: typeof Search; count?: number; quiet?: boolean; also?: string };
+type Item = { href: string; label: string; icon: typeof Search; count?: number; also?: string };
 
 /**
  * The places of every working day, always in the same spot. Everything used less often waits
@@ -31,12 +30,12 @@ export function Sidebar({ user, counts, onSearch, create }: {
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const qc = useQueryClient();
+  const logout = useLogout();
   const { setPref } = useTheme();
   const isActive = (i: Item) => (i.href === '/' ? pathname === '/' : [i.href, i.also].some((h) => h && (pathname === h || pathname.startsWith(`${h}/`))));
   const main: Item[] = [
     { href: '/', label: tr('Today'), icon: SunMedium },
-    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, count: counts.tasks, quiet: true },
+    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, count: counts.tasks },
     { href: '/projects', label: tr('Projects'), icon: FolderKanban, also: '/deliveries' },
     { href: '/chat', label: tr('Chat'), icon: MessagesSquare, count: counts.chat },
   ];
@@ -50,13 +49,6 @@ export function Sidebar({ user, counts, onSearch, create }: {
   const [open, setOpen] = useState(inMore);
   useEffect(() => { if (inMore) setOpen(true); else { try { setOpen(localStorage.getItem('cnh-nav-more') === '1'); } catch {} } }, [inMore]);
   const toggleMore = () => { setOpen(!open); try { localStorage.setItem('cnh-nav-more', open ? '0' : '1'); } catch {} };
-
-  async function logout() {
-    await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
-    qc.clear();
-    clearRecent();
-    router.replace('/login');
-  }
 
   return (
     <aside className="flex h-full w-[240px] flex-col overflow-y-auto bg-frame px-3 pb-3 pt-4 text-sm">
@@ -122,19 +114,15 @@ function NavList({ items, isActive, label }: { items: Item[]; isActive: (i: Item
   }, [active, items.length]);
   return (
     <nav ref={nav} aria-label={label} className="relative space-y-0.5">
-      {y !== null && <span aria-hidden className="absolute inset-x-0 top-0 rounded-lg bg-teal-500/12 transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]" style={{ height: h, transform: `translateY(${y}px)` }} />}
+      {y !== null && <span aria-hidden className="absolute inset-x-0 top-0 rounded-lg bg-teal-500/12 transition-transform duration-200 ease-[cubic-bezier(.22,1,.36,1)]" style={{ height: h, transform: `translateY(${y}px)` }} />}
       {items.map((i) => {
         const on = i.href === active;
         return (
-          <Link key={i.href} href={i.href} aria-current={on ? 'page' : undefined}
+          <Link key={i.href} href={i.href} prefetch aria-current={on ? 'page' : undefined}
             className={cn('relative flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-base font-medium transition-colors max-lg:h-12', on ? 'text-teal-700 dark:text-teal-300' : 'text-ink-2 hover:bg-hover hover:text-ink')}>
             <i.icon className={cn('h-[18px] w-[18px]', on ? '' : 'text-muted')} />
             <span className="flex-1 truncate">{i.label}</span>
-            {!!i.count && (
-              <span className={cn('min-w-5 rounded-full px-1.5 text-center text-xs font-semibold leading-5 tabular-nums', i.quiet ? 'text-muted' : 'bg-alert text-white')}>
-                {i.count > 99 ? '99+' : i.count}
-              </span>
-            )}
+            <CountBadge count={i.count} />
           </Link>
         );
       })}

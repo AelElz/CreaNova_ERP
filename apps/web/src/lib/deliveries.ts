@@ -10,6 +10,14 @@ import { taskId } from '@/components/tasks/task-meta';
 
 type Page = { items: Submission[]; nextCursor: string | null };
 
+/** The studio feed, page by page. */
+export const feedQuery = (qs: string) => ({
+  queryKey: ['feed', qs],
+  queryFn: ({ pageParam }: { pageParam: string }) => api<Page>(`/submissions?take=10${qs ? `&${qs}` : ''}${pageParam ? `&cursor=${pageParam}` : ''}`),
+  initialPageParam: '',
+  getNextPageParam: (last: Page) => last.nextCursor ?? undefined,
+});
+
 /** Changes one delivery everywhere it is cached, at once. Returns a function that puts it all back. */
 async function patchDelivery(qc: QueryClient, id: string, change: (s: Submission) => Submission) {
   await Promise.all([qc.cancelQueries({ queryKey: ['feed'] }), qc.cancelQueries({ queryKey: ['delivery', id], exact: true })]);

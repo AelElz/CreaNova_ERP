@@ -7,6 +7,16 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   // A short reference people can pass to the studio admin, matching the server log when there is one.
   const [ref] = useState(() => digest?.slice(0, 8) ?? Math.random().toString(36).slice(2, 8).toUpperCase());
   const [copied, setCopied] = useState(false);
+  // The hub was updated while this page was open, so its old files are gone: load the new version, once.
+  const outdated = error instanceof Error && (error.name === 'ChunkLoadError' || /Loading (CSS )?chunk/i.test(error.message));
+  useEffect(() => {
+    if (!outdated) return;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem('cnh-reloaded')) < 60_000) return;
+      sessionStorage.setItem('cnh-reloaded', String(Date.now()));
+    } catch { return; }
+    window.location.reload();
+  }, [outdated]);
   useEffect(() => {
     console.error(`[ref ${ref}]`, error);
   }, [error, ref]);

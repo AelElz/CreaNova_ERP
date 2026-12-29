@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, friendlyError } from '@/lib/api';
+import { channelQuery, messagesQuery, type MessagePage } from '@/lib/conversation';
 import type { ChannelDetail, ChatMessage, User } from '@/lib/types';
 import { useMe } from '@/lib/session';
 import { onlineNow, useSocketCtx, useSocketEvent } from '@/lib/socket';
@@ -24,7 +25,7 @@ import { CallStage, useCall } from '@/components/chat/call';
 import { AssetThumb, AssetViewer } from '@/components/asset-tile';
 import { plural, tr } from '@/lib/i18n';
 
-type Page = { items: ChatMessage[]; hasMore: boolean };
+type Page = MessagePage;
 type Panel = null | { kind: 'details' } | { kind: 'thread'; id: string } | { kind: 'members' } | { kind: 'pins' } | { kind: 'files' };
 
 export default function ConversationPage() {
@@ -61,13 +62,8 @@ function Conversation() {
   const prevHeight = useRef(0);
   const call = useCall(id);
 
-  const detail = useQuery({ queryKey: ['chat', 'channel', id], queryFn: () => api<ChannelDetail>(`/chat/channels/${id}`) });
-  const msgs = useInfiniteQuery({
-    queryKey: ['chat', 'messages', id],
-    queryFn: ({ pageParam }) => api<Page>(`/chat/channels/${id}/messages${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ''}`),
-    initialPageParam: '' as string,
-    getNextPageParam: (last) => (last.hasMore ? last.items[0]?.createdAt : undefined),
-  });
+  const detail = useQuery(channelQuery(id));
+  const msgs = useInfiniteQuery(messagesQuery(id));
   const ch = detail.data;
   // pages come newest-first; render oldest → newest
   const list = useMemo(() => (msgs.data?.pages ?? []).slice().reverse().flatMap((p) => p.items), [msgs.data]);
@@ -111,7 +107,10 @@ function Conversation() {
   });
   useSocketEvent<{ channelId: string }>('channel:updated', (d) => d.channelId === id && qc.invalidateQueries({ queryKey: ['chat', 'channel', id] }));
   useEffect(() => {
-    const t = setInterval(() => setTyping((prev) => Object.fromEntries(Object.entries(prev).filter(([, v]) => Date.now() - v.at < 4000))), 1000);
+    const t = setInterval(() => setTyping((prev) => {
+      const now = Object.entries(prev).filter(([, v]) => Date.now() - v.at < 4000);
+      return now.length === Object.keys(prev).length ? prev : Object.fromEntries(now); // nobody stopped typing: no redraw
+    }), 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -226,7 +225,7 @@ function Conversation() {
             return (
               <Fragment key={m.id}>
                 {newDay && <div className="my-3 flex items-center gap-3 px-5"><span className="h-px flex-1 bg-line" /><span className="rounded-full border border-line px-2.5 py-0.5 text-[.75rem] font-medium text-muted">{dayLabel(new Date(m.createdAt))}</span><span className="h-px flex-1 bg-line" /></div>}
-                {showNew && <div className="my-2 flex items-center gap-2 px-5"><span className="h-px flex-1 bg-orange-500/60" /><span className="text-[.75rem] font-semibold text-orange-500">{tr('New')}</span></div>}
+                {showNew && <div className="my-2 flex items-center gap-2 px-5"><span className="h-px flex-1 bg-alert/60" /><span className="text-[.75rem] font-semibold text-alert">{tr('New')}</span></div>}
                 <MessageItem m={m} compact={compact} editing={editing === m.id} onEdit={(x) => setEditing(x?.id ?? null)} onReply={(x) => setPanel({ kind: 'thread', id: x.id })} />
               </Fragment>
             );
@@ -331,7 +330,7 @@ function useSentBubbleMotion(container: React.RefObject<HTMLDivElement | null>, 
       bubble.animate([
         { opacity: .28, transform: 'translate(4px, 30px) scale(.93)', transformOrigin: 'right bottom' },
         { opacity: 1, transform: 'none', transformOrigin: 'right bottom' },
-      ], { duration: 310, easing: 'cubic-bezier(.2,.88,.27,1)' });
+      ], { duration: 200, easing: 'cubic-bezier(.2,.88,.27,1)' });
     }
   }, [container, conversation, messages, viewer]);
 }

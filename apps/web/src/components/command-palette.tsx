@@ -106,7 +106,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const go = (r?: Row) => {
     if (!r) return;
     onOpenChange(false);
-    if (r.run) setTimeout(r.run, 50);
+    if (r.run) setTimeout(r.run, 20);
     else if (r.href) router.push(r.href);
   };
 
@@ -114,7 +114,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px]" />
+        <D.Overlay className="fixed inset-0 z-50 bg-black/35 lg:backdrop-blur-[2px]" />
         <D.Content className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-32px)] max-w-xl -translate-x-1/2 overflow-hidden rounded-3xl border border-line/70 bg-card shadow-float animate-fade-up focus:outline-none">
           <D.Title className="sr-only">{tr('Search')}</D.Title>
           <D.Description className="sr-only">{tr('Search projects, deliveries, people and files')}</D.Description>

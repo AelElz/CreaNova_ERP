@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { formatPhone } from '@/lib/phone';
 import { Button } from './ui/button';
+import { CountBadge } from './ui/count-badge';
 
 type Request = { subject: string; name: string; email: string; phone: string | null; roleKey: string | null; photoKey: string | null };
 type Choice = { key: string; label: string };
@@ -23,7 +24,7 @@ export function SignupApprovals({ expanded = false }: { expanded?: boolean }) {
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-hover">
       <UserPlus className="h-5 w-5 text-teal-600" />
       <span className="flex-1 font-semibold">{t('Signup approvals')}</span>
-      {queue.data && <span className="rounded-full bg-teal-500/10 px-2 py-0.5 text-sm font-semibold">{queue.data.requests.length}</span>}
+      <CountBadge count={queue.data?.requests.length} />
       <ChevronDown aria-hidden className={'h-4 w-4 transition-transform ' + (open ? 'rotate-180' : '')} />
     </button>
     {result && <p role="status" className="px-4 pb-3 text-sm">{result.label} {result.username && <Link className="underline" href={'/u/'+result.username}>{t('View profile')}</Link>}</p>}

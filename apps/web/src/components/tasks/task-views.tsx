@@ -1,5 +1,6 @@
 'use client';
 import { useDeferredValue, useState, ViewTransition } from 'react';
+import { smallScreen } from '@/lib/phone-bars';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ChevronDown, CircleCheck, CircleSlash, MessageCircle, MoreHorizontal, Plus, UserCircle2, UserRoundCheck } from 'lucide-react';
@@ -143,7 +144,7 @@ export function TaskRow({ t, showProject, hideStatus }: { t: Task; showProject?:
     <div className="relative flex min-h-[60px] items-center gap-3 border-b border-line/60 px-3 py-2 transition-colors last:border-b-0 hover:bg-hover/60 md:px-4">
       {!hideStatus && <StatusIcon key={t.status} status={t.status} className="animate-confirm h-[18px] w-[18px]" />}
       <span className="min-w-0 flex-1">
-        <Link href={`/tasks/${t.id}`} className={cn('line-clamp-2 text-base font-medium leading-snug after:absolute after:inset-0 sm:line-clamp-1', closed && 'text-muted line-through decoration-faint')}>{t.title}</Link>
+        <Link href={`/tasks/${t.id}`} prefetch className={cn('line-clamp-2 text-base font-medium leading-snug after:absolute after:inset-0 sm:line-clamp-1', closed && 'text-muted line-through decoration-faint')}>{t.title}</Link>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted sm:flex-nowrap">
           {showProject && <span className="max-w-full truncate">{t.project.name}</span>}
           <Due t={t} />
@@ -164,7 +165,8 @@ export function TaskRow({ t, showProject, hideStatus }: { t: Task; showProject?:
 
 /** Lets rows glide to their new place when something changes. Very long lists just update. */
 function Glide({ id, on, children }: { id: string; on: boolean; children: React.ReactNode }) {
-  return on ? <ViewTransition name={`task-${id}`} default="row">{children}</ViewTransition> : <>{children}</>;
+  const [small] = useState(smallScreen);
+  return on && !small ? <ViewTransition name={`task-${id}`} default="row">{children}</ViewTransition> : <>{children}</>;
 }
 
 /** Tasks grouped by where they stand. */

@@ -20,6 +20,11 @@ const nextConfig: NextConfig = {
   // Monorepo: trace dependencies from the repository root so the standalone bundle is complete.
   outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
   poweredByHeader: false,
+  // Pages hold no data of their own (the API does that, with its own cache), so the browser may keep them:
+  // a tap on a tab opens it at once instead of waiting for the server.
+  experimental: { staleTimes: { dynamic: 3600, static: 3600 } },
+  // What the browser saved from another version of the app is ignored (see lib/saved-cache.ts).
+  env: { BUILD_STAMP: String(Date.now()) },
   async headers() {
     return [
       {

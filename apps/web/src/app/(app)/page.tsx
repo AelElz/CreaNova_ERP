@@ -19,6 +19,7 @@ import { useShell } from '@/components/shell-context';
 import { SignupApprovals } from '@/components/signup-approvals';
 import { TaskRow } from '@/components/tasks/task-views';
 import { Button } from '@/components/ui/button';
+import { CountBadge } from '@/components/ui/count-badge';
 import { Select } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { ErrorState, PageHeader, Skeleton } from '@/components/ui/misc';
@@ -123,7 +124,7 @@ function Section({ title, count, more, children }: { title: string; count: numbe
   return (
     <section>
       <div className="mb-2 flex items-baseline gap-2 px-1">
-        <h2 className="headline text-base">{title}</h2><span className="flex-1 text-sm tabular-nums text-muted">{count}</span>{more}
+        <h2 className="headline text-base">{title}</h2><CountBadge count={count} /><span className="flex-1" />{more}
       </div>
       <div className="stagger overflow-hidden rounded-2xl border border-line bg-card">{children}</div>
     </section>
@@ -141,7 +142,7 @@ function DeliveryRow({ s, action, detail }: { s: Submission; action: string; det
         </span>
       </DeliveryMedia>
       <span className="min-w-0 flex-1">
-        <Link href={`/deliveries/${s.id}`} className="block truncate text-base font-medium after:absolute after:inset-0">{s.title}{s.version > 1 && <span className="ml-1.5 text-sm font-normal text-muted">v{s.version}</span>}</Link>
+        <Link href={`/deliveries/${s.id}`} prefetch className="block truncate text-base font-medium after:absolute after:inset-0">{s.title}{s.version > 1 && <span className="ml-1.5 text-sm font-normal text-muted">v{s.version}</span>}</Link>
         <span className="mt-0.5 block truncate text-xs text-muted">{detail}</span>
       </span>
       {/* the whole row is the link: this only shows where it leads */}
@@ -164,7 +165,7 @@ function PickUp() {
         {items.map((r) => {
           const Icon = recentIcon[r.kind];
           return (
-            <Link key={r.href} href={r.href} className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 transition-[background-color,transform] duration-100 hover:bg-hover active:scale-[0.98]">
+            <Link key={r.href} href={r.href} prefetch className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 transition-[background-color,transform] duration-100 hover:bg-hover active:scale-[0.98]">
               <Icon className="h-[18px] w-[18px] shrink-0 text-teal-600" />
               <span className="min-w-0"><span className="block truncate text-sm font-medium">{r.label}</span>{r.hint && <span className="block truncate text-xs text-muted">{r.hint}</span>}</span>
             </Link>

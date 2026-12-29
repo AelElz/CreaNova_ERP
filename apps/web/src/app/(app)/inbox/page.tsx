@@ -21,7 +21,7 @@ export default function InboxPage() {
     <div className="mx-auto max-w-[760px]">
       <PageHeader title={tr('Notifications')} actions={count > 0 && <Button variant="ghost" onClick={() => read.mutate(undefined)}><CheckCheck className="h-4 w-4" />{tr('Mark all read')}</Button>} />
       {me.role === 'ADMIN' && <SignupApprovals />}
-      <Segmented<Tab> label={tr('Notifications')} value={tab} onChange={setTab} className="mb-4" items={[{ value: 'all', label: tr('All') }, { value: 'unread', label: tr('Unread'), count }]} />
+      <Segmented<Tab> label={tr('Notifications')} value={tab} onChange={setTab} className="mb-4" items={[{ value: 'all', label: tr('All') }, { value: 'unread', label: tr('Unread'), count, news: true }]} />
       <NotificationList unread={tab === 'unread'} />
     </div>
   );

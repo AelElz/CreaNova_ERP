@@ -22,7 +22,7 @@ function Tabs({ children }: { children: ReactNode }) {
       <Segmented label={tr('Manage studio')} value={value} className="mb-6" items={[
         { value: '/admin', label: tr('Overview'), href: '/admin' },
         { value: '/admin/members', label: tr('People'), href: '/admin/members' },
-        { value: '/admin/access', label: tr('Sign-ups and roles'), href: '/admin/access', count: waiting.data?.count },
+        { value: '/admin/access', label: tr('Sign-ups and roles'), href: '/admin/access', count: waiting.data?.count, news: true },
         { value: '/admin/activity', label: tr('Activity'), href: '/admin/activity' },
       ]} />
       {children}

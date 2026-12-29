@@ -88,7 +88,7 @@ export function SubmissionCard({ s }: { s: Submission }) {
           {/* on a phone the status gets its own line, so the author and project stay readable */}
           <Badge key={s.reviewStatus} tone={R.tone} className={cn('mb-2 sm:hidden', !pending && 'animate-confirm')}><R.icon className="h-3 w-3" />{R.label}</Badge>
           <h3 className="headline text-lg">
-            <Link href={`/deliveries/${s.id}`} onPointerEnter={() => prefetchDelivery(qc, s.id)} className="hover:text-teal-600">{s.title}</Link>{s.version > 1 && <span className="ml-1.5 text-sm font-normal text-muted">v{s.version}</span>}
+            <Link href={`/deliveries/${s.id}`} prefetch onPointerEnter={() => prefetchDelivery(qc, s.id)} className="hover:text-teal-600">{s.title}</Link>{s.version > 1 && <span className="ml-1.5 text-sm font-normal text-muted">v{s.version}</span>}
           </h3>
           {s.note && <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-ink-2">{s.note}</p>}
           {s.reviewNote && !pending && (

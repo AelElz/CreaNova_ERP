@@ -58,9 +58,9 @@ export function SwipeBack({ href, children }: { href: string; children: ReactNod
     const v = s.tracker.velocity();
     if (x.current + project(v) > w * 0.5) {
       haptic();
-      anim.current = spring(x.current, w, { dampingRatio: 1, response: 0.28, velocity: v, onUpdate: paint, onComplete: () => router.push(href) });
+      anim.current = spring(x.current, w, { dampingRatio: 1, response: 0.2, velocity: v, onUpdate: paint, onComplete: () => router.push(href) });
     } else {
-      anim.current = spring(x.current, 0, { dampingRatio: 0.85, response: 0.3, velocity: v, onUpdate: paint });
+      anim.current = spring(x.current, 0, { dampingRatio: 0.88, response: 0.24, velocity: v, onUpdate: paint });
     }
   };
 
