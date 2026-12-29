@@ -1,0 +1,7 @@
+[Unit]
+Description=CreaNova Hub database backup
+
+[Service]
+Type=oneshot
+ExecStart=%h/CreaNova_ERP/scripts/backup-docker-db.sh
+TimeoutStartSec=30min
