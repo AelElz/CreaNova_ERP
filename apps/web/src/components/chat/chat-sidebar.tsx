@@ -10,7 +10,7 @@ import { locale } from '@/lib/i18n';
 import { api, friendlyError } from '@/lib/api';
 import type { ChannelList, ChannelSummary } from '@/lib/types';
 import { useMe } from '@/lib/session';
-import { useSocketCtx } from '@/lib/socket';
+import { onlineNow, useSocketCtx } from '@/lib/socket';
 import { cn } from '@/lib/utils';
 import { Avatar, Skeleton, ErrorState } from '../ui/misc';
 import { useShell } from '../shell-context';
@@ -28,7 +28,7 @@ export function ChatSidebar({ className }: { className?: string }) {
   const { id } = useParams<{ id?: string }>();
   const me = useMe();
   const { newMessage } = useShell();
-  const { online } = useSocketCtx();
+  const { online, onlineKnown } = useSocketCtx();
   const qc = useQueryClient();
   const list = useChannels();
   const [filter, setFilter] = useState('');
@@ -39,7 +39,7 @@ export function ChatSidebar({ className }: { className?: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['chat'] }),
     onError: error => toast.error(friendlyError(error)),
   });
-  const presence = new Set([...(list.data?.online ?? []), ...online]);
+  const presence = onlineNow({ online, onlineKnown }, list.data?.online);
   const query = filter.trim().toLowerCase();
   const rows = (list.data?.channels ?? []).filter(c => {
     const name = c.type === 'DIRECT' ? dmName(c, me.id) : c.name;

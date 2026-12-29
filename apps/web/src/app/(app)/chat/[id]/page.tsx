@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { api, friendlyError } from '@/lib/api';
 import type { ChannelDetail, ChatMessage, User } from '@/lib/types';
 import { useMe } from '@/lib/session';
-import { useSocketCtx, useSocketEvent } from '@/lib/socket';
+import { onlineNow, useSocketCtx, useSocketEvent } from '@/lib/socket';
 import { bytes, timeAgo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Avatar, Skeleton, Spinner } from '@/components/ui/misc';
@@ -37,7 +37,7 @@ function Conversation() {
   const router = useRouter();
   const me = useMe();
   const qc = useQueryClient();
-  const { socket, online } = useSocketCtx();
+  const { socket, online, onlineKnown } = useSocketCtx();
   const [panel, selectPanel] = useState<Panel>(params.get('thread') ? { kind: 'thread', id: params.get('thread')! } : null);
   // Keep the outgoing view alive while the rail settles back into place.
   const [lastPanel, setLastPanel] = useState<Panel>(panel);
@@ -157,7 +157,7 @@ function Conversation() {
   const isDm = ch.type === 'DIRECT';
   const title = isDm ? dmName(ch, me.id) : ch.name;
   const Icon = channelIcon(ch);
-  const presence = new Set([...ch.online, ...online]);
+  const presence = onlineNow({ online, onlineKnown }, ch.online);
   const other = isDm && ch.members.length === 2 ? ch.members.find((m) => m.id !== me.id) : null;
   const typers = Object.values(typing).filter((t) => !t.threadId).map((t) => t.name);
   const lastMine = [...list].reverse().find((m) => m.authorId === me.id && m.kind === 'TEXT' && !m.deletedAt && m.body);
