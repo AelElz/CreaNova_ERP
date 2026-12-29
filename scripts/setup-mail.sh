@@ -30,6 +30,10 @@ NEW=$(grep -vE '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASSWORD|MAIL_FROM)=' "$F")
   printf "SMTP_HOST='%s'\nSMTP_PORT='%s'\nSMTP_USER='%s'\nSMTP_PASSWORD='%s'\nMAIL_FROM='CreaNova Hub <%s>'\n" "$HOST" "$PORT" "$ADDRESS" "$PASS" "$ADDRESS"
 } > "$TMP"
 cat "$TMP" > "$F"
-$DC up -d --no-build --wait --wait-timeout 200 >/dev/null 2>&1
-$DC restart nginx >/dev/null 2>&1
+echo "  Saved. Restarting the part that sends e-mails..."
+# Only the API reads these settings: leave the database and the certificates alone.
+$DC up -d --no-build --no-deps --wait --wait-timeout 120 api >/dev/null 2>&1 \
+  || { echo "  Saved, but the restart failed. See: $DC logs --tail 50 api"; exit 1; }
+# Reload, not restart: visitors stay connected and the ports are never given up.
+$DC exec -T nginx nginx -s reload >/dev/null 2>&1 || $DC restart nginx >/dev/null 2>&1
 echo "  Done. The hub now sends its e-mails from $ADDRESS."
