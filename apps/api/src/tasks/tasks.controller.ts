@@ -36,7 +36,7 @@ export class TasksController {
   list(@CurrentUser() me: AuthUser, @Query('assignee') assignee?: string, @Query('projectId') projectId?: string, @Query('status') status?: string, @Query('q') q?: string, @Query('open') open?: string) {
     return this.tasks.list(me, { assignee, projectId, status, q, open });
   }
-  @Get('tasks/:id') get(@Param('id') id: string) { return this.tasks.get(id); }
+  @Get('tasks/:id') get(@CurrentUser() me: AuthUser, @Param('id') id: string) { return this.tasks.get(me, id); }
   @Post('tasks') create(@CurrentUser() me: AuthUser, @Body() dto: CreateTaskDto) { return this.tasks.create(me, dto); }
   @Patch('tasks/:id') update(@CurrentUser() me: AuthUser, @Param('id') id: string, @Body() dto: UpdateTaskDto) { return this.tasks.update(me, id, dto); }
   @Delete('tasks/:id') remove(@CurrentUser() me: AuthUser, @Param('id') id: string) { return this.tasks.remove(me, id); }

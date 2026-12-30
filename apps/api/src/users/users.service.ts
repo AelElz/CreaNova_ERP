@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordService } from '../auth/password.service';
+import { visibleAsset } from '../common/project-access';
 import { assetSelect, userPublicSelect } from '../common/selects';
 import { acceptedTerms } from '../common/terms';
 import { AdminUpdateUserDto, CompleteProfileDto, CreateUserDto, UpdateProfileDto } from './users.dto';
@@ -27,12 +28,13 @@ export class UsersService {
     return user;
   }
 
-  async portfolio(ownerId: string, cursor?: string) {
+  async portfolio(viewerId: string, ownerId: string, cursor?: string) {
     const pageSize = 24;
     const assets = await this.prisma.asset.findMany({
       where: {
         kind: { in: ['IMAGE', 'VIDEO'] },
         messageId: null,
+        AND: visibleAsset(viewerId),
         OR: [{ ownerId, origin: 'portfolio' }, { submission: { authorId: ownerId } }],
       },
       select: { ...assetSelect, submission: { select: { title: true, project: { select: { name: true } } } } },

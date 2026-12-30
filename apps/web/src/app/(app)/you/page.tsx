@@ -13,10 +13,11 @@ import { useTheme } from '@/lib/theme';
 import type { MemberStats, Project, Task } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { StorageBar } from '@/components/storage-bar';
-import { CountBadge } from '@/components/ui/count-badge';
+import { NewDot } from '@/components/ui/new-dot';
+import { useUnread } from '@/components/notifications';
 import { Avatar, Badge } from '@/components/ui/misc';
 
-type Place = { href: string; label: string; icon: LucideIcon; hint?: string; count?: number };
+type Place = { href: string; label: string; icon: LucideIcon; hint?: string; news?: boolean };
 
 /** The last tab on a phone: who you are, how you are doing, and every place that has no tab of its own. */
 export default function YouPage() {
@@ -30,13 +31,15 @@ export default function YouPage() {
   const projects = useQuery({ queryKey: ['projects', ''], queryFn: () => api<Project[]>('/projects?'), select: (p) => p.length }).data;
   const signups = useQuery({ queryKey: ['access', 'count'], queryFn: () => api<{ count: number }>('/access/pending-count'), enabled: isAdmin }).data?.count;
 
+  const news = useUnread();
+
   const places: Place[] = [
-    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, count: tasks, hint: tasks === undefined ? undefined : tasks ? plural(tasks, '{n} open task', '{n} open tasks') : tr('All done') },
-    { href: '/projects', label: tr('Projects'), icon: FolderKanban, hint: projects === undefined ? undefined : plural(projects, '{n} open project', '{n} open projects') },
+    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, news: news.tasks > 0, hint: tasks === undefined ? undefined : tasks ? plural(tasks, '{n} open task', '{n} open tasks') : tr('All done') },
+    { href: '/projects', label: tr('Projects'), icon: FolderKanban, news: news.projects > 0, hint: projects === undefined ? undefined : plural(projects, '{n} open project', '{n} open projects') },
     { href: '/calendar', label: tr('Calendar'), icon: CalendarDays, hint: new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric' }) },
     { href: '/library', label: tr('Files'), icon: HardDrive, hint: stats && tr('{size} stored', { size: bytes(stats.bytes_total) }) },
     { href: '/team', label: tr('Team'), icon: Users, hint: onlineKnown ? tr('{n} online now', { n: online.size }) : undefined },
-    ...(isAdmin ? [{ href: '/admin', label: tr('Manage studio'), icon: LayoutDashboard, count: signups, hint: signups ? plural(signups, '{n} sign-up waiting', '{n} sign-ups waiting') : tr('People and activity') }] : []),
+    ...(isAdmin ? [{ href: '/admin', label: tr('Manage studio'), icon: LayoutDashboard, news: !!signups, hint: signups ? plural(signups, '{n} sign-up waiting', '{n} sign-ups waiting') : tr('People and activity') }] : []),
   ];
   const chip = 'inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-surface px-4 text-sm font-medium transition-colors hover:bg-hover [&>svg]:h-[18px] [&>svg]:w-[18px]';
 
@@ -76,7 +79,7 @@ export default function YouPage() {
           <Link key={p.href} href={p.href} prefetch
             className={cn('relative flex rounded-2xl border border-line bg-card p-4 transition-[transform,background-color] duration-100 hover:bg-hover active:scale-[0.97]', wide ? 'col-span-2 items-center gap-4' : 'min-h-[112px] flex-col justify-between')}>
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-300"><p.icon className="h-[22px] w-[22px]" strokeWidth={1.9} /></span>
-            <CountBadge count={p.count} className={cn('absolute right-4', wide ? 'top-1/2 -translate-y-1/2' : 'top-4')} />
+            <NewDot show={p.news} className={cn('absolute right-4', wide ? 'top-1/2 -translate-y-1/2' : 'top-4')} />
             <span className={cn('min-w-0', !wide && 'mt-3')}>
               <span className="block truncate text-base font-semibold">{p.label}</span>
               <span className="block min-h-[1.25rem] truncate text-sm text-muted first-letter:uppercase">{p.hint}</span>

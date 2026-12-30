@@ -1,9 +1,14 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { IsString, Matches, MaxLength } from 'class-validator';
 import { CurrentUser, type AuthUser } from '../common/decorators';
 import { NotificationsService } from './notifications.service';
 import { PushDeviceDto, PushEndpointDto } from './push.dto';
 import { PushService } from './push.service';
+
+class PageDto {
+  @IsString() @MaxLength(300) @Matches(/^\/[^?#]+$/) path: string;
+}
 
 @Controller('notifications')
 export class NotificationsController {
@@ -15,8 +20,20 @@ export class NotificationsController {
   }
 
   @Get('unread-count')
-  async unread(@CurrentUser() me: AuthUser) {
-    return { count: await this.notifications.unread(me.id) };
+  unread(@CurrentUser() me: AuthUser) {
+    return this.notifications.unread(me.id);
+  }
+
+  @Get('news')
+  news(@CurrentUser() me: AuthUser, @Query('since') since?: string) {
+    const at = new Date(Number(since));
+    return this.notifications.news(me.id, since && !Number.isNaN(at.getTime()) ? at : undefined);
+  }
+
+  @Post('page-opened')
+  @HttpCode(200)
+  pageOpened(@CurrentUser() me: AuthUser, @Body() dto: PageDto) {
+    return this.notifications.pageOpened(me.id, dto.path);
   }
 
   @Post('read-all')

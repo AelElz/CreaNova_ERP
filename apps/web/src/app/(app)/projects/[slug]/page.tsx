@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarDays, ChevronLeft, ExternalLink, FolderKanban, Images, ListChecks, MessagesSquare, Plus, Share2, Users } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ExternalLink, FolderKanban, Images, ListChecks, Lock, MessagesSquare, Plus, Send, Share2, Users } from 'lucide-react';
 import type { Task } from '@/lib/types';
 import { TaskBoard } from '@/components/tasks/task-views';
 import { useShell } from '@/components/shell-context';
@@ -20,6 +20,7 @@ import { Select } from '@/components/ui/input';
 import { useDelivery } from '@/components/delivery-context';
 import { FeedList } from '@/components/feed-list';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { Avatar, Card, Empty, GridSkeleton, PageHeader, PageSkeleton, ErrorState } from '@/components/ui/misc';
 import { plural, tr } from '@/lib/i18n';
 
@@ -31,6 +32,7 @@ export default function ProjectPage() {
   const { openDelivery } = useDelivery();
   const project = useQuery({ queryKey: ['projects', 'one', slug], queryFn: () => api<Project>(`/projects/${slug}`) });
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [share, setShare] = useState<ShareItem | null>(null);
   const [tab, setTab] = useState<'timeline' | 'tasks' | 'files' | 'brief'>('timeline');
   const { createTask } = useShell();
@@ -63,12 +65,26 @@ export default function ProjectPage() {
     }
   }
 
+  async function publish() {
+    setSaving(true);
+    try {
+      await api(`/projects/${p.id}`, { method: 'PATCH', json: { isPrivate: false } });
+      await qc.invalidateQueries({ queryKey: ['projects'] });
+      setPublishing(false);
+      toast.success(tr('Project “{name}” published to the team', { name: p.name }));
+    } catch (e) {
+      toast.error(friendlyError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <Link href="/projects" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"><ChevronLeft className="h-4 w-4" /> {tr('Projects')}</Link>
       <PageHeader eyebrow={p.client ?? brandLabel(p.brand).toLowerCase()} title={p.name}
-        subtitle={<>{brandLabel(p.brand)} · {plural(p._count.submissions, '{n} delivery', '{n} deliveries')}</>}
-        actions={<>{canEdit && <Button variant="outline" onClick={() => setShare({ kind: 'project', id: p.id, name: p.name })}><Share2 className="h-4 w-4" /> {tr('Share')}</Button>}<Button variant="outline" onClick={openChat}><MessagesSquare className="h-4 w-4" /> {tr('Project chat')}</Button><Button onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> {tr('Deliver')}</Button></>} />
+        subtitle={<>{p.isPrivate && <span className="mr-2 inline-flex items-center gap-1 align-bottom font-medium text-ink-2"><Lock className="h-3.5 w-3.5" />{tr('Only you')}</span>}{brandLabel(p.brand)} · {plural(p._count.submissions, '{n} delivery', '{n} deliveries')}</>}
+        actions={<>{canEdit && <Button variant="outline" onClick={() => setShare({ kind: 'project', id: p.id, name: p.name })}><Share2 className="h-4 w-4" /> {tr('Share')}</Button>}{p.isPrivate ? <Button variant="outline" onClick={() => setPublishing(true)}><Send className="h-4 w-4" /> {tr('Publish to the team')}</Button> : <Button variant="outline" onClick={openChat}><MessagesSquare className="h-4 w-4" /> {tr('Project chat')}</Button>}<Button onClick={() => openDelivery(p.id)}><Plus className="h-4 w-4" /> {tr('Deliver')}</Button></>} />
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div>
@@ -113,6 +129,13 @@ export default function ProjectPage() {
           </Card>
         </aside>
       </div>
+      <Dialog open={publishing} onOpenChange={setPublishing} title={tr('Publish this project?')} icon={<Send className="h-[18px] w-[18px]" />}
+        description={tr('Everyone on the team will see it, with its files and tasks, and get a notification. You can’t make it private again.')}>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setPublishing(false)}>{tr('Cancel')}</Button>
+          <Button loading={saving} onClick={publish}>{tr('Publish to the team')}</Button>
+        </div>
+      </Dialog>
       <ShareDialog item={share} onClose={() => setShare(null)} />
     </>
   );

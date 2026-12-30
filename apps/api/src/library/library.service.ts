@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
+import { hiddenFrom, projectFor, visibleAsset } from '../common/project-access';
 import { assetSelect, userMiniSelect } from '../common/selects';
 import { AssetsService } from './assets.service';
 import { ActivityService } from '../activity/activity.service';
@@ -44,8 +45,8 @@ export class LibraryService {
         : this.prisma.folder.findMany({
             where: { ownerId, parentId: folderId ?? null },
             orderBy: { name: 'asc' },
-            include: { _count: { select: { assets: true, children: true } }, project: { select: { id: true, name: true, slug: true } } },
-          }),
+            include: { _count: { select: { assets: true, children: true } }, project: { select: { id: true, name: true, slug: true, isPrivate: true, createdById: true } } },
+          }).then((rows) => rows.map(({ project: p, ...f }) => ({ ...f, project: p && !hiddenFrom(user.id, p) ? { id: p.id, name: p.name, slug: p.slug } : null }))),
       this.prisma.asset.findMany({
         where: search
           ? { ownerId, submissionId: null, origin: 'library', name: { contains: search, mode: 'insensitive' } }
@@ -65,6 +66,7 @@ export class LibraryService {
       const parent = await this.prisma.folder.findUnique({ where: { id: parentId } });
       if (!parent || parent.ownerId !== user.id) throw new NotFoundException('Parent folder not found');
     }
+    if (projectId) await projectFor(this.prisma, user.id, projectId);
     const folder = await this.prisma.folder.create({ data: { name: name.trim(), ownerId: user.id, parentId: parentId ?? null, projectId: projectId ?? null } });
     await this.activity.record(user.id, 'folder.created', 'folder', folder.id, { name: folder.name });
     return folder;
@@ -106,6 +108,7 @@ export class LibraryService {
   async updateAsset(user: AuthUser, id: string, data: { name?: string; folderId?: string | null }) {
     const asset = await this.prisma.asset.findUnique({ where: { id } });
     if (!asset) throw new NotFoundException();
+    await this.assets.assertVisible(user, asset);
     if (!this.assets.canWrite(user, asset)) throw new ForbiddenException();
     if (data.folderId) {
       const f = await this.prisma.folder.findUnique({ where: { id: data.folderId } });
@@ -119,9 +122,10 @@ export class LibraryService {
   async deleteAsset(user: AuthUser, id: string) {
     const asset = await this.prisma.asset.findUnique({ where: { id } });
     if (!asset) throw new NotFoundException();
+    await this.assets.assertVisible(user, asset);
     if (!this.assets.canWrite(user, asset)) throw new ForbiddenException();
     await this.assets.deleteMany([asset]);
-    await this.activity.record(user.id, 'asset.deleted', 'asset', id, { name: asset.name });
+    if (!(await this.assets.inPrivateProject(asset))) await this.activity.record(user.id, 'asset.deleted', 'asset', id, { name: asset.name });
     return { ok: true };
   }
 
@@ -133,7 +137,7 @@ export class LibraryService {
         ? {}
         : { OR: [{ ownerId: user.id }, { submissionId: { not: null } }, { projectId: { not: null } }] };
     return this.prisma.asset.findMany({
-      where,
+      where: { AND: [where, visibleAsset(user.id)] },
       orderBy: { createdAt: 'desc' },
       take: Math.min(take, 100),
       select: { ...assetSelect, owner: { select: userMiniSelect }, project: { select: { id: true, name: true, slug: true } } },

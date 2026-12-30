@@ -14,15 +14,35 @@ import { useMe } from '@/lib/session';
 import type { Notification } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { SignupApprovals } from './signup-approvals';
-import { CountBadge } from './ui/count-badge';
+import { NewDot } from './ui/new-dot';
 import { Avatar, Empty, ErrorState, Skeleton, Spinner } from './ui/misc';
 
 const PAGE = 30;
 const LIST = ['notifications', 'list'];
 type Pages = InfiniteData<Notification[], string>;
 
-export function useUnreadCount() {
-  return useQuery({ queryKey: ['notifications', 'count'], queryFn: () => api<{ count: number }>('/notifications/unread-count'), refetchInterval: 120_000 }).data?.count ?? 0;
+type Unread = { count: number; projects: number; tasks: number };
+const nothing: Unread = { count: 0, projects: 0, tasks: 0 };
+export function useUnread() {
+  return useQuery({ queryKey: ['notifications', 'count'], queryFn: () => api<Unread>('/notifications/unread-count'), refetchInterval: 120_000 }).data ?? nothing;
+}
+export const useUnreadCount = () => useUnread().count;
+
+/** Being on the page a notification points at is reading it: its dot goes away everywhere. */
+export function useSeenPage(pathname: string, unread: number) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!unread || pathname === '/' || pathname === '/inbox') return;
+    const seen = () => {
+      if (document.visibilityState !== 'visible') return;
+      api<{ count: number }>('/notifications/page-opened', { method: 'POST', json: { path: pathname } })
+        .then(({ count }) => { if (count) void qc.invalidateQueries({ queryKey: ['notifications'] }); })
+        .catch(() => undefined); // it stays unread, nothing is lost
+    };
+    seen();
+    document.addEventListener('visibilitychange', seen);
+    return () => document.removeEventListener('visibilitychange', seen);
+  }, [pathname, unread, qc]);
 }
 
 /** Marks one (or, without an id, all) as read: on screen at once, then on the server. */
@@ -115,12 +135,12 @@ function Row({ n, onClick }: { n: Notification; onClick: () => void }) {
   );
 }
 
-export function BellButton({ count, onClick, className }: { count: number; onClick: () => void; className?: string }) {
+export function BellButton({ news, onClick, className }: { news: boolean; onClick: () => void; className?: string }) {
   return (
-    <button type="button" onClick={onClick} aria-haspopup="dialog" aria-label={count ? `${tr('Notifications')} (${count})` : tr('Notifications')}
+    <button type="button" onClick={onClick} aria-haspopup="dialog" aria-label={news ? `${tr('Notifications')} (${tr('New').toLowerCase()})` : tr('Notifications')}
       className={cn('touch-press relative flex items-center justify-center rounded-xl hover:bg-hover', className)}>
       <Bell className="h-[22px] w-[22px]" strokeWidth={1.9} />
-      <CountBadge count={count} className="absolute right-0 top-0.5 ring-2 ring-canvas" />
+      <NewDot show={news} className="absolute right-2.5 top-2.5 ring-2 ring-canvas lg:right-2 lg:top-1.5" />
     </button>
   );
 }

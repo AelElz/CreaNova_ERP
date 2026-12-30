@@ -14,6 +14,7 @@ export class SubmissionsController {
   /** The team feed — newest deliveries first (cursor pagination). */
   @Get()
   feed(
+    @CurrentUser() me: AuthUser,
     @Query('cursor') cursor?: string,
     @Query('take') take?: string,
     @Query('projectId') projectId?: string,
@@ -21,17 +22,17 @@ export class SubmissionsController {
     @Query('type') type?: SubmissionType,
     @Query('review') review?: ReviewStatus,
   ) {
-    return this.submissions.feed({ cursor, take: take ? parseInt(take, 10) : undefined, projectId, authorId, type, review });
+    return this.submissions.feed(me, { cursor, take: take ? parseInt(take, 10) : undefined, projectId, authorId, type, review });
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.submissions.get(id);
+  get(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    return this.submissions.get(me, id);
   }
 
   @Get(':id/versions')
-  versions(@Param('id') id: string) {
-    return this.submissions.versions(id);
+  versions(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    return this.submissions.versions(me, id);
   }
 
   /**
@@ -56,8 +57,8 @@ export class SubmissionsController {
   }
 
   @Get(':id/comments')
-  comments(@Param('id') id: string) {
-    return this.submissions.comments(id);
+  comments(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    return this.submissions.comments(me, id);
   }
 
   @Post(':id/comments')

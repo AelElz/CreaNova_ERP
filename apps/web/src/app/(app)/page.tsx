@@ -19,7 +19,6 @@ import { useShell } from '@/components/shell-context';
 import { SignupApprovals } from '@/components/signup-approvals';
 import { TaskRow } from '@/components/tasks/task-views';
 import { Button } from '@/components/ui/button';
-import { CountBadge } from '@/components/ui/count-badge';
 import { Select } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { ErrorState, PageHeader, Skeleton } from '@/components/ui/misc';
@@ -89,18 +88,18 @@ function ForYou() {
       {failed.length > 0 && <ErrorState inline what="part of your day" error={failed[0].error} retry={() => failed.forEach((q) => void q.refetch())} />}
       {isAdmin && <div className="empty:hidden [&>section]:mb-0"><SignupApprovals /></div>}
       {toFix.length > 0 && (
-        <Section title={tr('Changes to make')} count={toFix.length}>
+        <Section title={tr('Changes to make')}>
           {toFix.map((s) => <DeliveryRow key={s.id} s={s} action={tr('See changes')} detail={s.reviewNote ?? s.project.name} />)}
         </Section>
       )}
       {toReview.length > 0 && (
-        <Section title={tr('Waiting for your review')} count={toReview.length}
+        <Section title={tr('Waiting for your review')}
           more={toReview.length > 4 && <button onClick={() => setAllReviews(!allReviews)} className="text-sm font-medium text-teal-700 hover:underline">{allReviews ? tr('Show less') : tr('Show all')}</button>}>
           {(allReviews ? toReview : toReview.slice(0, 4)).map((s) => <DeliveryRow key={s.id} s={s} action={tr('Review')} detail={`${s.author.name} · ${s.project.name} · ${timeAgo(s.createdAt)}`} />)}
         </Section>
       )}
       {mine.length > 0 && (
-        <Section title={tr('Your tasks')} count={mine.length} more={<Link href="/tasks" className="text-sm font-medium text-teal-700 hover:underline">{tr('All tasks')}</Link>}>
+        <Section title={tr('Your tasks')} more={<Link href="/tasks" className="text-sm font-medium text-teal-700 hover:underline">{tr('All tasks')}</Link>}>
           {mine.slice(0, 7).map((t) => <TaskRow key={t.id} t={t} showProject />)}
         </Section>
       )}
@@ -120,11 +119,11 @@ function ForYou() {
   );
 }
 
-function Section({ title, count, more, children }: { title: string; count: number; more?: React.ReactNode; children: React.ReactNode }) {
+function Section({ title, more, children }: { title: string; more?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section>
       <div className="mb-2 flex items-baseline gap-2 px-1">
-        <h2 className="headline text-base">{title}</h2><CountBadge count={count} /><span className="flex-1" />{more}
+        <h2 className="headline text-base">{title}</h2><span className="flex-1" />{more}
       </div>
       <div className="stagger overflow-hidden rounded-2xl border border-line bg-card">{children}</div>
     </section>

@@ -121,6 +121,7 @@ model Project {
   status      ProjectStatus @default(ACTIVE)
   dueDate     DateTime?
   coverAssetId String?
+  isPrivate   Boolean       @default(false) // only its creator sees it, until they publish it (see common/project-access.ts)
 
   // Where this project lives in Google Drive. Created automatically when GDRIVE
   // storage is on; can also be pasted by an admin (existing Drive folder link).
@@ -324,13 +325,14 @@ enum NotificationType {
   COMMENT // comment on your delivery (or one you commented on)
   REACTION
   MENTION_PROJECT // you were added to a project
-  DIRECT_MESSAGE
-  MESSAGE_MENTION
+  PROJECT_NEW // someone published a project to the team
+  DIRECT_MESSAGE // older rows only: chat goes straight to people's devices now
+  MESSAGE_MENTION // same
   TASK_ASSIGNED
   TASK_STATUS
   TASK_COMMENT
   FILE_SHARED // someone gave you access to a file or folder
-  CALL // someone started a call in a direct message or group you are in
+  CALL // same
   ACCESS_REQUEST // admins: someone asked for an account
 }
 

@@ -1,5 +1,5 @@
 'use client';
-import { CountBadge } from '../ui/count-badge';
+import { NewDot } from '../ui/new-dot';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -115,9 +115,9 @@ function Row({ c, active, meId, online }: { c: ChannelSummary; active: boolean; 
       </span>
       {c.starred && !active && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />}
       {c.mentions > 0 && !c.muted ? (
-        <span className="rounded-full bg-alert px-1.5 text-[.6875rem] font-bold text-white">@{c.mentions}</span>
+        <span className="rounded-full bg-alert px-1.5 text-[.6875rem] font-bold text-white">@</span>
       ) : unread ? (
-        <CountBadge count={c.unread} />
+        <NewDot show />
       ) : null}
     </Link>
   );

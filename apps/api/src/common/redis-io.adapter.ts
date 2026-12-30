@@ -14,7 +14,7 @@ export class RedisIoAdapter extends IoAdapter {
 
   connectToRedis() {
     const url = process.env.REDIS_URL ?? 'redis://localhost:6379';
-    this.adapterConstructor = createAdapter(new Redis(url), new Redis(url));
+    this.adapterConstructor = createAdapter(new Redis(url), new Redis(url, { enableReadyCheck: false }));
   }
 
   createIOServer(port: number, options?: ServerOptions) {

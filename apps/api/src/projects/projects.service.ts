@@ -1,10 +1,12 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Brand, NotificationType, Prisma, ProjectStatus, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
+import { projectFor, visibleProject } from '../common/project-access';
 import { slugify } from '../common/util';
 import { assetSelect, userMiniSelect } from '../common/selects';
 import { NotificationsService } from '../notifications/notifications.service';
+import { EventsService } from '../events/events.service';
 import { ChatService } from '../chat/chat.service';
 import { JobsService } from '../jobs/jobs.service';
 import { DriveService } from '../storage/drive.service';
@@ -26,10 +28,12 @@ export class ProjectsService {
     private activity: ActivityService,
     private notifications: NotificationsService,
     private chat: ChatService,
+    private events: EventsService,
   ) {}
 
   /** Every file delivered to the project (Files tab). */
-  assets(projectId: string) {
+  async assets(user: AuthUser, projectId: string) {
+    await projectFor(this.prisma, user.id, projectId);
     return this.prisma.asset.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },
@@ -47,8 +51,21 @@ export class ProjectsService {
     });
   }
 
-  async list(q?: string, status?: ProjectStatus, brand?: Brand) {
+  /** The whole team hears about a new project. People who were added to it already got their own message. */
+  private async announcePublished(actor: AuthUser, p: { name: string; slug: string }, memberIds: string[]) {
+    const team = await this.prisma.user.findMany({ where: { isActive: true, id: { notIn: memberIds } }, select: { id: true } });
+    await this.notifications.notify(team.map((u) => u.id), {
+      type: NotificationType.PROJECT_NEW,
+      actorId: actor.id,
+      title: `${actor.name} published the project “${p.name}”`,
+      link: `/projects/${p.slug}`,
+    });
+    this.events.broadcast({ type: 'feed' }); // open screens show it right away
+  }
+
+  async list(user: AuthUser, q?: string, status?: ProjectStatus, brand?: Brand) {
     const where: Prisma.ProjectWhereInput = {
+      AND: visibleProject(user.id),
       ...(status ? { status } : { status: { not: ProjectStatus.ARCHIVED } }),
       ...(brand ? { brand } : {}),
       ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { client: { contains: q, mode: 'insensitive' } }] } : {}),
@@ -71,9 +88,9 @@ export class ProjectsService {
     }));
   }
 
-  async bySlug(slug: string) {
-    const p = await this.prisma.project.findUnique({
-      where: { slug },
+  async bySlug(user: AuthUser, slug: string) {
+    const p = await this.prisma.project.findFirst({
+      where: { slug, ...visibleProject(user.id) },
       include: {
         members: { include: { user: { select: userMiniSelect } } },
         createdBy: { select: userMiniSelect },
@@ -94,6 +111,8 @@ export class ProjectsService {
 
   async create(user: AuthUser, dto: CreateProjectDto) {
     const driveFolderId = driveIdFromUrl(dto.driveFolderUrl);
+    const isPrivate = !!dto.isPrivate;
+    if (isPrivate && dto.memberIds?.some((id) => id !== user.id)) throw new BadRequestException('A private project has no other members');
     const memberIds = Array.from(new Set([user.id, ...(dto.memberIds ?? [])]));
     const project = await this.prisma.project.create({
       data: {
@@ -106,21 +125,25 @@ export class ProjectsService {
         driveFolderId,
         driveFolderUrl: driveFolderId ? dto.driveFolderUrl : null,
         createdById: user.id,
+        isPrivate,
         members: { create: memberIds.map((userId) => ({ userId })) },
       },
     });
+    if (isPrivate) return project; // no shared folder, chat, announcement or activity
     if (!driveFolderId && this.drive.enabled) await this.jobs.ensureProjectFolder(project.id);
     await this.announceMembers(user, project.id, project.name, memberIds);
+    await this.announcePublished(user, project, memberIds);
     await this.chat.syncProjectChannel(project.id);
     await this.activity.record(user.id, 'project.created', 'project', project.id, { name: project.name });
     return project;
   }
 
   async update(user: AuthUser, id: string, dto: UpdateProjectDto) {
-    const p = await this.prisma.project.findUnique({ where: { id } });
-    if (!p) throw new NotFoundException();
+    const p = await projectFor(this.prisma, user.id, id);
     if (user.role !== Role.ADMIN && p.createdById !== user.id) throw new ForbiddenException('Only the project creator or an admin can edit it');
-    const { memberIds, driveFolderUrl, dueDate, ...rest } = dto;
+    const { memberIds, driveFolderUrl, dueDate, isPrivate, ...rest } = dto;
+    const publish = p.isPrivate && isPrivate === false;
+    if (p.isPrivate && !publish && memberIds?.some((m) => m !== p.createdById)) throw new BadRequestException('Publish the project before you add people');
     const data: Prisma.ProjectUpdateInput = { ...rest };
     if (dueDate !== undefined) data.dueDate = dueDate ? new Date(dueDate) : null;
     if (driveFolderUrl !== undefined) {
@@ -135,6 +158,16 @@ export class ProjectsService {
       await this.prisma.projectMember.createMany({ data: memberIds.map((userId) => ({ projectId: id, userId })), skipDuplicates: true });
     }
     const updated = await this.prisma.project.update({ where: { id }, data });
+    // Two quick taps on "Publish" must not tell everybody twice.
+    if (publish && (await this.prisma.project.updateMany({ where: { id, isPrivate: true }, data: { isPrivate: false } })).count) {
+      if (!updated.driveFolderId && this.drive.enabled) await this.jobs.ensureProjectFolder(id);
+      await this.chat.syncProjectChannel(id);
+      await this.activity.record(user.id, 'project.created', 'project', id, { name: updated.name });
+      const members = await this.prisma.projectMember.findMany({ where: { projectId: id }, select: { userId: true } });
+      await this.announcePublished(user, updated, members.map((m) => m.userId));
+      return { ...updated, isPrivate: false };
+    }
+    if (updated.isPrivate) return updated;
     await this.chat.syncProjectChannel(id);
     await this.activity.record(user.id, 'project.updated', 'project', id, { name: updated.name, status: updated.status });
     return updated;

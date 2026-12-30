@@ -127,11 +127,22 @@ function Conversation() {
   }, [list.length]);
   useSentBubbleMotion(scroller, id, msgs.data ? list : undefined, me.id);
   const target = params.get('m');
+  const jumped = useRef<string | null>(null);
   useEffect(() => {
-    if (!target || !list.length) return;
+    const box = scroller.current;
+    if (!target || !box || jumped.current === target) return; // once: later messages must not pull people back here
     const el = document.getElementById(`m-${target}`);
-    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('bg-teal-500/10'); setTimeout(() => el.classList.remove('bg-teal-500/10'), 2500); stickToBottom.current = false; }
+    if (!el) return;
+    jumped.current = target;
+    // Only the list may move. scrollIntoView also moved the page itself, sideways, with no way back.
+    box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - el.offsetHeight) / 2;
+    stickToBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
+    el.classList.add('bg-teal-500/10');
+    setTimeout(() => el.classList.remove('bg-teal-500/10'), 2500);
   }, [target, list.length]);
+  // A notification about a thread, tapped while this conversation is already open.
+  const threadId = params.get('thread');
+  useEffect(() => { if (threadId) setPanel({ kind: 'thread', id: threadId }); }, [threadId]);
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
@@ -342,7 +353,7 @@ function ThreadPanel({ id, channelId, members, onClose, typing }: { id: string; 
   const qc = useQueryClient();
   const replies = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [q.data?.replies.length]);
+  useLayoutEffect(() => { const box = end.current?.parentElement; if (box) box.scrollTop = box.scrollHeight; }, [q.data?.replies.length]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !editing && onClose();
     window.addEventListener('keydown', onKey);

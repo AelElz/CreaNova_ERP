@@ -6,8 +6,9 @@ import { cn } from '@/lib/utils';
 
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   const { id } = useParams<{ id?: string }>();
+  // clip, not hidden: the drawer waiting off screen must not make this box scroll sideways
   return (
-    <div className="relative flex h-full overflow-hidden">
+    <div className="relative flex h-full overflow-clip">
       <title>Chat · CreaNova Hub</title>
       {/* phones: the list stays mounted underneath an open conversation, so the back-swipe reveals it */}
       <ChatSidebar className={cn(id && 'max-md:absolute max-md:inset-0')} />

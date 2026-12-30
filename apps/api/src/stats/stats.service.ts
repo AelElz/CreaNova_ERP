@@ -38,7 +38,7 @@ export class StatsService {
 
   /** Admin dashboard: today's output per member + 14-day trend. Cached 30 s in Redis. */
   overview() {
-    return this.redis.cached('stats:overview:v2', 30, async () => {
+    return this.redis.cached('stats:overview:v3', 30, async () => {
       const t = tz();
       const members = await this.prisma.$queryRaw<MemberRow[]>`
         WITH today AS (SELECT (now() AT TIME ZONE ${t})::date AS d)
@@ -69,12 +69,12 @@ export class StatsService {
         FROM days d ORDER BY d.day`;
 
       const [projectsActive, pendingReview, totalFiles, storage, reviews, deadlines] = await Promise.all([
-        this.prisma.project.count({ where: { status: { in: ['ACTIVE', 'IN_REVIEW'] } } }),
-        this.prisma.submission.count({ where: { reviewStatus: 'PENDING' } }),
+        this.prisma.project.count({ where: { isPrivate: false, status: { in: ['ACTIVE', 'IN_REVIEW'] } } }),
+        this.prisma.submission.count({ where: { reviewStatus: 'PENDING', project: { isPrivate: false } } }),
         this.prisma.asset.count(),
         this.prisma.asset.aggregate({ _sum: { size: true } }),
         this.prisma.submission.findMany({
-          where: { reviewStatus: 'PENDING' },
+          where: { reviewStatus: 'PENDING', project: { isPrivate: false } },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           take: 5,
           select: {
@@ -85,7 +85,7 @@ export class StatsService {
         this.prisma.task.findMany({
           where: {
             dueDate: { not: null }, status: { notIn: ['DONE', 'CANCELED'] },
-            project: { status: { in: ['ACTIVE', 'IN_REVIEW'] } },
+            project: { isPrivate: false, status: { in: ['ACTIVE', 'IN_REVIEW'] } },
           },
           orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
           take: 5,

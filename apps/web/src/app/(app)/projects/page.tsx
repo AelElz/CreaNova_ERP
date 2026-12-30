@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, FolderKanban, Plus, Search } from 'lucide-react';
+import { CalendarDays, FolderKanban, Lock, Plus, Search } from 'lucide-react';
 import { api, assetUrl } from '@/lib/api';
 import type { Project } from '@/lib/types';
 import { brandLabel, dateLabel, statusLabel, timeAgo } from '@/lib/format';
@@ -54,8 +54,9 @@ export default function ProjectsPage() {
                   ) : (
                     <div className="brand-gradient flex h-full w-full items-center justify-center"><img src="/logo-white.svg" alt="" className="h-12 w-12 opacity-80" /></div>
                   )}
-                  {p.status !== 'ACTIVE' && <div className="absolute left-3 top-3 flex gap-1.5">
-                    <Badge tone={statusTone[p.status]} className="bg-card">{statusLabel[p.status]}</Badge>
+                  {(p.isPrivate || p.status !== 'ACTIVE') && <div className="absolute left-3 top-3 flex gap-1.5">
+                    {p.isPrivate && <Badge className="bg-card"><Lock className="h-3 w-3" /> {tr('Only you')}</Badge>}
+                    {p.status !== 'ACTIVE' && <Badge tone={statusTone[p.status]} className="bg-card">{statusLabel[p.status]}</Badge>}
                   </div>}
                 </div>
                 <div className="p-5">

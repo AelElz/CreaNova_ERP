@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { CountBadge } from './count-badge';
+import { NewDot } from './new-dot';
 
 type Item<T extends string> = { value: T; label: string; count?: number; news?: boolean; href?: string };
 
@@ -43,7 +43,7 @@ export function Segmented<T extends string>({ value, onChange, items, label, cla
       {items.map((it) => {
         const on = it.value === value;
         const cls = cn('relative z-[1] inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors max-md:py-2.5', on ? 'text-ink' : 'text-muted hover:text-ink');
-        const inner = <>{it.label}{it.news ? <CountBadge count={it.count} /> : !!it.count && <span className="text-xs tabular-nums text-muted">{it.count}</span>}</>;
+        const inner = <>{it.label}{it.news ? <NewDot show={!!it.count} className="h-2 w-2" /> : !!it.count && <span className="text-xs tabular-nums text-muted">{it.count}</span>}</>;
         return it.href
           ? <Link key={it.value} href={it.href} data-on={on} aria-current={on ? 'page' : undefined} className={cls}>{inner}</Link>
           : <button key={it.value} type="button" data-on={on} aria-pressed={on} onClick={() => onChange?.(it.value)} className={cls}>{inner}</button>;

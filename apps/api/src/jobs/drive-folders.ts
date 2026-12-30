@@ -8,7 +8,7 @@ import { DriveService } from '../storage/drive.service';
  *
  *   <Root>/
  *     Projects/<Brand> — <Project>/<Member name>/   ← files delivered for a project
- *     Members/<Member name>/<library folders...>/   ← personal footage & documents
+ *     Members/<Member name>/<library folders...>/   ← personal footage & documents, and files of private projects
  */
 @Injectable()
 export class DriveFolders {
@@ -51,7 +51,8 @@ export class DriveFolders {
   /** Decide where an asset goes in Drive. */
   async parentForAsset(asset: { ownerId: string; projectId: string | null; folderId: string | null }): Promise<string> {
     if (asset.folderId) return this.libraryFolder(asset.folderId);
-    if (asset.projectId) {
+    const project = asset.projectId ? await this.prisma.project.findUnique({ where: { id: asset.projectId }, select: { isPrivate: true } }) : null;
+    if (asset.projectId && !project?.isPrivate) {
       const owner = await this.prisma.user.findUniqueOrThrow({ where: { id: asset.ownerId } });
       return this.drive.ensureFolder(owner.name, await this.projectFolder(asset.projectId));
     }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BellRing } from 'lucide-react';
 import { toast } from 'sonner';
@@ -36,7 +36,7 @@ export function PushPrompt() {
     <Dialog open={state === 'off' && !answered} onOpenChange={(open) => { if (!open) close(); }} icon={<BellRing className="h-5 w-5" />}
       title={tr('Get notifications on this device?')} description={tr('Messages, calls, reviews and tasks, even when the hub is closed.')}>
       <ul className="list-disc space-y-1.5 pl-5 text-base text-ink-2">
-        <li>{tr('A notification says who did what, and can name a file, task or project. It never shows the text of a message.')}</li>
+        <li>{tr('A notification says who did what, and can name a file, task, project or chat. It never shows the text of a message.')}</li>
         <li>{tr('It travels encrypted through Apple, Google, Mozilla or Microsoft, depending on your device.')}</li>
         <li>{tr('We store this device’s notification address until you turn this off or sign out.')}</li>
       </ul>
@@ -89,19 +89,21 @@ export function PushSettings() {
         )}
       </div>
       {on && <Button variant="outline" size="sm" loading={testing} onClick={test} className="mt-4">{tr('Send a test')}</Button>}
-      <p className="mt-4 text-sm text-muted">{tr('A notification says who did what, and can name a file, task or project. It never shows the text of a message.')}</p>
+      <p className="mt-4 text-sm text-muted">{tr('A notification says who did what, and can name a file, task, project or chat. It never shows the text of a message.')}</p>
     </Card>
   );
 }
 
 /** Opens what a tapped notification points at, and keeps the number on the app icon right. */
-export function usePushLinks(unread: number) {
+export function usePushLinks(unread: number, onOpen: () => void) {
   const router = useRouter();
+  const opening = useRef(onOpen);
+  opening.current = onOpen;
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     const onMessage = (e: MessageEvent) => {
       const link = e.data?.type === 'open-link' ? e.data.link : null;
-      if (typeof link === 'string' && /^\/(?![/\\])/.test(link)) router.push(link);
+      if (typeof link === 'string' && /^\/(?![/\\])/.test(link)) { opening.current(); router.push(link); }
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);

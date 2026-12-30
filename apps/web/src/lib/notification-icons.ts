@@ -7,6 +7,7 @@ export const notificationIcon = {
   COMMENT: MessageCircle,
   REACTION: Smile,
   MENTION_PROJECT: FolderPlus,
+  PROJECT_NEW: FolderPlus,
   DIRECT_MESSAGE: MessagesSquare,
   MESSAGE_MENTION: AtSign,
   TASK_ASSIGNED: ListChecks,

@@ -1,10 +1,11 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { NotificationType, Prisma, Role, TaskPriority, TaskStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EventsService } from '../events/events.service';
 import { ActivityService } from '../activity/activity.service';
 import { AuthUser } from '../common/decorators';
+import { projectFor, visibleProject } from '../common/project-access';
 import { userMiniSelect } from '../common/selects';
 
 export const taskInclude = {
@@ -39,8 +40,21 @@ export class TasksService {
     return key;
   }
 
+  /** The task, or "not found" when it sits in someone else's private project. */
+  private async visible(user: AuthUser, id: string) {
+    const t = await this.prisma.task.findFirst({ where: { id, project: visibleProject(user.id) }, include: { project: { select: { key: true, isPrivate: true } } } });
+    if (!t) throw new NotFoundException('Task not found');
+    return t;
+  }
+
+  /** Nobody else can open a private project, so nobody else can get a task in it. */
+  private checkAssignee(user: AuthUser, project: { isPrivate: boolean }, assigneeId?: string | null) {
+    if (project.isPrivate && assigneeId && assigneeId !== user.id) throw new BadRequestException('This project is only for you. Publish it to give tasks to others.');
+  }
+
   list(user: AuthUser, f: { assignee?: string; projectId?: string; status?: string; q?: string; open?: string }) {
     const where: Prisma.TaskWhereInput = {
+      project: visibleProject(user.id),
       ...(f.projectId ? { projectId: f.projectId } : {}),
       ...(f.assignee === 'me' ? { assigneeId: user.id } : f.assignee === 'none' ? { assigneeId: null } : f.assignee ? { assigneeId: f.assignee } : {}),
       ...(f.status ? { status: { in: f.status.split(',') as TaskStatus[] } } : {}),
@@ -50,9 +64,9 @@ export class TasksService {
     return this.prisma.task.findMany({ where, include: taskInclude, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }], take: 500 });
   }
 
-  async get(id: string) {
-    const t = await this.prisma.task.findUnique({
-      where: { id },
+  async get(user: AuthUser, id: string) {
+    const t = await this.prisma.task.findFirst({
+      where: { id, project: visibleProject(user.id) },
       include: { ...taskInclude, comments: { orderBy: { createdAt: 'asc' }, include: { author: { select: userMiniSelect } } } },
     });
     if (!t) throw new NotFoundException('Task not found');
@@ -63,6 +77,7 @@ export class TasksService {
   }
 
   async create(user: AuthUser, dto: { projectId: string; title: string; description?: string; status?: TaskStatus; priority?: TaskPriority; assigneeId?: string | null; dueDate?: string | null }) {
+    this.checkAssignee(user, await projectFor(this.prisma, user.id, dto.projectId), dto.assigneeId);
     const key = await this.projectKey(dto.projectId);
     const project = await this.prisma.project.update({ where: { id: dto.projectId }, data: { taskCounter: { increment: 1 } } });
     const min = await this.prisma.task.aggregate({ where: { projectId: dto.projectId, status: dto.status ?? TaskStatus.TODO }, _min: { sortOrder: true } });
@@ -81,7 +96,7 @@ export class TasksService {
       },
       include: taskInclude,
     });
-    await this.activity.record(user.id, 'task.created', 'task', task.id, { title: task.title, id: `${key}-${task.number}` });
+    if (!project.isPrivate) await this.activity.record(user.id, 'task.created', 'task', task.id, { title: task.title, id: `${key}-${task.number}` });
     if (task.assigneeId) await this.notifyAssigned(user, task.assigneeId, task.id, `${key}-${task.number}`, task.title);
     this.events.broadcast({ type: 'tasks' });
     return task;
@@ -94,8 +109,8 @@ export class TasksService {
   }
 
   async update(user: AuthUser, id: string, dto: Partial<{ title: string; description: string | null; status: TaskStatus; priority: TaskPriority; assigneeId: string | null; dueDate: string | null; sortOrder: number; submissionId: string | null; projectId: string }>) {
-    const before = await this.prisma.task.findUnique({ where: { id }, include: { project: { select: { key: true } } } });
-    if (!before) throw new NotFoundException();
+    const before = await this.visible(user, id);
+    this.checkAssignee(user, before.project, dto.assigneeId);
     if (dto.submissionId !== undefined && dto.submissionId !== before.submissionId) {
       if (user.role !== Role.ADMIN && before.assigneeId !== user.id && before.creatorId !== user.id) {
         throw new ForbiddenException('Only the task assignee, creator or an admin can change the linked delivery');
@@ -115,7 +130,7 @@ export class TasksService {
     const ident = `${t.project.key ?? 'TSK'}-${t.number}`;
     if (dto.assigneeId && dto.assigneeId !== before.assigneeId) await this.notifyAssigned(user, dto.assigneeId, id, ident, t.title);
     if (dto.status && dto.status !== before.status) {
-      await this.activity.record(user.id, 'task.status', 'task', id, { id: ident, status: dto.status });
+      if (!before.project.isPrivate) await this.activity.record(user.id, 'task.status', 'task', id, { id: ident, status: dto.status });
       await this.notifications.notify([t.creatorId, ...(t.assigneeId ? [t.assigneeId] : [])], {
         type: NotificationType.TASK_STATUS, actorId: user.id, title: `${user.name} moved ${ident} to ${statusLabel[dto.status]}`, body: t.title, link: `/tasks/${id}`,
       });
@@ -125,8 +140,7 @@ export class TasksService {
   }
 
   async remove(user: AuthUser, id: string) {
-    const t = await this.prisma.task.findUnique({ where: { id } });
-    if (!t) throw new NotFoundException();
+    const t = await this.visible(user, id);
     if (user.role !== Role.ADMIN && t.creatorId !== user.id) throw new ForbiddenException('Only the creator or an admin can delete a task');
     await this.prisma.task.delete({ where: { id } });
     this.events.broadcast({ type: 'tasks' });
@@ -134,8 +148,7 @@ export class TasksService {
   }
 
   async comment(user: AuthUser, id: string, body: string) {
-    const t = await this.prisma.task.findUnique({ where: { id }, include: { project: { select: { key: true } } } });
-    if (!t) throw new NotFoundException();
+    const t = await this.visible(user, id);
     const c = await this.prisma.taskComment.create({ data: { taskId: id, authorId: user.id, body: body.trim() }, include: { author: { select: userMiniSelect } } });
     await this.notifications.notify([t.creatorId, ...(t.assigneeId ? [t.assigneeId] : [])], {
       type: NotificationType.TASK_COMMENT, actorId: user.id, title: `${user.name} commented on ${t.project.key ?? 'TSK'}-${t.number}`, body: c.body.slice(0, 140), link: `/tasks/${id}`,
@@ -148,8 +161,8 @@ export class TasksService {
   async calendar(user: AuthUser, from: string, to: string, mine?: boolean) {
     const range = { gte: new Date(from), lte: new Date(to) };
     const [tasks, projects] = await Promise.all([
-      this.prisma.task.findMany({ where: { dueDate: range, ...(mine ? { assigneeId: user.id } : {}) }, include: taskInclude, orderBy: { dueDate: 'asc' } }),
-      this.prisma.project.findMany({ where: { dueDate: range }, select: { id: true, name: true, slug: true, dueDate: true, brand: true, status: true } }),
+      this.prisma.task.findMany({ where: { dueDate: range, project: visibleProject(user.id), ...(mine ? { assigneeId: user.id } : {}) }, include: taskInclude, orderBy: { dueDate: 'asc' } }),
+      this.prisma.project.findMany({ where: { dueDate: range, ...visibleProject(user.id) }, select: { id: true, name: true, slug: true, dueDate: true, brand: true, status: true } }),
     ]);
     return { tasks, projects };
   }

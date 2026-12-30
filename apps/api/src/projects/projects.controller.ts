@@ -9,18 +9,18 @@ export class ProjectsController {
   constructor(private projects: ProjectsService) {}
 
   @Get()
-  list(@Query('q') q?: string, @Query('status') status?: ProjectStatus, @Query('brand') brand?: Brand) {
-    return this.projects.list(q, status, brand);
+  list(@CurrentUser() me: AuthUser, @Query('q') q?: string, @Query('status') status?: ProjectStatus, @Query('brand') brand?: Brand) {
+    return this.projects.list(me, q, status, brand);
   }
 
   @Get(':slug')
-  bySlug(@Param('slug') slug: string) {
-    return this.projects.bySlug(slug);
+  bySlug(@CurrentUser() me: AuthUser, @Param('slug') slug: string) {
+    return this.projects.bySlug(me, slug);
   }
 
   @Get(':id/assets')
-  assets(@Param('id') id: string) {
-    return this.projects.assets(id);
+  assets(@CurrentUser() me: AuthUser, @Param('id') id: string) {
+    return this.projects.assets(me, id);
   }
 
   @Post()

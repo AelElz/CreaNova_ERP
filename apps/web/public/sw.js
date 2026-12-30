@@ -17,6 +17,7 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       tag: link.split('?')[0], // a second message in the same chat replaces the first instead of piling up
       renotify: true,
+      vibrate: [200, 100, 200],
       data: { link },
     })),
     self.navigator.setAppBadge && n.unread ? self.navigator.setAppBadge(n.unread).catch(() => undefined) : undefined,

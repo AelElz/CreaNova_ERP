@@ -59,6 +59,7 @@ export const HELP_FR: HelpArticle[] = [
     slug: 'projects', title: 'Projets, fichiers et calendrier', icon: FolderKanban, summary: 'Où vit le travail : timelines de projet, vos fichiers, échéances.',
     sections: [
       { h: 'Projets', body: <p>Chaque projet a une timeline de livraisons, un tableau de tâches, tous ses fichiers, le brief, l’équipe et son dossier Drive. Changez le statut (Actif, En revue, Livré, Archivé) depuis la page du projet.</p> },
+      { h: 'Projets privés', body: <p>À la création d’un projet, choisissez <b>Seulement pour moi</b> pour le garder pour vous : personne d’autre ne le voit, admins compris. Appuyez sur <b>Publier pour l’équipe</b> sur sa page quand il est prêt. Tout le monde reçoit alors une notification, et il ne peut plus redevenir privé.</p> },
       { h: 'Mes fichiers', body: <p>Votre espace perso pour rushes, photos et documents. Créez des dossiers, importez, renommez, supprimez. Les admins peuvent consulter (sans modifier) les fichiers de chacun.</p> },
       { h: 'Partager un fichier ou un dossier', body: <p>Ouvrez son menu et choisissez <b>Partager</b>. Ajoutez des personnes par e-mail — chacune a son propre lien — ou activez <b>Toute personne ayant le lien</b> pour obtenir un lien à envoyer à n’importe quel client. Elles peuvent voir et télécharger sans compte. Retirez une personne ou désactivez le lien : il cesse aussitôt de fonctionner.</p> },
       { h: 'Calendrier', body: <p>Vue mensuelle des échéances de tâches et de projets. Cochez « Seulement mes tâches » pour vous concentrer.</p> },
@@ -67,9 +68,10 @@ export const HELP_FR: HelpArticle[] = [
   {
     slug: 'inbox', title: 'Notifications', icon: Inbox, summary: 'Tout ce qui a besoin de vous, derrière la cloche en haut à droite.',
     sections: [
-      { h: 'Ce qui arrive dans la boîte', body: <p>Validations et demandes de modifications, commentaires et réactions sur votre travail, mentions et messages privés, tâches assignées et changements de statut, ajout à un projet.</p> },
+      { h: 'Ce qui arrive dans la boîte', body: <p>Validations et demandes de modifications, nouveaux projets publiés pour l’équipe, livraisons, commentaires et réactions sur votre travail, tâches assignées et changements de statut, ajout à un projet. Les messages et appels ne sont pas dans cette liste : ils arrivent directement sur vos appareils.</p> },
       { h: 'La traiter', body: <p>Un clic ouvre l’élément. Passez sur <b>Non lues</b> pour ne voir que les nouveautés, puis <b>Tout marquer comme lu</b> quand vous avez fini. Les nouveautés s’affichent aussi en notification pendant que vous travaillez.</p> },
-      { h: 'Sur votre téléphone', body: <p>Ouvrez <b>Paramètres</b> et activez <b>Notifications sur cet appareil</b>. Sur iPhone, ajoutez d’abord le hub à l’écran d’accueil depuis le menu Partager de Safari, puis ouvrez-le depuis là. La déconnexion les désactive sur cet appareil.</p> },
+      { h: 'Points rouges', body: <p>Un point rouge signale une nouveauté à cet endroit. Il disparaît dès que vous ouvrez la page. Quand vous revenez sur le hub, un petit message sous la cloche résume ce que vous avez manqué.</p> },
+      { h: 'Sur votre téléphone', body: <p>Ouvrez <b>Paramètres</b> et activez <b>Notifications sur cet appareil</b>. Sur iPhone, ajoutez d’abord le hub à l’écran d’accueil depuis le menu Partager de Safari, puis ouvrez-le depuis là. Chaque nouveau message de vos conversations s’affiche alors aussitôt ; mettez une conversation en sourdine pour ne plus l’entendre. La déconnexion désactive les notifications sur cet appareil.</p> },
     ],
   },
   {

@@ -2,6 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { CurrentUser, type AuthUser } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
+import { visibleAsset, visibleProject } from '../common/project-access';
 import { assetSelect, userMiniSelect } from '../common/selects';
 
 /** ⌘K — one box to find projects, deliveries, people and files. */
@@ -19,13 +20,13 @@ export class SearchController {
 
     const [projects, deliveries, members, files] = await Promise.all([
       this.prisma.project.findMany({
-        where: { OR: [{ name: has }, { client: has }] },
+        where: { AND: visibleProject(me.id), OR: [{ name: has }, { client: has }] },
         take: 5,
         orderBy: { updatedAt: 'desc' },
         select: { id: true, name: true, slug: true, client: true, brand: true, status: true },
       }),
       this.prisma.submission.findMany({
-        where: { OR: [{ title: has }, { note: has }] },
+        where: { project: visibleProject(me.id), OR: [{ title: has }, { note: has }] },
         take: 6,
         orderBy: { createdAt: 'desc' },
         select: { id: true, title: true, version: true, createdAt: true, author: { select: userMiniSelect }, project: { select: { name: true, slug: true } } },
@@ -36,7 +37,7 @@ export class SearchController {
         select: userMiniSelect,
       }),
       this.prisma.asset.findMany({
-        where: { AND: [fileScope, { name: has }] },
+        where: { AND: [fileScope, visibleAsset(me.id), { name: has }] },
         take: 6,
         orderBy: { createdAt: 'desc' },
         select: { ...assetSelect, owner: { select: { name: true, username: true } } },

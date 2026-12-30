@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ChannelType, NotificationType } from '@prisma/client';
+import { ChannelType } from '@prisma/client';
 import {
   ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
@@ -117,8 +117,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     const ch = await this.prisma.channel.findUnique({ where: { id: channelId }, select: { name: true, type: true, members: { where: { muted: false }, select: { userId: true } } } });
     if (!ch || ch.type === ChannelType.PUBLIC) return;
     if (!(await this.redis.client.set(`call:announced:${channelId}`, '1', 'EX', 60, 'NX'))) return;
-    await this.notifications.notify(ch.members.map((m) => m.userId), {
-      type: NotificationType.CALL,
+    await this.notifications.alert(ch.members.map((m) => m.userId), {
       actorId: user.id,
       title: ch.type === ChannelType.DIRECT ? `${user.name} is calling` : `${user.name} started a call in ${ch.name}`,
       link: `/chat/${channelId}`,

@@ -3,6 +3,7 @@ import { NotificationType, Prisma, Role, Share } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { ActivityService } from '../activity/activity.service';
 import type { AuthUser } from '../common/decorators';
+import { hiddenFrom } from '../common/project-access';
 import { brandEmail, brandImages } from '../mail/brand-email';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -49,20 +50,20 @@ export class SharesService {
   /** The owner (or an admin) decides who gets in. For a project and the files delivered to it: whoever created the project, too. */
   private async target(user: AuthUser, t: ShareTarget) {
     if ([t.folderId, t.assetId, t.projectId].filter(Boolean).length !== 1) throw new BadRequestException('Choose one file, folder or project');
-    let item: { name: string; owners: (string | undefined)[] } | null = null;
+    let item: { name: string; owners: (string | undefined)[]; isPrivate?: boolean } | null | false = null;
     if (t.folderId) {
       const f = await this.prisma.folder.findUnique({ where: { id: t.folderId }, select: { name: true, ownerId: true } });
       item = f && { name: f.name, owners: [f.ownerId] };
     } else if (t.projectId) {
-      const p = await this.prisma.project.findUnique({ where: { id: t.projectId }, select: { name: true, createdById: true } });
-      item = p && { name: p.name, owners: [p.createdById] };
+      const p = await this.prisma.project.findUnique({ where: { id: t.projectId }, select: { name: true, createdById: true, isPrivate: true } });
+      item = p && !hiddenFrom(user.id, p) && { name: p.name, owners: [p.createdById], isPrivate: p.isPrivate };
     } else {
-      const a = await this.prisma.asset.findFirst({ where: { id: t.assetId, ...singleFile }, select: { name: true, ownerId: true, submissionId: true, project: { select: { createdById: true } } } });
-      item = a && { name: a.name, owners: [a.ownerId, a.submissionId ? a.project?.createdById : undefined] };
+      const a = await this.prisma.asset.findFirst({ where: { id: t.assetId, ...singleFile }, select: { name: true, ownerId: true, submissionId: true, project: { select: { createdById: true, isPrivate: true } } } });
+      item = a && !hiddenFrom(user.id, a.project) && { name: a.name, owners: [a.ownerId, a.submissionId ? a.project?.createdById : undefined], isPrivate: a.project?.isPrivate };
     }
     if (!item) throw new NotFoundException('Nothing to share here: it may have been deleted');
     if (!item.owners.includes(user.id) && user.role !== Role.ADMIN) throw new ForbiddenException();
-    return { name: item.name, where: t.folderId ? { folderId: t.folderId } : t.projectId ? { projectId: t.projectId } : { assetId: t.assetId! } };
+    return { name: item.name, isPrivate: !!item.isPrivate, where: t.folderId ? { folderId: t.folderId } : t.projectId ? { projectId: t.projectId } : { assetId: t.assetId! } };
   }
 
   async list(user: AuthUser, t: ShareTarget) {
@@ -79,13 +80,13 @@ export class SharesService {
   }
 
   async create(user: AuthUser, t: ShareTarget, rawEmail?: string) {
-    const { name, where } = await this.target(user, t);
+    const { name, where, isPrivate } = await this.target(user, t);
     const email = rawEmail?.trim().toLowerCase() || null;
     if (await this.prisma.share.findFirst({ where: { ...where, email }, select: { id: true } }))
       throw new ConflictException(email ? 'This person already has access' : 'This link already exists');
     const token = randomBytes(24).toString('base64url');
     const share = await this.prisma.share.create({ data: { ...where, email, tokenHash: hash(token), token: this.crypto.encrypt(token, CONTEXT), createdById: user.id } });
-    await this.activity.record(user.id, 'share.created', ...entity(where), { name });
+    if (!isPrivate) await this.activity.record(user.id, 'share.created', ...entity(where), { name });
     if (email) await this.tell(user, email, name, this.url(share));
     return { id: share.id };
   }
@@ -105,9 +106,9 @@ export class SharesService {
   async remove(user: AuthUser, id: string) {
     const share = await this.prisma.share.findUnique({ where: { id } });
     if (!share) return { ok: true }; // already gone
-    const { name } = await this.target(user, { folderId: share.folderId ?? undefined, assetId: share.assetId ?? undefined, projectId: share.projectId ?? undefined });
+    const { name, isPrivate } = await this.target(user, { folderId: share.folderId ?? undefined, assetId: share.assetId ?? undefined, projectId: share.projectId ?? undefined });
     await this.prisma.share.deleteMany({ where: { id } });
-    await this.activity.record(user.id, 'share.removed', ...entity(share), { name });
+    if (!isPrivate) await this.activity.record(user.id, 'share.removed', ...entity(share), { name });
     return { ok: true };
   }
 

@@ -1,9 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
-import { ChannelType, NotificationType, Prisma, Role } from '@prisma/client';
+import { ChannelType, Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuthUser } from '../common/decorators';
 import { assetSelect, userMiniSelect } from '../common/selects';
+import { unreadMessages } from '../common/unread-messages';
 import { RealtimeService } from './realtime.service';
 
 export const messageInclude = {
@@ -33,17 +34,17 @@ export class ChatService implements OnModuleInit {
       }
       const users = await this.prisma.user.findMany({ where: { isActive: true }, select: { id: true } });
       await this.prisma.channelMember.createMany({ data: users.map((u) => ({ channelId: general!.id, userId: u.id })), skipDuplicates: true });
-      const projects = await this.prisma.project.findMany({ where: { channel: null }, select: { id: true } });
+      const projects = await this.prisma.project.findMany({ where: { channel: null, isPrivate: false }, select: { id: true } });
       for (const p of projects) await this.syncProjectChannel(p.id);
     } catch (e) {
       this.log.warn(`Default channels: ${(e as Error).message}`);
     }
   }
 
-  /** One channel per project; its members follow the project team. */
+  /** One channel per project; its members follow the project team. A private project gets one when it is published. */
   async syncProjectChannel(projectId: string) {
     const project = await this.prisma.project.findUnique({ where: { id: projectId }, include: { members: true, channel: true } });
-    if (!project) return;
+    if (!project || project.isPrivate) return;
     const channel =
       project.channel ??
       (await this.prisma.channel.create({ data: { name: project.name, topic: `Project chat · ${project.client ?? ''}`.trim(), type: ChannelType.PROJECT, projectId } }));
@@ -238,12 +239,7 @@ export class ChatService implements OnModuleInit {
   }
 
   async unreadTotal(user: AuthUser) {
-    const [row] = await this.prisma.$queryRaw<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM "Message" m
-      JOIN "ChannelMember" cm ON cm."channelId" = m."channelId" AND cm."userId" = ${user.id} AND cm.muted = false
-      JOIN "Channel" c ON c.id = m."channelId" AND c.archived = false
-      WHERE m."createdAt" > cm."lastReadAt" AND m."authorId" <> ${user.id} AND m."parentId" IS NULL AND m."deletedAt" IS NULL`;
-    return { count: row?.n ?? 0 };
+    return { count: await unreadMessages(this.prisma, user.id) };
   }
 
   // ── messages ───────────────────────────────────────────────────────────
@@ -295,38 +291,35 @@ export class ChatService implements OnModuleInit {
     }
     await this.prisma.channelMember.updateMany({ where: { channelId, userId: user.id }, data: { lastReadAt: now } });
     this.rt.toChannel(channelId, 'message:new', msg);
-    await this.notifyFor(user, ch, msg.id, body, !!dto.parentId, dto.parentId);
+    void this.notifyFor(user, ch, msg.id, body, !!dto.parentId, dto.parentId).catch((e) => this.log.warn(`Announcing message: ${(e as Error).message}`));
     return msg;
   }
 
+  /**
+   * Every message reaches the phones of everyone in the conversation, except those who muted it.
+   * Being mentioned, or a reply in your thread, gets through a mute.
+   */
   private async notifyFor(user: AuthUser, ch: { id: string; name: string; type: ChannelType }, messageId: string, body: string, isReply: boolean, parentId?: string) {
     const link = `/chat/${ch.id}${parentId ? `?thread=${parentId}` : `?m=${messageId}`}`;
-    const preview = body.slice(0, 140) || 'Sent an attachment';
-    const memberIds = (await this.prisma.channelMember.findMany({ where: { channelId: ch.id, muted: false }, select: { userId: true } })).map((m) => m.userId);
-    if (ch.type === ChannelType.DIRECT) {
-      await this.notifications.notify(memberIds, { type: NotificationType.DIRECT_MESSAGE, actorId: user.id, title: `${user.name} sent you a message`, body: preview, link });
-      return;
+    const members = await this.prisma.channelMember.findMany({ where: { channelId: ch.id }, select: { userId: true, muted: true, user: { select: { username: true } } } });
+    const names = new Set(Array.from(body.matchAll(MENTION)).map((m) => m[1].toLowerCase()));
+    const mentioned = new Set(members.filter((m) => names.has(m.user.username.toLowerCase())).map((m) => m.userId));
+    // Anyone can read an open channel, so someone outside it can be called in. Nobody hears about a private one.
+    if (ch.type === ChannelType.PUBLIC && names.size) {
+      const users = await this.prisma.user.findMany({ where: { username: { in: Array.from(names) } }, select: { id: true } });
+      for (const u of users) mentioned.add(u.id);
     }
-    const usernames = Array.from(new Set(Array.from(body.matchAll(MENTION)).map((m) => m[1].toLowerCase())));
-    let targets: string[] = [];
-    if (usernames.includes('channel') || usernames.includes('here')) targets = memberIds;
-    else if (usernames.length) {
-      const users = await this.prisma.user.findMany({ where: { username: { in: usernames } }, select: { id: true } });
-      targets = users.map((u) => u.id);
-    }
-    if (isReply && parentId) {
-      const participants = await this.prisma.message.findMany({ where: { OR: [{ id: parentId }, { parentId }] }, select: { authorId: true }, distinct: ['authorId'] });
-      targets.push(...participants.map((p) => p.authorId));
-    }
-    if (targets.length) {
-      await this.notifications.notify(targets, {
-        type: NotificationType.MESSAGE_MENTION,
-        actorId: user.id,
-        title: isReply ? `${user.name} replied in a thread in #${ch.name}` : `${user.name} mentioned you in #${ch.name}`,
-        body: preview,
-        link,
-      });
-    }
+    const inThread = new Set(isReply && parentId
+      ? (await this.prisma.message.findMany({ where: { OR: [{ id: parentId }, { parentId }] }, select: { authorId: true }, distinct: ['authorId'] })).map((p) => p.authorId)
+      : []);
+    const present = new Set(members.map((m) => m.userId));
+    const replied = members.filter((m) => inThread.has(m.userId) && !mentioned.has(m.userId)).map((m) => m.userId);
+    const rest = members.filter((m) => !m.muted && !mentioned.has(m.userId) && !inThread.has(m.userId)).map((m) => m.userId);
+    const where = ch.type === ChannelType.DIRECT ? (present.size > 2 ? ' in your group' : '') : ` in #${ch.name}`;
+    const tell = (ids: string[], title: string) => this.notifications.alert(ids, { actorId: user.id, title, link });
+    await tell(Array.from(mentioned), `${user.name} mentioned you${where}`);
+    await tell(replied, `${user.name} replied in a thread${where}`);
+    await tell(rest, where ? `${user.name} sent a message${where}` : `${user.name} sent you a message`);
   }
 
   async systemMessage(channelId: string, authorId: string, body: string) {

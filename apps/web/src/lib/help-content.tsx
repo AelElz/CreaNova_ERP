@@ -65,6 +65,7 @@ const HELP_EN: HelpArticle[] = [
     slug: 'projects', title: 'Projects, files & calendar', icon: FolderKanban, summary: 'Where work lives: project timelines, your files, deadlines.',
     sections: [
       { h: 'Projects', body: <p>Each project has a delivery timeline, tasks board, all files, the brief, the team and its Drive folder. Change the status (Active, In review, Delivered, Archived) from the project page.</p> },
+      { h: 'Private projects', body: <p>When you create a project, choose <b>Only for me</b> to keep it to yourself: nobody else sees it, admins included. Press <b>Publish to the team</b> on its page when it is ready. Everyone then gets a notification, and it can’t be made private again.</p> },
       { h: 'My files', body: <p>Your personal space for rushes, photos and documents. Create folders, upload, rename, delete. Admins can view (not edit) anyone’s files.</p> },
       { h: 'Share a file, folder or project', body: <p>Open the menu of a file or folder and choose <b>Share</b>. The button is also in the file preview, and at the top of a project you created: a project link shows every file delivered to it. Add people by e-mail — each gets their own link — or turn on <b>Anyone with the link</b> to get one link for any client. They can view and download without an account. Remove a person or turn the link off, and it stops working at once.</p> },
       { h: 'Calendar', body: <p>Month view of task due dates and project deadlines. Tick “Only my tasks” to focus.</p> },
@@ -73,9 +74,10 @@ const HELP_EN: HelpArticle[] = [
   {
     slug: 'inbox', title: 'Notifications', icon: Inbox, summary: 'Everything that needs you, behind the bell at the top right.',
     sections: [
-      { h: 'What you get notified about', body: <p>Approvals and change requests, comments and reactions on your work, mentions and direct messages, task assignments and status changes, and being added to a project.</p> },
+      { h: 'What you get notified about', body: <p>Approvals and change requests, new projects published to the team, deliveries, comments and reactions on your work, task assignments and status changes, and being added to a project. Chat messages and calls are not in this list: they go straight to your devices.</p> },
       { h: 'Working through it', body: <p>One click opens the item. Switch to <b>Unread</b> to see only what’s new, and <b>Mark all read</b> when you’re done. New items also pop up as a toast while you work.</p> },
-      { h: 'On your phone', body: <p>Open <b>Settings</b> and turn on <b>Notifications on this device</b>. On iPhone, first add the hub to your Home Screen from Safari’s Share menu and open it from there. Signing out turns them off on that device.</p> },
+      { h: 'Red dots', body: <p>A red dot means something new is waiting there. It goes away once you open that page. When you come back to the hub, a small message under the bell sums up what you missed.</p> },
+      { h: 'On your phone', body: <p>Open <b>Settings</b> and turn on <b>Notifications on this device</b>. On iPhone, first add the hub to your Home Screen from Safari’s Share menu and open it from there. Every new message in your conversations then pops up at once; mute a conversation to keep it quiet. Signing out turns notifications off on that device.</p> },
     ],
   },
   {

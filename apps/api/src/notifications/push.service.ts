@@ -1,10 +1,14 @@
 import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import type { PushSubscription } from '@prisma/client';
+import type { NotificationType, PushSubscription } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import * as webpush from 'web-push';
+import { unreadMessages } from '../common/unread-messages';
 import { PrismaService } from '../prisma/prisma.service';
 import { FieldCrypto } from '../security/field-crypto';
 import type { PushDeviceDto } from './push.dto';
+
+/** The bell is for the studio's work. Conversations have their own tab and go straight to people's devices. */
+export const CHAT_TYPES: NotificationType[] = ['DIRECT_MESSAGE', 'MESSAGE_MENTION', 'CALL'];
 
 const CONTEXT = 'PushSubscription.data';
 const MAX_DEVICES = 10;
@@ -83,8 +87,11 @@ export class PushService {
     try {
       const devices = await this.prisma.pushSubscription.findMany({ where: { userId, lastSeenAt: { gte: new Date(Date.now() - FORGET_AFTER_MS) } } });
       if (!devices.length) return 0;
-      const unread = await this.prisma.notification.count({ where: { recipientId: userId, readAt: null } });
-      const payload = JSON.stringify({ title: n.title.slice(0, 160), link: n.link ?? '/inbox', unread });
+      const [bell, messages] = await Promise.all([
+        this.prisma.notification.count({ where: { recipientId: userId, readAt: null, type: { notIn: CHAT_TYPES } } }),
+        unreadMessages(this.prisma, userId),
+      ]);
+      const payload = JSON.stringify({ title: n.title.slice(0, 160), link: n.link ?? '/inbox', unread: bell + messages });
       const sent = await Promise.all(devices.map((d) => this.deliver(d, payload)));
       return sent.filter(Boolean).length;
     } catch (e) {

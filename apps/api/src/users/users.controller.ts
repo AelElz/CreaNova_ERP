@@ -26,8 +26,8 @@ export class UsersController {
   }
 
   @Get(':id/portfolio')
-  portfolio(@Param('id') id: string, @Query('cursor') cursor?: string) {
-    return this.users.portfolio(id, cursor);
+  portfolio(@CurrentUser() me: AuthUser, @Param('id') id: string, @Query('cursor') cursor?: string) {
+    return this.users.portfolio(me.id, id, cursor);
   }
 
   @Patch('me')

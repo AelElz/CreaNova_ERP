@@ -26,7 +26,8 @@ import { CreateSheet, InstallBanner, MobileTabBar, TAB_ORDER, tabOf } from './mo
 import { tr } from '@/lib/i18n';
 import { AssistantProvider } from './assistant-conversation';
 import { Welcome } from './welcome';
-import { BellButton, NotificationPanel, useUnreadCount } from './notifications';
+import { BellButton, NotificationPanel, useSeenPage, useUnread } from './notifications';
+import { WhatsNew } from './whats-new';
 import { useSeen } from '@/lib/away';
 import { forgetThisDevice } from '@/lib/push';
 import { useSmoothWheel } from '@/lib/smooth-wheel';
@@ -136,12 +137,14 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   useSmoothWheel();
   useWarmUp(loadDialogs);
 
-  const unreadInbox = useUnreadCount();
-  usePushLinks(unreadInbox);
+  const unread = useUnread();
+  useSeenPage(pathname, unread.count);
   const approvals = useQuery({ queryKey: ['access', 'count'], queryFn: () => api<{ count: number }>('/access/pending-count'), enabled: isAdmin, refetchInterval: 30_000 });
-  const inboxCount = unreadInbox + (isAdmin ? approvals.data?.count ?? 0 : 0);
+  const bellNews = unread.count > 0 || (isAdmin && !!approvals.data?.count);
   const unreadChat = useQuery({ queryKey: ['chat', 'unread'], queryFn: () => api<{ count: number }>('/chat/unread'), refetchInterval: 120_000 });
-  const myOpen = useQuery({ queryKey: ['tasks', 'list', 'assignee=me&open=1'], queryFn: () => api<Task[]>('/tasks?assignee=me&open=1'), select: (r) => r.length, refetchInterval: 300_000 }); // same list as Today: one request
+  const news = { projects: unread.projects > 0, chat: !!unreadChat.data?.count, tasks: unread.tasks > 0 };
+  // A tapped notification opens a page, so nothing may stay on top of it. Forms stay: they can hold something half written.
+  usePushLinks(unread.count + (unreadChat.data?.count ?? 0), () => { setBellOpen(false); setSearchOpen(false); setHelpOpen(false); setCreateOpen(false); });
 
   useGlobalShortcuts({
     createTask: () => setTask({ open: true }),
@@ -185,7 +188,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   const deliveryActions = useMemo(() => ({ openDelivery: (projectId?: string, task?: DeliveryTask, draft?: DeliveryDraft) => setDelivery({ open: true, projectId, task, draft }) }), []);
 
   const sidebar = (
-    <Sidebar user={user} counts={{ tasks: myOpen.data, chat: unreadChat.data?.count }} onSearch={() => setSearchOpen(true)}
+    <Sidebar user={user} news={news} onSearch={() => setSearchOpen(true)}
       create={{ delivery: () => setDelivery({ open: true }), task: () => setTask({ open: true }), message: () => setMessage({ open: true, mode: 'dm' }) }} />
   );
 
@@ -224,14 +227,14 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
                   ? <span className="flex flex-1 items-center gap-2.5 truncate pl-2 text-lg font-semibold tracking-tight"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-teal-500"><img src="/logo-white.svg" alt="" className="h-5 w-5" /></span>CreaNova</span>
                   : <span className={cn('flex-1 truncate text-lg font-semibold tracking-tight', TAB_ORDER.includes(pathname) && 'pl-2')}>{mobileTitle}</span>}
                 <button onClick={() => setSearchOpen(true)} className="touch-press flex h-11 w-11 items-center justify-center rounded-xl hover:bg-hover" aria-label={tr('Search')}><Search className="h-5 w-5" /></button>
-                <BellButton count={inboxCount} onClick={() => setBellOpen(true)} className="h-11 w-11" />
+                <BellButton news={bellNews} onClick={() => setBellOpen(true)} className="h-11 w-11" />
               </div>
             </header>
           )}
 
           <main className="lg:pb-2 lg:pr-2">
             <div style={{ viewTransitionName: 'app-bell' }} className="sticky top-0 z-20 hidden h-11 items-center justify-end bg-frame pr-1 lg:flex">
-              <BellButton count={inboxCount} onClick={() => setBellOpen(true)} className="h-9 w-10" />
+              <BellButton news={bellNews} onClick={() => setBellOpen(true)} className="h-9 w-10" />
             </div>
             <div className={cn('overflow-x-clip bg-canvas lg:rounded-xl lg:border lg:border-line',
               fullBleed
@@ -251,10 +254,11 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
         <Once open={searchOpen}><CommandPalette open={searchOpen} onOpenChange={setSearchOpen} /></Once>
         <Once open={helpOpen}><ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} /></Once>
         <UploadTray />
+        <WhatsNew userId={user.id} hidden={bellOpen || inConversation} openBell={() => setBellOpen(true)} />
         <NotificationPanel open={bellOpen} onOpenChange={setBellOpen} />
         {!inConversation && (
           <>
-            <MobileTabBar chatUnread={unreadChat.data?.count} myOpen={myOpen.data} onCreate={() => setCreateOpen(true)} />
+            <MobileTabBar news={news} onCreate={() => setCreateOpen(true)} />
             <InstallBanner />
           </>
         )}

@@ -6,12 +6,12 @@ import { Clapperboard, Download, FolderKanban, ListPlus, MessageSquarePlus, Mess
 import { cn } from '@/lib/utils';
 import { haptic, spring, type SpringHandle } from '@/lib/spring';
 import { Dialog } from './ui/dialog';
-import { CountBadge } from './ui/count-badge';
+import { NewDot } from './ui/new-dot';
 import { Avatar } from './ui/misc';
 import { useMe } from '@/lib/session';
 import { tr } from '@/lib/i18n';
 
-type Tab = { href: string; label: string; icon?: typeof SunMedium; badge?: number };
+type Tab = { href: string; label: string; icon?: typeof SunMedium; news?: boolean };
 
 /** The tabs from left to right: pages slide the same way the thumb moves. */
 export const TAB_ORDER = ['/', '/projects', '/chat', '/you'];
@@ -25,7 +25,7 @@ export function tabOf(pathname: string) {
 }
 
 /** Phone-only bottom navigation — a floating glass capsule, the main way to move around on a phone. */
-export function MobileTabBar({ chatUnread, myOpen, onCreate }: { chatUnread?: number; myOpen?: number; onCreate: () => void }) {
+export function MobileTabBar({ news, onCreate }: { news: { projects: boolean; chat: boolean; tasks: boolean }; onCreate: () => void }) {
   const pathname = usePathname();
   const me = useMe();
   // The drop leaves as soon as a tab is tapped; it does not wait for the page.
@@ -34,11 +34,11 @@ export function MobileTabBar({ chatUnread, myOpen, onCreate }: { chatUnread?: nu
     (tapped?.from === pathname ? tapped.href : tabOf(pathname)) === href;
   const left: Tab[] = [
     { href: '/', label: tr('Today'), icon: SunMedium },
-    { href: '/projects', label: tr('Projects'), icon: FolderKanban },
+    { href: '/projects', label: tr('Projects'), icon: FolderKanban, news: news.projects },
   ];
   const right: Tab[] = [
-    { href: '/chat', label: tr('Chat'), icon: MessagesSquare, badge: chatUnread },
-    { href: '/you', label: tr('You'), badge: myOpen },
+    { href: '/chat', label: tr('Chat'), icon: MessagesSquare, news: news.chat },
+    { href: '/you', label: tr('You'), news: news.tasks },
   ];
   const slot = [...left, null, ...right].findIndex((t) => !!t && isActive(t.href)); // null = the "+" in the middle
 
@@ -79,7 +79,7 @@ export function MobileTabBar({ chatUnread, myOpen, onCreate }: { chatUnread?: nu
           {t.icon
             ? <t.icon className="h-[26px] w-[26px]" strokeWidth={active ? 2.3 : 1.8} />
             : <Avatar user={me} size={28} className={cn('block text-center leading-7 ring-[1.5px] transition-shadow', active ? 'ring-teal-600 dark:ring-teal-300' : 'ring-ink/15')} />}
-          <CountBadge count={t.badge} className="absolute -right-3 -top-2" />
+          <NewDot show={t.news} className="absolute -right-1 -top-0.5" />
         </span>
         <span className="sr-only">{t.label}</span>
       </Link>

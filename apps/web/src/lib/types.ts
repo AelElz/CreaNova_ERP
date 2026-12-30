@@ -63,6 +63,7 @@ export interface Project extends ProjectLite {
   status: ProjectStatus;
   dueDate: string | null;
   coverAssetId: string | null;
+  isPrivate: boolean;
   driveFolderId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -191,7 +192,7 @@ export interface Reaction {
 
 export interface Notification {
   id: string;
-  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT' | 'DIRECT_MESSAGE' | 'MESSAGE_MENTION' | 'TASK_ASSIGNED' | 'TASK_STATUS' | 'TASK_COMMENT' | 'FILE_SHARED' | 'CALL' | 'ACCESS_REQUEST';
+  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT' | 'PROJECT_NEW' | 'DIRECT_MESSAGE' | 'MESSAGE_MENTION' | 'TASK_ASSIGNED' | 'TASK_STATUS' | 'TASK_COMMENT' | 'FILE_SHARED' | 'CALL' | 'ACCESS_REQUEST';
   title: string;
   body: string | null;
   link: string | null;

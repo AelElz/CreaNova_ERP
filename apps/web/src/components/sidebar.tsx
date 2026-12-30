@@ -12,19 +12,19 @@ import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 import { Avatar } from './ui/misc';
-import { CountBadge } from './ui/count-badge';
+import { NewDot } from './ui/new-dot';
 import { Disclosure } from './ui/disclosure';
 import { Menu, MenuItem, MenuSeparator } from './ui/menu';
 
-type Item = { href: string; label: string; icon: typeof Search; count?: number; also?: string };
+type Item = { href: string; label: string; icon: typeof Search; news?: boolean; also?: string };
 
 /**
  * The places of every working day, always in the same spot. Everything used less often waits
  * under "More", and account things sit behind your name.
  */
-export function Sidebar({ user, counts, onSearch, create }: {
+export function Sidebar({ user, news, onSearch, create }: {
   user: User;
-  counts: { tasks?: number; chat?: number };
+  news: { projects: boolean; chat: boolean; tasks: boolean };
   onSearch: () => void;
   create: { delivery: () => void; task: () => void; message: () => void };
 }) {
@@ -35,9 +35,9 @@ export function Sidebar({ user, counts, onSearch, create }: {
   const isActive = (i: Item) => (i.href === '/' ? pathname === '/' : [i.href, i.also].some((h) => h && (pathname === h || pathname.startsWith(`${h}/`))));
   const main: Item[] = [
     { href: '/', label: tr('Today'), icon: SunMedium },
-    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, count: counts.tasks },
-    { href: '/projects', label: tr('Projects'), icon: FolderKanban, also: '/deliveries' },
-    { href: '/chat', label: tr('Chat'), icon: MessagesSquare, count: counts.chat },
+    { href: '/tasks', label: tr('Tasks'), icon: ListChecks, news: news.tasks },
+    { href: '/projects', label: tr('Projects'), icon: FolderKanban, news: news.projects, also: '/deliveries' },
+    { href: '/chat', label: tr('Chat'), icon: MessagesSquare, news: news.chat },
   ];
   const more: Item[] = [
     { href: '/calendar', label: tr('Calendar'), icon: CalendarDays },
@@ -122,7 +122,7 @@ function NavList({ items, isActive, label }: { items: Item[]; isActive: (i: Item
             className={cn('relative flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-base font-medium transition-colors max-lg:h-12', on ? 'text-teal-700 dark:text-teal-300' : 'text-ink-2 hover:bg-hover hover:text-ink')}>
             <i.icon className={cn('h-[18px] w-[18px]', on ? '' : 'text-muted')} />
             <span className="flex-1 truncate">{i.label}</span>
-            <CountBadge count={i.count} />
+            <NewDot show={i.news} />
           </Link>
         );
       })}

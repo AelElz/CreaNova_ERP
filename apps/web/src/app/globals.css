@@ -32,7 +32,7 @@
   --c-action: #edf3ef;
   --c-action-hover: #dce8df;
   --c-action-ink: #20332b;
-  --c-alert: #ff3040; /* new for you: notification numbers and dots */
+  --c-alert: #ff3040; /* new for you: notification dots */
   --c-shadow: 0 0 0;
   color-scheme: light;
 }
@@ -493,6 +493,10 @@ html { -webkit-tap-highlight-color: transparent; }
 @keyframes scroll-soft { from { opacity: .35; transform: translateY(36px) scale(.97); } to { opacity: 1; transform: none; } }
 
 /* behind the bell */
+/* the small "while you were away" bubble pops out of the bell and leaves by itself */
+@keyframes whats-new { 0% { opacity: 0; transform: scale(.6); } 4%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.9); } }
+.whats-new { top: calc(env(safe-area-inset-top) + 60px); transform-origin: calc(100% - 20px) 0; animation: whats-new 6s cubic-bezier(.22, 1, .36, 1) both; }
+@media (min-width: 64rem) { .whats-new { top: 50px; } }
 @keyframes notif-in { from { transform: translateX(100%); } }
 @keyframes notif-drop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 .notif-panel { transform-origin: calc(100% - 20px) 0; }

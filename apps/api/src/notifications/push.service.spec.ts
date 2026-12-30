@@ -17,7 +17,7 @@ function setup(rows: Record<string, unknown>[] = [], updated = 0) {
     upsert: jest.fn(), findMany: jest.fn().mockResolvedValue(rows),
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }), updateMany: jest.fn().mockResolvedValue({ count: updated }),
   };
-  const service = new PushService({ pushSubscription: push, notification: { count: jest.fn().mockResolvedValue(3) } } as never);
+  const service = new PushService({ pushSubscription: push, notification: { count: jest.fn().mockResolvedValue(3) }, $queryRaw: jest.fn().mockResolvedValue([{ n: 2 }]) } as never);
   return { service, push };
 }
 
@@ -67,7 +67,7 @@ describe('notifications on devices', () => {
     const n = { title: 'Omar sent you a message', body: 'the secret text', link: '/chat/1' };
     expect(await service.send('sara', n)).toBe(1);
     expect(send.mock.calls[0][0]).toEqual(device);
-    expect(JSON.parse(send.mock.calls[0][1])).toEqual({ title: n.title, link: '/chat/1', unread: 3 });
+    expect(JSON.parse(send.mock.calls[0][1])).toEqual({ title: n.title, link: '/chat/1', unread: 5 });
   });
 
   it('forgets a device that is gone, keeps it after a passing failure, and never throws', async () => {
