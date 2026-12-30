@@ -10,6 +10,7 @@ import { renewSession, sessionCookieName, sessionCookieOptions, setSessionCookie
 import { CurrentUser, Public, type AuthUser } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { userPublicSelect } from '../common/selects';
+import { TERMS_VERSION } from '../common/terms';
 
 class LoginDto {
   @IsString() identifier: string; // e-mail or username
@@ -72,7 +73,8 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   async me(@CurrentUser() user: AuthUser, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await renewSession(req, res, this.jwt, user);
-    return this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: userPublicSelect });
+    const { termsVersion, ...me } = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { ...userPublicSelect, termsVersion: true } });
+    return { ...me, needsTerms: termsVersion < TERMS_VERSION };
   }
 
   @Post('seen')

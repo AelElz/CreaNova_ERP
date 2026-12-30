@@ -73,6 +73,7 @@ model User {
   jobTitle     String? // "Video editor", "Videographer", ...
   phone        String? // shown to admins only
   termsAcceptedAt DateTime? // set when the account came from the sign-up form
+  termsVersion Int @default(0) // edition of the terms they accepted (see common/terms.ts)
   brand        Brand     @default(CREANOVA)
   bio          String?
   avatarKey    String? // storage key of the avatar image
@@ -96,6 +97,7 @@ model User {
   reviews        Submission[]    @relation("SubmissionReviewer")
   notifications  Notification[]  @relation("NotificationRecipient")
   notificationsSent Notification[] @relation("NotificationActor")
+  pushDevices    PushSubscription[]
   reactions      Reaction[]
   resetTokens    PasswordResetToken[]
   uploads        UploadSession[]
@@ -328,6 +330,8 @@ enum NotificationType {
   TASK_STATUS
   TASK_COMMENT
   FILE_SHARED // someone gave you access to a file or folder
+  CALL // someone started a call in a direct message or group you are in
+  ACCESS_REQUEST // admins: someone asked for an account
 }
 
 model Notification {
@@ -344,6 +348,19 @@ model Notification {
   createdAt   DateTime         @default(now())
 
   @@index([recipientId, readAt, createdAt])
+}
+
+/// A phone or computer whose owner accepted notifications (Web Push). Signing out deletes the row.
+model PushSubscription {
+  id           String   @id @default(cuid())
+  endpointHash String   @unique // sha256 of the device's push address
+  data         String // the address and its keys, encrypted (see security/field-crypto.ts)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  acceptedAt   DateTime @default(now()) // when they pressed "Accept"
+  lastSeenAt   DateTime @default(now()) // last time the hub was opened there
+
+  @@index([userId])
 }
 
 model Reaction {
@@ -539,5 +556,6 @@ model AccessRequest {
   roleKey String? // studio role the person asked for; the admin decides
   photoKey String?
   termsAcceptedAt DateTime?
+  termsVersion Int @default(0) // edition of the terms they accepted (see common/terms.ts)
   createdAt DateTime @default(now())
 }

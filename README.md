@@ -90,6 +90,7 @@ On the VPS, schedule it with cron (see the comment at the top of the script).
 |---|---|---|
 | Google Drive storage | Shared Drive + service account JSON | `apps/api/.env` → `STORAGE_DRIVER=gdrive`, `GOOGLE_*` |
 | Google sign-in | Google Cloud OAuth client | `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID/SECRET` |
+| Phone notifications | Nothing: `./scripts/setup-push.sh .env.docker` (or `apps/api/.env`) makes the keys | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` — keep them, new keys switch everybody off. Needs HTTPS (or localhost); iPhones also need the hub on the Home Screen |
 | Reset-password e-mails | Any SMTP account (Workspace, Resend, Brevo) | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` — until then the link is printed in the API console |
 | VPS + domain + HTTPS | Server access | see "Moving to the VPS" |
 | Amoera font licence | Confirm web-embedding rights (same file as the website) | `apps/web/src/fonts` |

@@ -35,6 +35,10 @@ export class CompleteProfileDto {
   @Equals(true, { message: 'Accept the terms and conditions to continue' }) terms: boolean;
 }
 
+export class AcceptTermsDto {
+  @Equals(true, { message: 'Accept the terms and conditions to continue' }) terms: boolean;
+}
+
 export class ResetPasswordDto {
   @IsString() @MinLength(8) password: string;
 }

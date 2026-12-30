@@ -75,6 +75,7 @@ const HELP_EN: HelpArticle[] = [
     sections: [
       { h: 'What you get notified about', body: <p>Approvals and change requests, comments and reactions on your work, mentions and direct messages, task assignments and status changes, and being added to a project.</p> },
       { h: 'Working through it', body: <p>One click opens the item. Switch to <b>Unread</b> to see only what’s new, and <b>Mark all read</b> when you’re done. New items also pop up as a toast while you work.</p> },
+      { h: 'On your phone', body: <p>Open <b>Settings</b> and turn on <b>Notifications on this device</b>. On iPhone, first add the hub to your Home Screen from Safari’s Share menu and open it from there. Signing out turns them off on that device.</p> },
     ],
   },
   {

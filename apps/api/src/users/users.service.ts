@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordService } from '../auth/password.service';
 import { assetSelect, userPublicSelect } from '../common/selects';
+import { acceptedTerms } from '../common/terms';
 import { AdminUpdateUserDto, CompleteProfileDto, CreateUserDto, UpdateProfileDto } from './users.dto';
 
 @Injectable()
@@ -78,7 +79,7 @@ export class UsersService {
     try {
       const { count } = await this.prisma.user.updateMany({
         where: { id, needsProfile: true },
-        data: { name, username: dto.username, jobTitle: dto.jobTitle?.trim() || null, termsAcceptedAt: new Date(), needsProfile: false },
+        data: { name, username: dto.username, jobTitle: dto.jobTitle?.trim() || null, ...acceptedTerms(), needsProfile: false },
       });
       if (!count) throw new ConflictException('Your profile is already set up');
     } catch (e) {
@@ -88,6 +89,10 @@ export class UsersService {
       throw e;
     }
     return this.prisma.user.findUniqueOrThrow({ where: { id }, select: userPublicSelect });
+  }
+
+  async acceptTerms(id: string) {
+    await this.prisma.user.update({ where: { id }, data: acceptedTerms() });
   }
 
   async resetPassword(id: string, password: string) {

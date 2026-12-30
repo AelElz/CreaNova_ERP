@@ -18,9 +18,10 @@ describe('Google sign-in', () => {
     set: async (key: string, value: string) => flows.set(key, value),
     getdel: async (key: string) => { const value = flows.get(key); flows.delete(key); return value; },
   } };
+  const notifyAdmins = jest.fn();
   const service = new GoogleLoginService(redis as unknown as RedisService,
     { user: { findUnique: users, updateMany: link }, activity: { create: jest.fn() },
-      accessRequest: { findUnique: requests, findFirst: formRequest, upsert: file, deleteMany: clearRequest } } as unknown as PrismaService);
+      accessRequest: { findUnique: requests, findFirst: formRequest, upsert: file, deleteMany: clearRequest } } as unknown as PrismaService, { notifyAdmins } as never);
 
   beforeEach(() => {
     jest.clearAllMocks();

@@ -8,6 +8,8 @@ const SECTIONS: [string, string][] = [
   ['What you upload', 'Only upload files that you have the right to use and share. Do not upload anything illegal or harmful, or anything that breaks another person’s rights.'],
   ['Confidentiality', 'Projects, client files and conversations in the hub are private. Do not share them outside the studio without permission.'],
   ['Information we keep', 'We keep your name, e-mail, phone number, role and photo, together with the files, messages and activity you create in the hub. We use them to run the hub and organise the studio’s work.'],
+  ['How you use the hub', 'The hub records what you do in it, such as deliveries, reviews and comments, and when you last opened it. We do not ask for your location, show advertising or use outside tracking.'],
+  ['Notifications on your devices', 'Notifications are optional: we send them only to devices where you accepted them. For each one we store its notification address, encrypted, until you turn notifications off or sign out there. Notifications travel encrypted through the service of your device or browser (Apple, Google, Mozilla or Microsoft). They say who did what and can name a file, task or project, but never contain the text of a message.'],
   ['Who can see it', 'Team members can see your name, e-mail, role and photo. Your phone number is shown to studio admins only. Your password is stored encrypted and nobody can read it.'],
   ['Changing or deleting your information', 'Ask a studio admin if you want to see, correct or delete your information. If your request is refused, the details you sent in the form are deleted.'],
   ['Closing an account', 'The studio can disable an account when someone leaves the team or does not follow these terms.'],

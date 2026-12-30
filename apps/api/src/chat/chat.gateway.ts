@@ -1,9 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { ChannelType, NotificationType } from '@prisma/client';
 import {
   ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { RealtimeService } from './realtime.service';
@@ -30,7 +32,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   @WebSocketServer() server: Server;
   private log = new Logger('ChatGateway');
 
-  constructor(private jwt: JwtService, private prisma: PrismaService, private redis: RedisService, private rt: RealtimeService) {}
+  constructor(private jwt: JwtService, private prisma: PrismaService, private redis: RedisService, private rt: RealtimeService, private notifications: NotificationsService) {}
 
   afterInit(server: Server) {
     this.rt.server = server;
@@ -106,7 +108,21 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     socket.data.calls = Array.from(new Set([...(socket.data.calls ?? []), body.channelId]));
     const list = await this.participants(body.channelId);
     this.server.to(`channel:${body.channelId}`).emit('call:participants', { channelId: body.channelId, participants: list });
+    if (!existing.length) void this.announceCall(user, body.channelId).catch((e) => this.log.warn(`Announcing call: ${(e as Error).message}`));
     return { ok: true, peers: existing.map((p) => p.socketId) };
+  }
+
+  /** First person in: tell the others, at most once a minute. Not for open channels, where a call is for whoever is around. */
+  private async announceCall(user: SocketUser, channelId: string) {
+    const ch = await this.prisma.channel.findUnique({ where: { id: channelId }, select: { name: true, type: true, members: { where: { muted: false }, select: { userId: true } } } });
+    if (!ch || ch.type === ChannelType.PUBLIC) return;
+    if (!(await this.redis.client.set(`call:announced:${channelId}`, '1', 'EX', 60, 'NX'))) return;
+    await this.notifications.notify(ch.members.map((m) => m.userId), {
+      type: NotificationType.CALL,
+      actorId: user.id,
+      title: ch.type === ChannelType.DIRECT ? `${user.name} is calling` : `${user.name} started a call in ${ch.name}`,
+      link: `/chat/${channelId}`,
+    });
   }
 
   @SubscribeMessage('call:signal')

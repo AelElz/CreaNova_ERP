@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Creates .env.docker (git-ignored) with fresh random secrets the first time `make dev` runs.
-# Never overwrites an existing file — the data in the Docker volumes needs the same keys.
+# Never changes what is already in an existing file — the data in the Docker volumes needs the same keys.
 set -euo pipefail
 F=.env.docker
-[ -f "$F" ] && exit 0
+[ -f "$F" ] && exec ./scripts/setup-push.sh "$F" # older installs: adds the notification keys if they are missing
 umask 077
 cat > "$F" <<ENV
 # Local Docker stack — generated $(date +%F). Keep this file: the database and password
@@ -25,3 +25,4 @@ SEED_MEMBER_EMAIL=editor@creanova.ma
 SEED_MEMBER_PASSWORD=Member-$(openssl rand -hex 6)
 ENV
 echo "  🔐  Created .env.docker with new random secrets"
+./scripts/setup-push.sh "$F"

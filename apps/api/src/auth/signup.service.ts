@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { brandImages, signupReceivedEmail, type MailLang } from '../mail/brand-email';
 import { MailService } from '../mail/mail.service';
+import { acceptedTerms } from '../common/terms';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { PasswordService } from './password.service';
@@ -41,7 +43,7 @@ const MAX_WAITING = 200;
 @Injectable()
 export class SignupService {
   private log = new Logger('Signup');
-  constructor(private db: PrismaService, private passwords: PasswordService, private storage: StorageService, private mail: MailService) {}
+  constructor(private db: PrismaService, private passwords: PasswordService, private storage: StorageService, private mail: MailService, private notifications: NotificationsService) {}
 
   roles() {
     return this.db.studioRole.findMany({ orderBy: { label: 'asc' }, select: { key: true, label: true } });
@@ -74,13 +76,14 @@ export class SignupService {
           phone: dto.phone,
           roleKey: dto.role,
           passwordHash: await this.passwords.hash(dto.password),
-          termsAcceptedAt: new Date(),
+          ...acceptedTerms(),
         },
       });
     } catch (e) {
       await this.storage.removeLocal(photoKey);
       throw e;
     }
+    await this.notifications.notifyAdmins({ type: 'ACCESS_REQUEST', title: `${dto.firstName.trim()} ${dto.lastName.trim()} asks to join the hub`, body: email, link: '/admin/access' });
     void this.confirm(email, dto); // the request is saved: a slow or broken mail server must not fail the form
     return { ok: true };
   }

@@ -4,6 +4,7 @@ import { google } from 'googleapis';
 import { createHash, randomBytes } from 'node:crypto';
 import { RedisService } from '../redis/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const random = () => randomBytes(32).toString('base64url');
 
@@ -26,7 +27,7 @@ export function googleEnabled() {
 
 @Injectable()
 export class GoogleLoginService {
-  constructor(private redis: RedisService, private db: PrismaService) {}
+  constructor(private redis: RedisService, private db: PrismaService, private notifications: NotificationsService) {}
 
   private client() {
     if (!googleEnabled()) throw new ServiceUnavailableException('Google sign-in is unavailable');
@@ -70,7 +71,7 @@ export class GoogleLoginService {
     const request = await this.db.accessRequest.findUnique({ where: { subject: claims.sub } });
     if (request?.rejected) throw new ForbiddenException(); // an admin refused this person
     const existing = await this.db.user.findUnique({ where: { email } });
-    if (!existing) return this.requestAccess(claims.sub, email);
+    if (!existing) return this.requestAccess(claims.sub, email, !request);
     // Google only vouches for the current owner of Gmail and Workspace (hd) addresses. For any other
     // address, linking could hand the account to someone who owned that e-mail in the past.
     if (!email.endsWith('@gmail.com') && !claims.hd) throw new ConflictException('Use your existing account sign-in');
@@ -91,11 +92,12 @@ export class GoogleLoginService {
    * First Google sign-in: file a request that an admin approves under "Signup approvals", because
    * members can see the studio's projects, files and chat. The person sets up a profile afterwards.
    */
-  private async requestAccess(subject: string, email: string) {
+  private async requestAccess(subject: string, email: string, isNew: boolean) {
     // They already filled in the sign-up form: one request per person is enough.
     if (await this.db.accessRequest.findFirst({ where: { email, passwordHash: { not: null } } })) return null;
     const name = nameFromEmail(email);
     await this.db.accessRequest.upsert({ where: { subject }, create: { subject, email, name }, update: { email, name } });
+    if (isNew) await this.notifications.notifyAdmins({ type: 'ACCESS_REQUEST', title: `${name} asks to join the hub`, body: email, link: '/admin/access' });
     return null;
   }
 }

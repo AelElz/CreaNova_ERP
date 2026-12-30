@@ -1,4 +1,4 @@
-import { AtSign, CheckCircle2, Clapperboard, FolderPlus, ListChecks, MessageCircle, MessagesSquare, RotateCcw, Share2, Smile } from 'lucide-react';
+import { AtSign, CheckCircle2, Clapperboard, FolderPlus, ListChecks, MessageCircle, MessagesSquare, Phone, RotateCcw, Share2, Smile, UserPlus } from 'lucide-react';
 
 export const notificationIcon = {
   DELIVERY_NEW: Clapperboard,
@@ -13,4 +13,6 @@ export const notificationIcon = {
   TASK_STATUS: ListChecks,
   TASK_COMMENT: MessageCircle,
   FILE_SHARED: Share2,
+  CALL: Phone,
+  ACCESS_REQUEST: UserPlus,
 } as const;

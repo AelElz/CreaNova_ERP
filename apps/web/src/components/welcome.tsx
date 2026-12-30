@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import * as D from '@radix-ui/react-dialog';
 import { ArrowRight } from 'lucide-react';
 import { useMe } from '@/lib/session';
+import { PushPrompt } from './push-notifications';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -32,7 +33,7 @@ export function Welcome() {
     return () => clearTimeout(t);
   }, [leaving]);
 
-  if (!kind) return null;
+  if (!kind) return <PushPrompt />; // one thing at a time: ask about notifications after the hello
   const name = me.name.split(' ')[0];
   return (
     <D.Root open onOpenChange={leave}>

@@ -19,7 +19,8 @@ function setup({ user = null as unknown, request = null as unknown, role = { key
   const storage = { saveAvatar: jest.fn().mockResolvedValue('avatars/x.jpg'), removeLocal: jest.fn().mockResolvedValue(undefined) };
   const passwords = { hash: jest.fn().mockResolvedValue('sealed') };
   const mail = { send: jest.fn().mockResolvedValue(undefined) };
-  return { service: new SignupService(db as never, passwords as never, storage as never, mail as never), create, storage, mail };
+  const notifications = { notifyAdmins: jest.fn().mockResolvedValue(undefined) };
+  return { service: new SignupService(db as never, passwords as never, storage as never, mail as never, notifications as never), create, storage, mail };
 }
 
 describe('sign-up form', () => {

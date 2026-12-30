@@ -10,6 +10,7 @@ import { api, upload, friendlyError } from '@/lib/api';
 import { useMe } from '@/lib/session';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
+import { PushSettings } from '@/components/push-notifications';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Avatar, Card, PageHeader, SectionTitle } from '@/components/ui/misc';
 
@@ -72,6 +73,7 @@ export default function SettingsPage() {
           </form>
           <p className="mt-5 rounded-2xl bg-surface p-4 text-sm text-muted">{tr('Nobody can see your password, not even admins. They can only set a new one for you.')}</p>
         </Card>
+        <PushSettings />
         <Card className="p-6 lg:col-span-2">
           <SectionTitle icon={<Palette />}>{tr('Appearance')}</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-3">

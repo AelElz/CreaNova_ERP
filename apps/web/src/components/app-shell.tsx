@@ -19,6 +19,8 @@ import { DeliveryContext, type DeliveryDraft, type DeliveryTask } from './delive
 import { UploadTray } from './upload-tray';
 import { PasswordGate } from './password-gate';
 import { ProfileGate } from './profile-gate';
+import { TermsGate } from './terms-gate';
+import { usePushLinks } from './push-notifications';
 import { ShellContext } from './shell-context';
 import { CreateSheet, InstallBanner, MobileTabBar, TAB_ORDER, tabOf } from './mobile-nav';
 import { tr } from '@/lib/i18n';
@@ -26,6 +28,7 @@ import { AssistantProvider } from './assistant-conversation';
 import { Welcome } from './welcome';
 import { BellButton, NotificationPanel, useUnreadCount } from './notifications';
 import { useSeen } from '@/lib/away';
+import { forgetThisDevice } from '@/lib/push';
 import { useSmoothWheel } from '@/lib/smooth-wheel';
 import { smallScreen, usePhoneBars } from '@/lib/phone-bars';
 import { clearSaved, keepSaved, restoreSaved } from '@/lib/saved-cache';
@@ -61,6 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const signedOut = me.error instanceof ApiError && me.error.status === 401;
   useEffect(() => {
     if (signedOut) clearSaved();
+    if (signedOut) void forgetThisDevice().catch(() => undefined); // nobody signed in: nothing to notify
     if (signedOut) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [signedOut, pathname, router]);
 
@@ -82,6 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
   if (me.data.mustChangePassword) return <PasswordGate user={me.data} />;
   if (me.data.needsProfile) return <ProfileGate user={me.data} />;
+  if (me.data.needsTerms) return <TermsGate />;
 
   return (
     <SessionContext.Provider value={me.data}>
@@ -132,6 +137,7 @@ function Shell({ user, children }: { user: User; children: ReactNode }) {
   useWarmUp(loadDialogs);
 
   const unreadInbox = useUnreadCount();
+  usePushLinks(unreadInbox);
   const approvals = useQuery({ queryKey: ['access', 'count'], queryFn: () => api<{ count: number }>('/access/pending-count'), enabled: isAdmin, refetchInterval: 30_000 });
   const inboxCount = unreadInbox + (isAdmin ? approvals.data?.count ?? 0 : 0);
   const unreadChat = useQuery({ queryKey: ['chat', 'unread'], queryFn: () => api<{ count: number }>('/chat/unread'), refetchInterval: 120_000 });

@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NotificationType } from '@prisma/client';
+import { NotificationType, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EventsService } from '../events/events.service';
 import { userMiniSelect } from '../common/selects';
+import { PushService } from './push.service';
 
 @Injectable()
 export class NotificationsService {
   private log = new Logger('Notifications');
-  constructor(private prisma: PrismaService, private events: EventsService) {}
+  constructor(private prisma: PrismaService, private events: EventsService, private push: PushService) {}
 
   /** Notify several people at once. The actor never notifies themself. */
   async notify(
@@ -21,10 +22,17 @@ export class NotificationsService {
       for (const { id } of active) {
         const n = await this.prisma.notification.create({ data: { ...data, recipientId: id } });
         this.events.emit(id, { type: 'notification', id: n.id, title: n.title });
+        void this.push.send(id, n); // phones: slow or broken push services must not hold anything up
       }
     } catch (e) {
       this.log.warn(`notify failed: ${(e as Error).message}`);
     }
+  }
+
+  /** Something every admin should know, such as a new sign-up request. */
+  async notifyAdmins(data: { type: NotificationType; title: string; body?: string; link?: string }) {
+    const admins = await this.prisma.user.findMany({ where: { role: Role.ADMIN, isActive: true }, select: { id: true } });
+    await this.notify(admins.map((a) => a.id), data);
   }
 
   /** Newest first. `cursor` = the last one already shown: answers the ones before it. */

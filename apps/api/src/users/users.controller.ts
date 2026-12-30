@@ -5,7 +5,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '@prisma/client';
 import { CurrentUser, Roles, type AuthUser } from '../common/decorators';
 import { UsersService } from './users.service';
-import { AdminUpdateUserDto, CompleteProfileDto, CreateUserDto, ResetPasswordDto, UpdateProfileDto } from './users.dto';
+import { AdminUpdateUserDto, AcceptTermsDto, CompleteProfileDto, CreateUserDto, ResetPasswordDto, UpdateProfileDto } from './users.dto';
 import { ActivityService } from '../activity/activity.service';
 import { StorageService } from '../storage/storage.service';
 import { ChatService } from '../chat/chat.service';
@@ -38,6 +38,13 @@ export class UsersController {
   @Post('me/profile')
   completeProfile(@CurrentUser() me: AuthUser, @Body() dto: CompleteProfileDto) {
     return this.users.completeProfile(me.id, dto);
+  }
+
+  /** Existing members, when the terms changed. The DTO only lets a real "yes" through. */
+  @Post('me/terms')
+  async acceptTerms(@CurrentUser() me: AuthUser, @Body() _dto: AcceptTermsDto) {
+    await this.users.acceptTerms(me.id);
+    return { ok: true };
   }
 
   @Post('me/avatar')

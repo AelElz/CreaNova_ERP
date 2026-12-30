@@ -78,7 +78,7 @@ export class AccessController {
       if (dto.username && await tx.user.findUnique({ where: { username: dto.username } })) throw new ConflictException('That profile username is taken');
       // Sign-up form: they sign in with the password they chose. Otherwise the subject is their Google id.
       const login = request.passwordHash
-        ? { passwordHash: request.passwordHash, phone: request.phone, avatarKey: request.photoKey, termsAcceptedAt: request.termsAcceptedAt }
+        ? { passwordHash: request.passwordHash, phone: request.phone, avatarKey: request.photoKey, termsAcceptedAt: request.termsAcceptedAt, termsVersion: request.termsVersion }
         : { googleId: subject, needsProfile: true }; // they complete their profile at the next sign-in
       let username = dto.username;
       if (!username && !request.passwordHash) {

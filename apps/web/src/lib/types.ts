@@ -21,6 +21,7 @@ export interface User extends UserMini {
   isActive: boolean;
   mustChangePassword?: boolean;
   needsProfile?: boolean;
+  needsTerms?: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   _count?: { submissions: number; assets: number };
@@ -190,7 +191,7 @@ export interface Reaction {
 
 export interface Notification {
   id: string;
-  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT' | 'DIRECT_MESSAGE' | 'MESSAGE_MENTION' | 'TASK_ASSIGNED' | 'TASK_STATUS' | 'TASK_COMMENT' | 'FILE_SHARED';
+  type: 'DELIVERY_NEW' | 'REVIEW_APPROVED' | 'REVIEW_CHANGES' | 'COMMENT' | 'REACTION' | 'MENTION_PROJECT' | 'DIRECT_MESSAGE' | 'MESSAGE_MENTION' | 'TASK_ASSIGNED' | 'TASK_STATUS' | 'TASK_COMMENT' | 'FILE_SHARED' | 'CALL' | 'ACCESS_REQUEST';
   title: string;
   body: string | null;
   link: string | null;
