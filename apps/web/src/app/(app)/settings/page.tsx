@@ -10,6 +10,7 @@ import { api, upload, friendlyError } from '@/lib/api';
 import { useMe } from '@/lib/session';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Avatar, Card, PageHeader, SectionTitle } from '@/components/ui/misc';
 
 export default function SettingsPage() {
@@ -65,8 +66,8 @@ export default function SettingsPage() {
         <Card className="self-start p-6">
           <SectionTitle icon={<KeyRound />}>{tr('Password')}</SectionTitle>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run('pw', () => api('/auth/change-password', { method: 'POST', json: { current, next } }), tr('Password changed')).then(() => { setCurrent(''); setNext(''); }); }}>
-            <Field label={tr('Current password')}><Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" /></Field>
-            <Field label={tr('New password')} hint={tr('At least 8 characters.')}><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
+            <Field label={tr('Current password')}><PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" /></Field>
+            <Field label={tr('New password')} hint={tr('At least 8 characters.')}><PasswordInput value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
             <Button type="submit" loading={busy === 'pw'}>{tr('Change password')}</Button>
           </form>
           <p className="mt-5 rounded-2xl bg-surface p-4 text-sm text-muted">{tr('Nobody can see your password, not even admins. They can only set a new one for you.')}</p>

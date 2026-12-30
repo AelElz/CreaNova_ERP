@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PasswordService } from '../auth/password.service';
 import { assetSelect, userPublicSelect } from '../common/selects';
-import { AdminUpdateUserDto, CreateUserDto, UpdateProfileDto } from './users.dto';
+import { AdminUpdateUserDto, CompleteProfileDto, CreateUserDto, UpdateProfileDto } from './users.dto';
 
 @Injectable()
 export class UsersService {
@@ -70,6 +70,24 @@ export class UsersService {
     const data = { ...dto } as Prisma.UserUpdateInput;
     if ('email' in dto && dto.email) data.email = dto.email.toLowerCase();
     return this.prisma.user.update({ where: { id }, data, select: userPublicSelect });
+  }
+
+  /** Only once, right after a Google sign-up: this is the one time a member picks their own username. */
+  async completeProfile(id: string, dto: CompleteProfileDto) {
+    const name = [dto.firstName, dto.lastName].map((s) => s?.trim()).filter(Boolean).join(' ');
+    try {
+      const { count } = await this.prisma.user.updateMany({
+        where: { id, needsProfile: true },
+        data: { name, username: dto.username, jobTitle: dto.jobTitle?.trim() || null, termsAcceptedAt: new Date(), needsProfile: false },
+      });
+      if (!count) throw new ConflictException('Your profile is already set up');
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        throw new ConflictException('That username is taken — try another one');
+      }
+      throw e;
+    }
+    return this.prisma.user.findUniqueOrThrow({ where: { id }, select: userPublicSelect });
   }
 
   async resetPassword(id: string, password: string) {

@@ -7,6 +7,7 @@ import { plural, tr } from '@/lib/i18n';
 
 const verbs: Record<string, (m: Record<string, unknown>) => string> = {
   'auth.login': () => tr('signed in'),
+  'auth.google_linked': () => tr('linked their Google account'),
   'auth.password_changed': () => tr('changed their password'),
   'auth.reset_requested': () => tr('asked for a password reset e-mail'),
   'auth.password_reset_done': () => tr('reset their password from the e-mail link'),

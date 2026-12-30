@@ -111,9 +111,15 @@ The hub then keeps this layout automatically:
 
 If you don't have Workspace, Cloudflare R2 (S3-compatible, no egress fees) is the best alternative. The storage layer is a single driver class, so adding it is small.
 
-## Google sign-in (later)
+## Google sign-in
 
-Placeholders are already in `apps/api/.env`: `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `GOOGLE_ALLOWED_DOMAINS`. The login page shows the Google button once it is enabled.
+Anyone with a Google account can ask to join. An admin approves them under **Signup approvals**, then they
+sign in again and fill in their profile (the first name starts as the part of their e-mail before the @).
+A password account with the same Gmail or Workspace e-mail is linked on the first Google sign-in, and its
+password keeps working. To accept only your own Google Workspace, set `GOOGLE_ALLOWED_DOMAINS`.
+Apple and GitHub show as "soon".
+
+Settings in `apps/api/.env`: `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `GOOGLE_ALLOWED_DOMAINS`. The login page shows the Google button once it is enabled.
 
 ## Moving to the VPS
 

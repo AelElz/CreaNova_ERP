@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, ConflictException, Controller, ForbiddenException, Get, Header, HttpCode, Logger, Post, Req, Res } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { GoogleLoginService, googleEnabled } from './google-login.service';
 import { Throttle } from '@nestjs/throttler';
@@ -31,6 +31,8 @@ const csrf = csrfConfig();
 
 @Controller('auth')
 export class AuthController {
+  private log = new Logger('GoogleLogin');
+
   constructor(private auth: AuthService, private prisma: PrismaService, private googleLogin: GoogleLoginService, private jwt: JwtService) {}
 
   /**
@@ -125,7 +127,15 @@ export class AuthController {
     const home = (process.env.WEB_ORIGIN || 'http://localhost:3000').split(',')[0];
     res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
     res.clearCookie('cnh_google_flow', { path: '/' });
-    const user = await this.googleLogin.finish(req.cookies?.cnh_google_flow, req.query.state, req.query.code);
+    let user: Awaited<ReturnType<GoogleLoginService['finish']>>;
+    try {
+      user = await this.googleLogin.finish(req.cookies?.cnh_google_flow, req.query.state, req.query.code);
+    } catch (e) {
+      // This is a page load, not an API call: go back to the sign-in page, which explains what happened.
+      const reason = e instanceof ConflictException ? 'exists' : e instanceof ForbiddenException ? 'blocked' : 'google';
+      if (reason === 'google') this.log.warn(`Google sign-in failed: ${(e as Error).message}`);
+      return res.redirect(home + '/login?error=' + reason);
+    }
     if (!user) return res.redirect(home + '/login?access=pending');
     const token = await this.jwt.signAsync({ sub: user.id, role: user.role });
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });

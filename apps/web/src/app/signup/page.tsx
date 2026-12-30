@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Camera, CheckCircle2, ChevronDown } from 'lucide-react';
 import { api, ApiError, friendlyError } from '@/lib/api';
 import { AuthBrand } from '@/components/auth-brand';
+import { SocialSignIn } from '@/components/social-sign-in';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { getLang, useLang, useT } from '@/lib/i18n';
 import { countryList, DEFAULT_COUNTRY, dialCode, parsePhone, type CountryCode } from '@/lib/phone';
 import { cn } from '@/lib/utils';
@@ -178,9 +180,9 @@ export default function SignupPage() {
 
                   <form ref={pages[1]} onSubmit={submit} inert={step !== 1} className={page(1)}>
                     <Field label={t('E-mail')}><Input ref={firstField[1]} type="email" autoComplete="email" value={form.email} onChange={set('email')} required maxLength={254} className="h-12" /></Field>
-                    <Field label={t('Password')} hint={t('At least 8 characters. You will sign in with it.')}><Input type="password" autoComplete="new-password" value={form.password} onChange={set('password')} required minLength={8} maxLength={128} className="h-12" /></Field>
+                    <Field label={t('Password')} hint={t('At least 8 characters. You will sign in with it.')}><PasswordInput autoComplete="new-password" value={form.password} onChange={set('password')} required minLength={8} maxLength={128} className="h-12" /></Field>
                     <Field label={t('Confirm password')} hint={mismatch ? <span className="text-red-600 dark:text-red-300">{t('The two passwords don’t match.')}</span> : undefined}>
-                      <Input ref={confirmField} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch} required maxLength={128} className="h-12" />
+                      <PasswordInput ref={confirmField} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch} required maxLength={128} className="h-12" />
                     </Field>
                     <Field label={t('Role')}>
                       <Select value={form.role} onChange={set('role')} required className="h-12">
@@ -227,6 +229,14 @@ export default function SignupPage() {
                   </form>
                 </div>
               </div>
+              {step === 0 && (
+                <div className="animate-fade-in">
+                  <div className="my-6 flex items-center gap-3 text-xs text-faint">
+                    <span className="h-px flex-1 bg-line" /> {t('or')} <span className="h-px flex-1 bg-line" />
+                  </div>
+                  <SocialSignIn />
+                </div>
+              )}
               <p className="mt-8 text-center text-sm text-muted">{t('Already have an account?')} <Link href="/login" className="font-medium text-teal-600 hover:underline">{t('Sign in')}</Link></p>
             </>
           )}

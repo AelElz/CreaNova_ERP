@@ -20,6 +20,7 @@ export interface User extends UserMini {
   bio: string | null;
   isActive: boolean;
   mustChangePassword?: boolean;
+  needsProfile?: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   _count?: { submissions: number; assets: number };

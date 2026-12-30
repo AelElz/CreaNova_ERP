@@ -15,7 +15,7 @@ const HELP_EN: HelpArticle[] = [
   {
     slug: 'getting-started', title: 'Getting started', icon: Rocket, summary: 'Sign in, set your password and profile, install the app.',
     sections: [
-      { h: 'Your first sign-in', body: <p>Your studio manager creates your account and gives you a <b>temporary password</b>. The first time you sign in, the hub asks you to choose your own. Nobody — admins included — can ever see it.</p> },
+      { h: 'Your first sign-in', body: <p>Click <b>Continue with Google</b>. Once an admin has approved you, sign in again and fill in your profile. Or your studio manager creates your account and gives you a <b>temporary password</b>. The first time you sign in, the hub asks you to choose your own. Nobody — admins included — can ever see it.</p> },
       { h: 'Set up your profile', body: <p>Open <b>Settings</b> (click your name at the bottom-left) to add a photo, your job title and a short bio. Your profile at <code>/u/your-username</code> doubles as your <b>portfolio</b>: everything you deliver appears there automatically.</p> },
       { h: 'Install it like an app', body: <p>On iPhone: open the hub in Safari → Share → <b>Add to Home Screen</b>. On Android/Chrome: menu → <b>Install app</b>. On a Mac in Chrome: the install icon in the address bar.</p> },
       { h: 'Light or dark', body: <p>Click your name at the bottom-left to switch, or open Settings → Appearance and pick <b>Match my device</b>.</p> },

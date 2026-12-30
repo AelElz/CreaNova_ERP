@@ -18,6 +18,7 @@ import { Sidebar } from './sidebar';
 import { DeliveryContext, type DeliveryDraft, type DeliveryTask } from './delivery-context';
 import { UploadTray } from './upload-tray';
 import { PasswordGate } from './password-gate';
+import { ProfileGate } from './profile-gate';
 import { ShellContext } from './shell-context';
 import { CreateSheet, InstallBanner, MobileTabBar, TAB_ORDER, tabOf } from './mobile-nav';
 import { tr } from '@/lib/i18n';
@@ -80,6 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
   if (me.data.mustChangePassword) return <PasswordGate user={me.data} />;
+  if (me.data.needsProfile) return <ProfileGate user={me.data} />;
 
   return (
     <SessionContext.Provider value={me.data}>

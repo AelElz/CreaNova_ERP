@@ -5,7 +5,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '@prisma/client';
 import { CurrentUser, Roles, type AuthUser } from '../common/decorators';
 import { UsersService } from './users.service';
-import { AdminUpdateUserDto, CreateUserDto, ResetPasswordDto, UpdateProfileDto } from './users.dto';
+import { AdminUpdateUserDto, CompleteProfileDto, CreateUserDto, ResetPasswordDto, UpdateProfileDto } from './users.dto';
 import { ActivityService } from '../activity/activity.service';
 import { StorageService } from '../storage/storage.service';
 import { ChatService } from '../chat/chat.service';
@@ -33,6 +33,11 @@ export class UsersController {
   @Patch('me')
   updateMe(@CurrentUser() me: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.users.update(me.id, dto);
+  }
+
+  @Post('me/profile')
+  completeProfile(@CurrentUser() me: AuthUser, @Body() dto: CompleteProfileDto) {
+    return this.users.completeProfile(me.id, dto);
   }
 
   @Post('me/avatar')

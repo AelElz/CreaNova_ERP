@@ -1,10 +1,23 @@
 import { ConflictException, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import type { User } from '@prisma/client';
 import { google } from 'googleapis';
 import { createHash, randomBytes } from 'node:crypto';
 import { RedisService } from '../redis/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const random = () => randomBytes(32).toString('base64url');
+
+/** The part of an e-mail before the @ (without a "+tag"): the name a new member starts with. */
+export function nameFromEmail(email: string) {
+  return email.split('@')[0].split('+')[0].slice(0, 40);
+}
+
+/** A valid profile username made from the e-mail name. `suffix` keeps it unique when the plain one is taken. */
+export function usernameFromEmail(email: string, suffix = '') {
+  const base = nameFromEmail(email).toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30 - suffix.length);
+  const name = base + suffix;
+  return name.length >= 3 ? name : 'member-' + randomBytes(4).toString('hex');
+}
 /** Advertise Google sign-in only when the complete OAuth client is configured. */
 export function googleEnabled() {
   return process.env.GOOGLE_AUTH_ENABLED === 'true' && !!process.env.GOOGLE_CLIENT_ID &&
@@ -30,6 +43,7 @@ export class GoogleLoginService {
     return { binding, url };
   }
 
+  /** The member who signed in, or null when they still wait for an admin. */
   async finish(binding: unknown, state: unknown, code: unknown) {
     const client = this.client();
     if (![binding, state].every(v => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v)) ||
@@ -53,10 +67,35 @@ export class GoogleLoginService {
       if (!user.isActive) throw new ForbiddenException();
       return user;
     }
-    if (await this.db.user.findUnique({ where: { email } })) throw new ConflictException('Use your existing account sign-in');
-    const request = await this.db.accessRequest.upsert({ where: { subject: claims.sub },
-      create: { subject: claims.sub, email, name: claims.name || email }, update: { email, name: claims.name || email } });
-    if (request.rejected) throw new ForbiddenException();
+    const request = await this.db.accessRequest.findUnique({ where: { subject: claims.sub } });
+    if (request?.rejected) throw new ForbiddenException(); // an admin refused this person
+    const existing = await this.db.user.findUnique({ where: { email } });
+    if (!existing) return this.requestAccess(claims.sub, email);
+    // Google only vouches for the current owner of Gmail and Workspace (hd) addresses. For any other
+    // address, linking could hand the account to someone who owned that e-mail in the past.
+    if (!email.endsWith('@gmail.com') && !claims.hd) throw new ConflictException('Use your existing account sign-in');
+    return this.link(existing, claims.sub);
+  }
+
+  /** Same e-mail as a password account: add Google to it. The password keeps working. */
+  private async link(user: User, subject: string) {
+    if (!user.isActive) throw new ForbiddenException();
+    const { count } = await this.db.user.updateMany({ where: { id: user.id, googleId: null }, data: { googleId: subject } });
+    if (!count) throw new ConflictException('Another Google account is already linked'); // never replace a link
+    await this.db.accessRequest.deleteMany({ where: { subject } });
+    await this.db.activity.create({ data: { userId: user.id, action: 'auth.google_linked', entityId: user.id } });
+    return user;
+  }
+
+  /**
+   * First Google sign-in: file a request that an admin approves under "Signup approvals", because
+   * members can see the studio's projects, files and chat. The person sets up a profile afterwards.
+   */
+  private async requestAccess(subject: string, email: string) {
+    // They already filled in the sign-up form: one request per person is enough.
+    if (await this.db.accessRequest.findFirst({ where: { email, passwordHash: { not: null } } })) return null;
+    const name = nameFromEmail(email);
+    await this.db.accessRequest.upsert({ where: { subject }, create: { subject, email, name }, update: { email, name } });
     return null;
   }
 }

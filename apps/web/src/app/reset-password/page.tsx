@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { api, ApiError, friendlyError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { AuthCard } from '../auth-layout';
 import { tr } from '@/lib/i18n';
 
@@ -54,8 +55,8 @@ function Reset() {
         </div>
       ) : (
         <form onSubmit={submit} className="mt-5 space-y-4">
-          <Field label={tr('New password')} hint={tr('At least 8 characters.')}><Input type="password" autoFocus required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
-          <Field label={tr('New password again')}><Input type="password" required minLength={8} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label={tr('New password')} hint={tr('At least 8 characters.')}><PasswordInput autoFocus required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label={tr('New password again')}><PasswordInput required minLength={8} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" /></Field>
           {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-600 dark:bg-red-500/15 dark:text-red-300">{error}</p>}
           <Button type="submit" size="lg" loading={loading} className="w-full justify-center"><KeyRound className="h-4 w-4" /> {tr('Save new password')}</Button>
         </form>

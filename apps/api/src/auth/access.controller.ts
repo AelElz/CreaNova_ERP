@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, Role } from '@prisma/client';
 import { CurrentUser, Roles, type AuthUser } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
+import { usernameFromEmail } from './google-login.service';
 import { StorageService } from '../storage/storage.service';
 
 /** What admins see of a request — never the password hash. */
@@ -78,9 +79,14 @@ export class AccessController {
       // Sign-up form: they sign in with the password they chose. Otherwise the subject is their Google id.
       const login = request.passwordHash
         ? { passwordHash: request.passwordHash, phone: request.phone, avatarKey: request.photoKey, termsAcceptedAt: request.termsAcceptedAt }
-        : { googleId: subject };
+        : { googleId: subject, needsProfile: true }; // they complete their profile at the next sign-in
+      let username = dto.username;
+      if (!username && !request.passwordHash) {
+        username = usernameFromEmail(request.email);
+        if (await tx.user.findUnique({ where: { username } })) username = usernameFromEmail(request.email, '-' + randomUUID().slice(0, 6));
+      }
       const user = await tx.user.create({ data: { email: request.email, ...login, name: dto.name?.trim() || request.name, jobTitle: dto.jobTitle?.trim() || null,
-        username: dto.username ?? 'studio-' + randomUUID().slice(0, 18), role, studioRoles: { connect: keys } }, select: { id: true, username: true } });
+        username: username ?? 'studio-' + randomUUID().slice(0, 18), role, studioRoles: { connect: keys } }, select: { id: true, username: true } });
       const general = await tx.channel.findFirst({ where: { type: 'PUBLIC', name: 'general' } });
       if (general) await tx.channelMember.create({ data: { channelId: general.id, userId: user.id } });
       await tx.activity.create({ data: { userId: actor.id, action: 'access.approved', entityId: user.id, meta: { roles: dto.roles } } });

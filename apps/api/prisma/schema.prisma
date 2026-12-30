@@ -78,6 +78,7 @@ model User {
   avatarKey    String? // storage key of the avatar image
   isActive     Boolean   @default(true)
   mustChangePassword Boolean @default(false) // set when an admin creates / resets the account
+  needsProfile Boolean  @default(false) // signed up with Google, profile form not filled in yet
   lastLoginAt  DateTime?
   lastSeenAt   DateTime? // last time the app was open, on any device
   createdAt    DateTime  @default(now())

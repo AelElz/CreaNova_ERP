@@ -9,7 +9,7 @@ export const HELP_FR: HelpArticle[] = [
   {
     slug: 'getting-started', title: 'Bien démarrer', icon: Rocket, summary: 'Se connecter, choisir son mot de passe et son profil, installer l’app.',
     sections: [
-      { h: 'Votre première connexion', body: <p>Votre responsable de studio crée votre compte et vous donne un <b>mot de passe temporaire</b>. À la première connexion, le hub vous demande de choisir le vôtre. Personne — admins compris — ne peut jamais le voir.</p> },
+      { h: 'Votre première connexion', body: <p>Cliquez sur <b>Continuer avec Google</b>. Une fois approuvé par un administrateur, reconnectez-vous et remplissez votre profil. Ou votre responsable de studio crée votre compte et vous donne un <b>mot de passe temporaire</b>. À la première connexion, le hub vous demande de choisir le vôtre. Personne — admins compris — ne peut jamais le voir.</p> },
       { h: 'Configurer votre profil', body: <p>Ouvrez les <b>Réglages</b> (cliquez sur votre nom en bas à gauche) pour ajouter une photo, votre poste et une courte bio. Votre profil <code>/u/votre-nom</code> sert aussi de <b>portfolio</b> : tout ce que vous livrez y apparaît automatiquement.</p> },
       { h: 'L’installer comme une app', body: <p>Sur iPhone : ouvrez le hub dans Safari → Partager → <b>Sur l’écran d’accueil</b>. Sur Android/Chrome : menu → <b>Installer l’application</b>. Sur Mac dans Chrome : l’icône d’installation dans la barre d’adresse.</p> },
       { h: 'Clair ou sombre', body: <p>Cliquez sur votre nom en bas à gauche pour changer, ou ouvrez Réglages → Apparence et choisissez <b>Comme mon appareil</b>.</p> },

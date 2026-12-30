@@ -6,7 +6,8 @@ import { toast } from 'sonner';
 import { api, friendlyError } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { Button } from './ui/button';
-import { Field, Input } from './ui/input';
+import { Field } from './ui/input';
+import { PasswordInput } from './ui/password-input';
 import { Card } from './ui/misc';
 import { tr } from '@/lib/i18n';
 
@@ -41,9 +42,9 @@ export function PasswordGate({ user }: { user: User }) {
         <h1 className="headline text-[28px]">{tr('Choose your own password')}</h1>
         <p className="mt-1 text-base text-muted">{tr('Your account was set up with a temporary password. Pick a personal one to continue — nobody else, admins included, will ever see it.')}</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
-          <Field label={tr('Temporary password')}><Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" /></Field>
-          <Field label={tr('New password')} hint={tr('At least 8 characters.')}><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
-          <Field label={tr('New password again')}><Input type="password" value={again} onChange={(e) => setAgain(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
+          <Field label={tr('Temporary password')}><PasswordInput value={current} onChange={(e) => setCurrent(e.target.value)} required autoComplete="current-password" /></Field>
+          <Field label={tr('New password')} hint={tr('At least 8 characters.')}><PasswordInput value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
+          <Field label={tr('New password again')}><PasswordInput value={again} onChange={(e) => setAgain(e.target.value)} minLength={8} required autoComplete="new-password" /></Field>
           <Button type="submit" size="lg" loading={loading} className="w-full justify-center"><KeyRound className="h-4 w-4" /> {tr('Save and continue')}</Button>
         </form>
       </Card>
